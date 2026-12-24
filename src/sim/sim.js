@@ -206,7 +206,7 @@ export class Sim {
   chainFrom(w, x, z, dmg, range) {
     let t = null, bd = range * range; const E = this.enemies; if (!E.length) { const c = this.crates[0] || null; if (c && Math.abs(c.z - z) < range) { this.hurtCrate(c, dmg * 1.5, w.el); this.emit({ e: 'eclair', pts: [[x, z], [c.x, c.z]], el: w.el }); } else for (const b of this.barricades) if (!b.dead && Math.abs(b.z - z) < range) { this.hurtBar(b, dmg * 1.2, w.el); this.emit({ e: 'eclair', pts: [[x, z], [x, b.z]], el: w.el }); } return; }
     for (let k = 0; k < 14; k++) { const e = E[Math.floor(this.rng() * E.length)]; if (e.ghost && !this.S.seeGhost || e.state === 'plonge') continue; const d = (e.x - x) ** 2 + (e.z - z) ** 2 - (e.elite ? 8 : 0); if (d < bd) { bd = d; t = e; } }
-    if (!t) { t = this.nearestTarget(x, z, range); if (!t) { for (const c of this.crates) if (Math.abs(c.z - z) < range) { this.hurtCrate(c, dmg * 1.5, w.el); this.emit({ e: 'eclair', pts: [[x, z], [c.x, c.z]], el: w.el }); return; } return; } }
+    if (!t) { t = this.nearestTarget(x, z, range); if (!t) { for (const c of this.crates) if (Math.abs(c.z - z) < range) { this.hurtCrate(c, dmg * 1.5, w.el); this.emit({ e: 'eclair', pts: [[x, z], [c.x, c.z]], el: w.el }); return; } for (const b of this.barricades) if (!b.dead && Math.abs(b.z - z) < range) { this.hurtBar(b, dmg * 1.2, w.el); this.emit({ e: 'eclair', pts: [[x, z], [x, b.z]], el: w.el }); return; } return; } }
     const pts = this.headless ? null : [[x, z]], hit = []; let d = dmg * 1.15;
     for (let k = 0; k <= w.chains && t; k++) { hit.push(t); if (pts) pts.push([t.x, t.z]); const tx = t.x, tz = t.z; this.hurt(t, d, w.el, w); d *= 0.86; let nb = null, nd = w.d.jump * w.d.jump; this.near(tx, tz, w.d.jump, (e) => { if (hit.includes(e) || e.dead) return; const q = (e.x - tx) ** 2 + (e.z - tz) ** 2; if (q < nd) { nd = q; nb = e; } }); t = nb; }
     if (pts) this.emit({ e: 'eclair', pts, el: w.el });
@@ -347,6 +347,7 @@ export class Sim {
     if (this.phase !== 'run') { this.savePrev(); return; }
     if (this.pendingPerk > 0 && this.time > 0.2) { this.pendingPerk--; this.openAltar(); return; }
     this.savePrev(); this.time += dt; this.stats.time = this.time; this.beams.length = 0; this.timeScale = this.ult.id === 'temps' && this.ult.active > 0 ? 0.3 : 1; const edt = dt * this.timeScale;
+    if (this.sched.length) this.buildGrid();
     for (let i = 0; i < this.sched.length; i++) { const s = this.sched[i]; s.t -= dt; if (s.t <= 0) { this.sched.splice(i--, 1); s.fn(); if (this.phase !== 'run') return; } }
     this.moveSquad(dt); this.stream(); this.modeStep(edt); if (this.phase !== 'run') return;
     this.buildGrid(); this.buildColumns(); if ((this.aimT -= dt) <= 0) { this.aimT = 0.12; if (this.free || this.squad.turned) this.refreshTargets(); }
@@ -418,7 +419,7 @@ export class Sim {
   waveStep(dt) {
     const L = this.level, W = L.waves; this.streamVz = this.mode === 'defense' ? -2.6 : 0;
     if (!this.waveOn) { this.waveT -= dt; if (this.waveT <= 0) { this.wave++; if (this.wave >= W.length) { if (L.endless) { W.push(L.endless(this.wave, this)); } else { this.finish(true); return; } } const w = W[this.wave]; if (w.altar) { this.waveT = 0.6; this.openAltar(); return; } this.waveOn = true; this.wq = w.items.slice().sort((a, b) => a.t - b.t); this.wtime = 0; this.wmax = w.max || 30; if (!w.quiet) this.emit({ e: 'vague', n: w.num, total: L.waveCount || 0, boss: !!w.boss }); } return; }
-    this.wtime += dt; while (this.wq.length && this.wq[0].t <= this.wtime) { const it = this.wq.shift(); if (it.o.k === 'horde') { const q = this.squad; if (this.free) { const a = it.ang + q.heading * 0, R = 19; const x = clamp(q.x + Math.sin(a) * R, -this.arenaR + 1, this.arenaR - 1), z = clamp(q.z + Math.cos(a) * R, -this.arenaR + 1, this.arenaR - 1); this.horde({ ...it.o, x, awake: true }, z); } else this.horde({ ...it.o, awake: true }, it.o.z ?? 44); } else this.place(it.o); }
+    this.wtime += dt; while (this.wq.length && this.wq[0].t <= this.wtime) { const it = this.wq.shift(); if (it.o.k === 'horde') { const q = this.squad; if (this.free) { const R = 19, B = this.arenaR - 1; let a = it.ang, x, z; for (let k = 0; k < 8; k++, a += 0.785) { x = clamp(q.x + Math.sin(a) * R, -B, B); z = clamp(q.z + Math.cos(a) * R, -B, B); if (hyp(x - q.x, z - q.z) > 13) break; } this.horde({ ...it.o, x, awake: true }, z); } else this.horde({ ...it.o, awake: true }, it.o.z ?? 44); } else { let o = it.o; if (this.free && o.k === 'crate') { const q = this.squad, B = this.arenaR - 1.5, D = q.halfW + 5; for (let a = 0; a < 6.28 && hyp(o.x - q.x, o.z - q.z) < D; a += 0.785) o = { ...it.o, x: clamp(q.x + Math.sin(a) * (D + 1), -B, B), z: clamp(q.z + Math.cos(a) * (D + 1), -B, B) }; } this.place(o); } }
     let left = 0; for (const e of this.enemies) if (!e.dead && e.type !== 'gobelin') left++; if (!this.wq.length && (left <= (this.wave < W.length - 1 || L.endless ? 3 : 0) || (this.wtime > this.wmax && this.wave < W.length - 1)) && !this.boss) { this.waveOn = false; this.waveT = W[this.wave].rest ?? 1.2; this.updateProgress(); }
   }
 
@@ -463,9 +464,9 @@ export class Sim {
       if (!e.awake) { if ((g && g.awake) || dist < e.aggro) { e.awake = true; if (g) g.awake = true; } }
       if (e.kb) { e.z += e.kb * dt * (all2d ? Math.sign(dz) || 1 : 1); e.kb *= Math.max(0, 1 - dt * 8); if (e.kb < 0.15) e.kb = 0; }
       if (e.frozen > 0) { e.frozen -= dt; e.vx = e.vz = 0; if (!free && dz < -14 && !q.turned) { e.dead = true; e.gone = true; } if (dist < q.halfL + 1.4 && Math.abs(dx) < q.halfW + 1.2) this.contact(e, d, dt); continue; } if (e.stun > 0) { e.stun -= dt; e.vx = e.vz = 0; e.state = 'etourdi'; continue; }
-      let sp = e.spd; if (e.slowT > 0) sp *= 1 - (e.slowK || 0.4); let vx = 0, vz = 0; e.state = e.awake ? 'charge' : 'attend'; if (still && e.awake) e.aw = (e.aw || 0) + dt; const near = still ? clamp(1 - ((e.aw || 0) - 7) * 0.09, 0.2, 1) : 1;
+      let sp = e.spd; if (e.slowT > 0) sp *= 1 - (e.slowK || 0.4); let vx = 0, vz = 0; e.state = e.awake ? 'charge' : 'attend'; if (still && e.awake) e.aw = (e.aw || 0) + dt; const near = still ? clamp(1 - ((e.aw || 0) - 7) * 0.09, 0, 1) : 1;
       if (e.awake) {
-        let tx = q.x, tz = q.z; if (lure && Math.abs(lure.z - e.z) < 14) { tx = lure.x; tz = lure.z; }
+        let tx = q.x, tz = q.z; const lured = lure && Math.abs(lure.z - e.z) < 14; if (lured) { tx = lure.x; tz = lure.z; }
         const ex = tx - e.x, ez = tz - e.z, L = hyp(ex, ez) || 1;
         switch (d.ai) {
           case 'tireur': case 'mage': { const rg = d.range * near; if (L > rg * (free ? 0.75 : 1) || (!free && ez < 0 && L > rg)) { vx = (ex / L) * sp; vz = (ez / L) * sp; } else { e.state = 'attaque'; vx = 0; vz = 0; if (this.mode === 'defense' && L > 9) vz = -sp * 0.35; e.cd -= dt; if (e.cd <= 0 && (all2d || dz > 1)) { e.cd = d.rate * (0.85 + this.rng() * 0.3); if (d.ai === 'mage') this.zones.push({ id: NEXT_ID++, kind: 'alerte', x: q.x, z: q.z + (still ? 0 : 3), r: 2.1, w: 0, l: 0, k: 0, t: 1.2, dur: 1.2, ttl: 9, then: 'gel' }); else this.eshoot(e, d.shot, ex / L, ez / L, L); } } break; }
@@ -477,7 +478,7 @@ export class Sim {
           case 'invocateur': { if (L > 13 * near) { vx = (ex / L) * sp; vz = (ez / L) * sp; } e.cd -= dt; if (e.cd <= 0 && L < 28 && this.enemies.length < 220) { e.cd = d.summon.rate / Math.max(0.4, near); e.state = 'attaque'; const gid = e.sg && this.groups.has(e.sg) ? e.sg : (e.sg = this.newGroup('rouge')); this.groups.get(gid).awake = true; for (let k = 0; k < d.summon.n; k++) this.spawn(d.summon.type, clamp(e.x + this.rng.range(-1.6, 1.6), free ? -99 : -W, free ? 99 : W), e.z + this.rng.range(-1.6, -0.4), { group: gid, awake: true, rep: e.rep }); this.emit({ e: 'texte', x: e.x, z: e.z, txt: '', color: '#62e08a' }); } break; }
           case 'soin': { if (L > 11 * near) { vx = (ex / L) * sp; vz = (ez / L) * sp; } e.cd -= dt; if (e.cd <= 0) { e.cd = 0.5; let any = false; this.near(e.x, e.z, d.heal.r, (n) => { if (n !== e && n.hp < n.maxHp && !n.boss) { n.hp = Math.min(n.maxHp, n.hp + n.maxHp * d.heal.rate * 0.5 * near); any = true; } }); if (any) e.state = 'attaque'; } break; }
           default: { // horde, rush, kamikaze
-            let ax = tx + (L > 4 ? e.ox * 0.75 : e.ox * 0.25); if (e.flank && !free && dz > -1) ax = clamp(q.x + e.flank * (q.halfW + 1.6), -W, W); const fx = ax - e.x; if (all2d) { const FL = hyp(fx, ez) || 1; vx = (fx / FL) * sp; vz = (ez / FL) * sp; } else { vz = dz > -q.halfL ? -sp : sp * 0.4 + this.level.speed * (q.blocked ? 0 : 0.9); if (q.blocked && dz < -0.3) vz = sp; vx = clamp(fx * 1.8, -sp * 0.85, sp * 0.85); }
+            let ax = tx + e.ox * (L > 4 ? 0.75 : 0.25) * near; if (e.flank && !lured && !free && dz > -1) ax = clamp(q.x + e.flank * (q.halfW + 1.6), -W, W); const fx = ax - e.x; if (all2d || lured) { const FL = hyp(fx, ez) || 1; vx = (fx / FL) * sp; vz = (ez / FL) * sp; } else { vz = dz > -q.halfL ? -sp : sp * 0.4 + this.level.speed * (q.blocked ? 0 : 0.9); if (q.blocked && dz < -0.3) vz = sp; vx = clamp(fx * 1.8, -sp * 0.85, sp * 0.85); }
             if (e.flank && dist < q.halfL + 0.5) vx = clamp(dx * 4, -sp * 1.4, sp * 1.4); break; }
         }
       }

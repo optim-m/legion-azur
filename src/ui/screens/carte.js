@@ -55,7 +55,7 @@ export default {
     };
     // Après un défilement, le monde le plus proche du centre devient le monde affiché.
     car.addEventListener('scroll', () => { clearTimeout(minuterie); minuterie = setTimeout(() => { const m = car.scrollLeft + car.clientWidth / 2; let b = 0, bd = 1e9; [...car.children].forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - m); if (d < bd) { bd = d; b = i; } }); choisir(b + 1); }, 110); }, { passive: true });
-    p.cible = cible; if (premier) { cible(p.world); ui.sceneEquipe(p.world); }
+    p.cible = cible; if (premier) { cible(p.world); ui.sceneEquipe(p.world); const ici = bas.querySelector('.etape.ici'); if (ici) bas.scrollTop = ici.offsetTop + ici.parentNode.offsetTop - bas.offsetTop + 60 - bas.clientHeight; }
     const surTaille = () => cible(p.world); addEventListener('resize', surTaille);
     return () => { clearTimeout(minuterie); removeEventListener('resize', surTaille); };
   },

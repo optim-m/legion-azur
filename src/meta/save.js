@@ -33,7 +33,7 @@ export class Save {
   sane(o) { // toute sauvegarde lue ou importée est ramenée à des valeurs valides : un code abîmé ne doit jamais bloquer le jeu
     const s = merge(freshState(), o), obj = (x) => !!x && typeof x === 'object', own = (T, k) => Object.prototype.hasOwnProperty.call(T, k);
     const ent = (x, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(x) ? Math.floor(x) : lo));
-    s.or = ent(s.or, 0, 1e9); s.gemmes = ent(s.gemmes, 0, 1e6); s.starChests = ent(s.starChests, 0, 36);
+    s.or = ent(s.or, 0, 1e9); s.gemmes = ent(s.gemmes, 0, 1e6); s.starChests = ent(s.starChests, 0, 36); s.ep = ent(s.ep, 0, 1e6);
     const lv = {}; for (const w of WORLDS) for (let i = 1; i <= LEVELS_PER_WORLD; i++) { const id = levelId(w.id, i), L = s.levels[id]; if (obj(L)) lv[id] = { st: ent(L.st, 0, 7), best: ent(L.best, 0, 9999), time: ent(L.time, 0, 1e6), tries: ent(L.tries, 0, 1e6) }; if (id in s.fails) s.fails[id] = ent(s.fails[id], 0, 99); } s.levels = lv;
     for (const id of Object.keys(s.weapons)) { const w = s.weapons[id]; if (!own(WEAPONS, id) || !obj(w)) delete s.weapons[id]; else s.weapons[id] = { lvl: ent(w.lvl, 1, WEAPON_MAX), evo: w.evo === 'A' || w.evo === 'B' ? w.evo : null }; }
     let nv = 0; for (const k in lv) nv += lv[k].st & 1; for (const [id, w] of Object.entries(WEAPONS)) if (!s.weapons[id] && nv >= w.unlock) s.weapons[id] = { lvl: 1, evo: null };
@@ -146,6 +146,8 @@ export class Save {
   morale(id) { return Math.min(0.4, Math.max(0, (this.s.fails[id] || 0) - 1) * 0.1); }
   // --- transfert
   exportCode() { const j = JSON.stringify(this.s); return 'LA1.' + btoa(unescape(encodeURIComponent(j))); }
-  importCode(c) { try { const o = JSON.parse(decodeURIComponent(escape(atob(String(c).trim().replace(/^LA1\./, ''))))); if (!o || o.v !== 1 || !o.levels) return false; this.s = this.sane(o); this.commit(); return true; } catch { return false; } }
-  reset() { this.s = freshState(); this.commit(); }
+  // Ancienneté d'une sauvegarde : époque (partie effacée ou importée), puis batailles jouées, puis date. Une partie neuve ne remplace jamais une partie avancée.
+  age(s) { return [s.ep || 0, (s.stats && s.stats.runs) || 0, s.t || 0]; }
+  importCode(c) { try { const o = JSON.parse(decodeURIComponent(escape(atob(String(c).trim().replace(/^LA1\./, ''))))); if (!o || o.v !== 1 || !o.levels) return false; const ep = Math.max(this.s.ep || 0, o.ep || 0) + 1; this.s = this.sane(o); this.s.ep = ep; this.commit(); return true; } catch { return false; } }
+  reset() { const ep = (this.s.ep || 0) + 1; this.s = freshState(); this.s.ep = ep; this.commit(); }
 }

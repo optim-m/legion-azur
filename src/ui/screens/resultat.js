@@ -28,7 +28,7 @@ export default {
       ${gains}${plus}${chiffres(r)}</div>
       <div class="res-pied">${gagne && !inf ? html`${suivant ? html`<button class="btn or geant" data-a="suivant" data-s="ok"><span>Niveau suivant</span>${ic('suivant')}</button>` : html`<button class="btn or geant" data-a="carte" data-s="ok">${ic('carte')}<span>${spe ? 'Terminer' : 'Retour à la carte'}</span></button>`}
           <div class="duo"><button class="btn bleu" data-a="rejouer" data-s="">${ic('rejouer')}<span>Rejouer</span></button>${suivant ? html`<button class="btn bleu" data-a="carte">${ic('carte')}<span>Carte</span></button>` : html`<button class="btn bleu" data-a="equipement">${ic('arsenal')}<span>Équipement</span></button>`}</div>`
-        : html`<button class="btn or geant" data-a="rejouer" data-s="">${ic('rejouer')}<span>${inf ? 'Rejouer' : 'Réessayer'}</span></button><div class="duo"><button class="btn bleu" data-a="equipement">${ic('arsenal')}<span>Équipement</span></button><button class="btn bleu" data-a="carte">${ic('carte')}<span>Carte</span></button></div>`}</div></div>`;
+        : html`<button class="btn or geant" data-a="rejouer" data-s="">${ic('rejouer')}<span>${inf ? 'Rejouer' : 'Réessayer'}</span></button><div class="duo"><button class="btn bleu" data-a="equipement">${ic('arsenal')}<span>Équipement</span></button><button class="btn bleu" data-a="carte">${ic(spe ? 'defis' : 'carte')}<span>${spe ? 'Défis' : 'Carte'}</span></button></div>`}</div></div>`;
   },
   apres(ui, el, p, premier) {
     const comptes = [...el.querySelectorAll('[data-compte]')], poser = (n, k) => { n.textContent = nb(Math.round(+n.dataset.compte * k)); };

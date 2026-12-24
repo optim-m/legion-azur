@@ -141,11 +141,12 @@ export function creerHud(el, ui) {
   // Commandes : au contact du doigt, sans attendre le clic, et sans déplacer l'escouade.
   const AGIR = { forme: () => ui.app.cmd.form(), arme: () => ui.app.cmd.swap(), pouvoir: () => ui.app.cmd.power(), ult: () => ui.app.cmd.ult() };
   const agir = (k, b) => {
-    if (k === 'pause') { ui.son('tap'); const j = ui.jeton; ui.app.pause(); if (ui.jeton === j) ui.show('pause'); return; }
+    if (k === 'pause') { ui.son('tap'); ui.app.pause(); return; }
     AGIR[k]?.(); if (!ui.reduit()) b.querySelector('.hb-rond').animate([{ transform: 'scale(.88)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
   };
   el.addEventListener('pointerdown', (ev) => { const b = ev.target.closest('[data-h]'); if (!b) return; ev.stopPropagation(); if (b.dataset.h !== 'pause') { ev.preventDefault(); agir(b.dataset.h, b); } });
   el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-h]'); if (b && (b.dataset.h === 'pause' || ev.detail === 0)) agir(b.dataset.h, b); });
+  el.addEventListener('pointerup', (ev) => { const b = ev.pointerType !== 'mouse' && ev.target.closest('[data-h=pause]'); if (b) agir('pause', b); }); // pas de clic quand un autre doigt est posé
   for (const t of ['touchstart', 'touchmove']) el.addEventListener(t, (ev) => { if (ev.target.closest('[data-h]')) ev.stopPropagation(); }, { passive: true });
 
   return { show, update, onEvents, hide, sim: () => S };

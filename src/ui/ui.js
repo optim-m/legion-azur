@@ -149,7 +149,7 @@ export function createUI(root, app) {
   root.addEventListener('click', (ev) => {
     const b = ev.target.closest?.('[data-a]');
     if (!b) { if (ev.target === elVoile && feuille && !feuille.sansFermer) { ui.son('retour'); fermerFeuille(); } return; }
-    if (b.disabled) return;
+    if (b.disabled || ui.age() < (cur === 'resultat' ? 600 : 200)) return; // double appui, ou doigt encore sur les boutons de combat
     const a = b.dataset.a, f = feuille?.actions?.[a] || (cur && ECRANS[cur].actions?.[a]) || GENERALES[a];
     if (!f) return;
     ui.son(b.dataset.s ?? 'tap'); f(b.dataset, b, ui);

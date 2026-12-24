@@ -1,11 +1,11 @@
 // Réglages : sons, image, confort de jeu, sauvegarde (export, import, effacement).
-import { html, ic, nb } from '../util.js';
+import { html, ic, nb, mul } from '../util.js';
 import { enTete, titre } from '../parts.js';
 
 const glissiere = (nom, icone, cle, v, min, max, pas, fmt) => html`<label class="reg"><span class="reg-ic">${ic(icone)}</span><span class="reg-n">${nom}</span><input type="range" data-cle="${cle}" min="${min}" max="${max}" step="${pas}" value="${v}" aria-label="${nom}"><output>${fmt(v)}</output></label>`;
 const bascule = (nom, icone, cle, v) => html`<button class="reg" role="switch" aria-checked="${v ? 'true' : 'false'}" data-a="bascule" data-cle="${cle}"><span class="reg-ic">${ic(icone)}</span><span class="reg-n">${nom}</span><span class="inter ${v ? 'on' : ''}"><i></i></span></button>`;
 const choix = (nom, icone, cle, v, opts) => html`<div class="reg haut"><span class="reg-ic">${ic(icone)}</span><span class="reg-n">${nom}</span><div class="segment petit" role="radiogroup" aria-label="${nom}">${opts.map(([k, n]) => html`<button role="radio" aria-checked="${k === v ? 'true' : 'false'}" class="${k === v ? 'actif' : ''}" data-a="choix" data-cle="${cle}" data-v="${k}">${n}</button>`)}</div></div>`;
-const pct = (v) => `${Math.round(v * 100)} %`, fois = (v) => '×' + nb(Math.round(v * 100) / 100);
+const pct = (v) => `${Math.round(v * 100)} %`, fois = mul;
 
 // Copie dans le presse-papiers, avec repli sur une zone de texte sélectionnée.
 async function copier(ui, code) {
@@ -49,7 +49,7 @@ export default {
     },
     effacer(d, b, ui) {
       ui.confirmer({ titre: 'Effacer la partie ?', texte: 'Armes, reliques, étoiles et or seront perdus.', oui: 'Continuer', danger: true, suite: () =>
-        ui.confirmer({ titre: 'Dernière vérification', texte: `Vous perdrez ${nb(ui.save.stars())} étoiles et ${nb(ui.save.s.or)} or. C’est définitif.`, oui: 'Tout effacer', danger: true, suite: () => { ui.save.reset(); ui.app.setSettings({ ...ui.save.s.settings }); ui.show('titre'); ui.toast('Partie effacée.', 'info'); } }) });
+        ui.confirmer({ titre: 'Dernière vérification', texte: `Vous perdrez ${nb(ui.save.stars())} étoiles et ${nb(ui.save.s.or)} or. C’est définitif.`, oui: 'Tout effacer', danger: true, suite: () => { ui.app.stop?.(); ui.save.reset(); ui.app.setSettings({ ...ui.save.s.settings }); ui.show('titre'); ui.toast('Partie effacée.', 'info'); } }) });
     },
   },
 };

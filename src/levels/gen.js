@@ -51,7 +51,7 @@ class Ctx {
   trap(z, i) { // piège sur la largeur : il reste toujours un passage
     const t = this.trapType(), W = this.W, r = this.r, s = this.side(), ph = r.range(0, 3);
     switch (t) {
-      case 'pics': if (r.chance(0.5)) this.add({ k: 'trap', type: t, x: s * W * 0.2, z, w: W * 0.6, l: 1.4, per: 99, ph: 60 }); else { this.add({ k: 'trap', type: t, x: -W / 4, z, w: W / 2, l: 1.4, per: 2.6, ph }); this.add({ k: 'trap', type: t, x: W / 4, z, w: W / 2, l: 1.4, per: 2.6, ph: ph + 1.3 }); } break;
+      case 'pics': if (r.chance(0.5)) this.add({ k: 'trap', type: t, x: s * W * 0.2, z, w: W * 0.6, l: 1.4, per: 1e6, ph: 7e5 }); else { this.add({ k: 'trap', type: t, x: -W / 4, z, w: W / 2, l: 1.4, per: 2.6, ph }); this.add({ k: 'trap', type: t, x: W / 4, z, w: W / 2, l: 1.4, per: 2.6, ph: ph + 1.3 }); } break;
       case 'scie': this.add({ k: 'trap', type: t, x: 0, z, w: 1.9, l: 1.9, per: r.range(2.8, 4), ph, amp: W / 2 - 1.1 }); break;
       case 'marteau': for (const x of [-W / 4, W / 4]) this.add({ k: 'trap', type: t, x, z, w: W * 0.36, l: W * 0.36, per: 2.4, ph: x < 0 ? ph : ph + 1.2 }); break;
       case 'rondins': this.add({ k: 'trap', type: t, x: s * W * 0.22, z: z + 16, w: W * 0.56, l: 1, vz: -5 }); this.add({ k: 'trap', type: t, x: -s * W * 0.22, z: z + 26, w: W * 0.56, l: 1, vz: -5 }); break;
@@ -59,17 +59,23 @@ class Ctx {
       case 'laser': { const lane = r.int(0, 2), w = W / 3; for (let j = 0; j < 3; j++) if (j !== lane) this.add({ k: 'trap', type: t, x: (j - 1) * w, z, w: w * 0.7, l: 7, per: 3, ph: ph + j * 0.4 }); break; }
       case 'trou': this.add({ k: 'trap', type: t, x: s * W * 0.22, z, w: W * 0.5, l: 4 }); break;
       case 'poison': this.add({ k: 'trap', type: t, x: s * W * 0.2, z, w: W * 0.58, l: 6 }); break;
-      case 'glace': this.add({ k: 'trap', type: t, x: 0, z, w: W, l: 10 }); this.add({ k: 'trap', type: 'pics', x: s * W * 0.25, z: z + 1, w: W * 0.45, l: 1.4, per: 99, ph: 60 }); break;
+      case 'glace': this.add({ k: 'trap', type: t, x: 0, z, w: W, l: 10 }); this.add({ k: 'trap', type: 'pics', x: s * W * 0.25, z: z + 1, w: W * 0.45, l: 1.4, per: 1e6, ph: 7e5 }); break;
       case 'sable': this.add({ k: 'trap', type: t, x: s * W * 0.2, z, w: W * 0.6, l: 7 }); break;
       case 'vent': this.add({ k: 'trap', type: t, x: 0, z, w: W, l: 14, dir: s }); this.add({ k: 'trap', type: 'trou', x: s * W * 0.36, z: z + 1, w: W * 0.28, l: 7 }); break;
       case 'mine': for (let j = 0; j < 4; j++) this.add({ k: 'trap', type: t, x: r.range(-this.hw + 0.8, this.hw - 0.8), z: z + r.range(-2.5, 2.5), w: 0.8, l: 0.8 }); break;
     }
     void i;
   }
-  trapAt(z, x, w) { const L = this.world.traps.filter((t) => !['vent', 'glace', 'marteau', 'rondins'].includes(t)); const t = L.length ? this.r.pick(L) : 'pics'; const l = t === 'poison' || t === 'sable' ? 6 : t === 'trou' ? 3.5 : t === 'laser' ? 6 : t === 'lave' ? 3 : 1.4; if (t === 'scie') return this.add({ k: 'trap', type: t, x, z, w: 1.7, l: 1.7, per: 2.6, ph: this.r.range(0, 3), amp: Math.max(0.5, w / 2 - 0.85) }); if (t === 'mine') { for (let j = 0; j < 3; j++) this.add({ k: 'trap', type: t, x: x + this.r.range(-w / 2, w / 2), z: z + this.r.range(-2, 2), w: 0.8, l: 0.8 }); return; } this.add({ k: 'trap', type: t, x, z, w, l, per: t === 'pics' ? 99 : 3, ph: t === 'pics' ? 60 : this.r.range(0, 3) }); }
+  trapAt(z, x, w) { const L = this.world.traps.filter((t) => !['vent', 'glace', 'marteau', 'rondins'].includes(t)); const t = L.length ? this.r.pick(L) : 'pics'; const l = t === 'poison' || t === 'sable' ? 6 : t === 'trou' ? 3.5 : t === 'laser' ? 6 : t === 'lave' ? 3 : 1.4; if (t === 'scie') return this.add({ k: 'trap', type: t, x, z, w: 1.7, l: 1.7, per: 2.6, ph: this.r.range(0, 3), amp: Math.max(0.5, w / 2 - 0.85) }); if (t === 'mine') { for (let j = 0; j < 3; j++) this.add({ k: 'trap', type: t, x: x + this.r.range(-w / 2, w / 2), z: z + this.r.range(-2, 2), w: 0.8, l: 0.8 }); return; } this.add({ k: 'trap', type: t, x, z, w, l, per: t === 'pics' ? 1e6 : 3, ph: t === 'pics' ? 7e5 : this.r.range(0, 3) }); }
 }
 
 const cache = new Map();
+// Des prisonniers ne flottent jamais au-dessus d'un trou ou de lave : ils attendent juste après.
+const VIDE = { trou: 1, lave: 1 };
+function horsPiege(out) {
+  const T = out.filter((e) => e.k === 'trap' && VIDE[e.type]).sort((a, b) => a.z - b.z);
+  for (const n of out) if (n.k === 'neutral') { const r = 0.42 * Math.sqrt(Math.min(40, n.n)); for (const t of T) if (Math.abs(n.x - t.x) < t.w / 2 + r * 1.2 && Math.abs(n.z - t.z) < t.l / 2 + r * 0.85 + 0.3) n.z = t.z + t.l / 2 + r * 0.85 + 0.6; }
+}
 export function parseId(id) { const [w, i] = id.split('-').map(Number); return { w, i }; }
 export function getLevel(id) {
   if (cache.has(id)) return cache.get(id); let L; if (id === 'infini') return endless(); if (id.startsWith('defi-')) L = daily(id.slice(5)); else { const { w, i } = parseId(id); L = campaign(w, i); }
@@ -96,7 +102,7 @@ function daily(date) {
 function compose(L, w, r, start) {
   const c = new Ctx(L, w, r, start); L.start = start;
   if (L.mode === 'defense' || L.mode === 'arene') waves(L, c); else if (L.mode === 'poursuite') chase(L, c); else road(L, c);
-  L.entities = c.out.sort((a, b) => a.z - b.z); goldNorm(L); finishIntel(L, c); return L;
+  horsPiege(c.out); L.entities = c.out.sort((a, b) => a.z - b.z); goldNorm(L); finishIntel(L, c); return L;
 }
 // L'or des éliminations est ramené à une enveloppe par niveau : l'économie ne dépend pas du nombre d'ennemis.
 function goldNorm(L) {

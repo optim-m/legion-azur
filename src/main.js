@@ -34,12 +34,13 @@ const app = {
   },
   pause() { if (mode !== 'jeu' || paused || ended) return; paused = true; drag = null; if (sim) sim.setMove(0, 0); ui.show('pause', {}); audio.setIntensity(0.1); audio.pause(); },
   resume() { if (mode !== 'jeu') return; paused = false; last = 0; ui.show(sim && sim.phase === 'autel' ? 'autel' : null, sim && sim.phase === 'autel' ? { offer: sim.offer } : undefined); audio.resume(); audio.setIntensity(0.4); },
+  stop() { if (mode === 'jeu') leave(); }, // partie effacée en cours de combat : rien n'est compté
   quit() { if (mode === 'jeu' && sim && !sim.result && level.id === 'infini') { paused = false; audio.resume(); ui.show(null); sim.finish(false); return; } const w = level ? level.world : 1, special = level && !/^\d+-\d+$/.test(level.id); leave(); ui.show(special ? 'defis' : 'carte', { world: w }); },
   retry() { app.start(lastId); },
   next() { const m = /^(\d+)-(\d+)$/.exec(lastId); const id = m ? save.nextLevel(+m[1], +m[2]) : null; const w = level ? level.world : 1; leave(); if (id) { ui.show('carte', { world: +id.split('-')[0] }); ui.show('mission', { id }); } else ui.show('carte', { world: w }); },
   cmd: {
     swap() { if (sim && !paused && sim.swap()) audio.ui('tap'); }, form() { if (sim && !paused) sim.toggleForm(); }, power() { if (sim && !paused) sim.usePower(); }, ult() { if (sim && !paused) sim.useUlt(); },
-    pick(i) { if (!sim || sim.phase !== 'autel') return; if (sim.pick(i)) { audio.ui('carte'); drag = null; last = 0; if (sim.phase !== 'autel') ui.show(null); } },
+    pick(i) { if (!sim || sim.phase !== 'autel') return; if (sim.pick(i)) { audio.ui('carte'); drag = null; last = 0; if (sim.phase !== 'autel' && !paused) ui.show(null); } },
     reroll() { if (sim && sim.reroll()) ui.show('autel', { offer: sim.offer }); },
   },
   setSettings(p) { Object.assign(save.s.settings, p); applySettings(); save.commit(); },
@@ -52,11 +53,12 @@ async function awake(on) { try { if (on && !wake) { wake = await navigator.wakeL
 
 // ---------------------------------------------------------------- entrées : le pouce glisse n'importe où sur l'écran
 let drag = null; const keys = new Set();
-canvas.addEventListener('pointerdown', (e) => { audio.unlock(); if (mode !== 'jeu' || !sim || drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, base: sim.squad.x }; try { canvas.setPointerCapture(e.pointerId); } catch { /* sans gravité */ } });
+canvas.addEventListener('pointerdown', (e) => { audio.unlock(); if (mode !== 'jeu' || !sim) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, base: sim.squad.x, tr: sim.squad.turned }; try { canvas.setPointerCapture(e.pointerId); } catch { /* sans gravité */ } });
 canvas.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id || !sim) return; const s = save.s.settings.sens;
   if (sim.free) { let dx = e.clientX - drag.ox, dy = e.clientY - drag.oy; const R = 52, L = Math.hypot(dx, dy); if (L > R) { drag.ox += dx * (1 - R / L); drag.oy += dy * (1 - R / L); dx *= R / L; dy *= R / L; } const m = Math.min(1, Math.hypot(dx, dy) / (R * 0.55)), a = Math.atan2(dx, -dy); if (Math.hypot(dx, dy) < 5) sim.setMove(0, 0); else sim.setMove(Math.sin(a) * m, Math.cos(a) * m); return; }
-  const k = (sim.width / Math.min(canvas.clientWidth, canvas.clientHeight * 0.62)) * s * (sim.squad.turned ? -1 : 1); const lim = sim.width / 2; let t = drag.base + (e.clientX - drag.x) * k;
+  const q = sim.squad; if (drag.tr !== q.turned) { drag.tr = q.turned; drag.x = e.clientX; drag.base = q.x; } // volte-face : le geste repart de la position actuelle
+  const k = (sim.width / Math.min(canvas.clientWidth, canvas.clientHeight * 0.62)) * s * (q.turned ? -1 : 1); const lim = sim.width / 2 - Math.min(q.halfW * 0.72, sim.width / 2 - 0.8); let t = drag.base + (e.clientX - drag.x) * k;
   if (t > lim || t < -lim) { t = clamp(t, -lim, lim); drag.x = e.clientX; drag.base = t; } // pas de zone morte quand on revient
   sim.setTarget(t);
 });
@@ -82,7 +84,7 @@ function play(dt) {
     keyboard(dt); acc = Math.min(acc + dt, STEP * 5); while (acc >= STEP) { sim.step(STEP); acc -= STEP; }
     if (sim.phase === 'autel') { if (shownOffer !== sim.offer) { shownOffer = sim.offer; drag = null; sim.setMove(0, 0); if (ui.current() !== 'autel') ui.show('autel', { offer: sim.offer }); } acc = 0; } else shownOffer = null;
   }
-  const ev = sim.events; renderer.render(sim, paused || sim.phase === 'autel' ? 1 : acc / STEP, paused ? 0 : dt); ui.hud.update(sim, dt);
+  const ev = sim.events; try { renderer.render(sim, paused || sim.phase === 'autel' ? 1 : acc / STEP, paused ? 0 : dt); } catch (e) { fail(e); } ui.hud.update(sim, dt);
   if (ev.length) { ui.hud.onEvents(ev, sim); audio.onEvents(ev, sim); for (const x of ev) if (x.e === 'conseil') ui.toast(x.txt, 'conseil'); else if (x.e === 'bossarrive') audio.music('boss', { intensity: 0.9 }); else if (x.e === 'bossmort' && level.mode !== 'boss') audio.music(WORLDS[level.world - 1].music, { intensity: 0.5 }); else if (x.e === 'ultpret' && !save.s.seen.ult) { save.s.seen.ult = 1; ui.toast('Ultime prêt : gardez-le pour une grosse horde ou un boss', 'conseil'); } ev.length = 0; }
   if (!paused) { let n = sim.boss ? 0.95 : clamp(0.3 + sim.enemies.length / 160 + (sim.chaser ? 0.3 : 0), 0.3, 0.95); audio.setIntensity(n); }
   if ((sim.phase === 'gagne' || sim.phase === 'perdu') && !paused) { ended += dt; if (ended > (sim.phase === 'gagne' ? 1.7 : 1.3) && ended < 100) { ended = 100; finish(); } }
@@ -104,10 +106,11 @@ async function boot() {
 async function mirror() {
   if (!window.claude?.use) return;
   try {
-    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return; const doc = db.doc('data/users/' + id + '/sauvegarde'); let snap = null; try { snap = await doc.get(); } catch { return; }
-    const got = snap && snap.exists ? snap.data() : null; if (got && got.json) { try { const o = JSON.parse(got.json), runs = (x) => (x.stats && x.stats.runs) || 0, d = runs(o) - runs(save.s); if (o.levels && (d > 0 || (d === 0 && (o.t || 0) > (save.s.t || 0)))) { // la partie la plus avancée gagne, pas la plus récente
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return; const doc = db.doc('data/users/' + id + '/sauvegarde'); let snap = null; for (let k = 1; !snap; k++) { try { snap = await doc.get(); } catch { if (k > 6) return; await new Promise((r) => setTimeout(r, 3000 * k)); } }
+    while (mode !== 'menu') await new Promise((r) => setTimeout(r, 300)); // une bataille est en cours : on compare au retour au menu
+    const got = snap && snap.exists ? snap.data() : null; if (got && got.json) { try { const o = JSON.parse(got.json), a = save.age(o), b = save.age(save.s), d = a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; if (o.levels && d > 0) { // la partie la plus avancée gagne, pas la plus récente
       save.s = save.sane(o); save.commit(); applySettings(); ui.refresh(); } } catch { /* sauvegarde illisible : on garde la locale */ } } else if (snap && snap.metadata && snap.metadata.fromCache) return;
-    let tm = null, busy = false; const push = async () => { if (busy) { tm = setTimeout(push, 2000); return; } busy = true; try { await doc.set({ json: JSON.stringify(save.s), t: save.s.t }); } catch { /* prochaine fois */ } busy = false; }; save.mirror = () => { clearTimeout(tm); tm = setTimeout(push, 2500); }; document.addEventListener('visibilitychange', () => { if (document.hidden && tm) { clearTimeout(tm); tm = null; push(); } }); if (save.s.t && (!got || (got.t || 0) < save.s.t)) save.mirror();
+    let tm = null, busy = false; const push = async () => { if (busy) { tm = setTimeout(push, 2000); return; } busy = true; try { await doc.set({ json: JSON.stringify(save.s), t: save.s.t }); } catch { /* prochaine fois */ } busy = false; }; save.mirror = () => { clearTimeout(tm); tm = setTimeout(push, 2500); }; document.addEventListener('visibilitychange', () => { if (document.hidden && tm) { clearTimeout(tm); tm = null; push(); } }); if (save.s.t && (!got || got.t !== save.s.t)) save.mirror();
   } catch { /* hors artefact */ }
 }
 if (window.__TEST__) window.__app = app;

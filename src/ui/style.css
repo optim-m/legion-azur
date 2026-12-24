@@ -460,3 +460,6 @@
 @media (max-width:359px){.mon b{font-size:14px}.grille3{grid-template-columns:repeat(2,1fr)}.hb{width:68px}.slots-p{gap:4px}.chiffres{grid-template-columns:repeat(2,1fr)}}
 @media (max-height:700px){.chemin{min-height:366px}.regle{min-height:32px}.carte-bas{padding:0 10px 6px}.mondes{padding-top:9px;padding-bottom:4px}.h-notes{top:calc(var(--ht) + 150px)}.res-ruban h1{font-size:34px}.res-et{width:66px;height:66px}.res-et.e1{width:84px;height:84px}.res-corps{gap:8px;padding-top:calc(var(--ht) + 12px)}.ecran-autel{gap:10px}.mission-haut{height:calc(var(--ht) + 104px)}.titre-logo{width:min(76%,340px)}}
 @media (prefers-reduced-motion:reduce){.la-ui *,.la-ui *::before,.la-ui *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.ecran-autel{overflow-y:auto;touch-action:pan-y;justify-content:flex-start}.ecran-autel::before,.ecran-autel::after{content:'';margin:auto}.ecran-autel>*{flex:none}
+@media (max-height:480px){.ecran-titre{overflow-y:auto;touch-action:pan-y}.titre-logo{width:min(36%,190px)}.titre-haut{position:absolute;right:0;top:0}.la-ui .titre-bas .btn.geant{min-height:62px;font-size:28px}}
