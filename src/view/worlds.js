@@ -214,6 +214,6 @@ function ecrire(g, i, x, y, z, ph, w, h, cel, mode, c, a) { const q = typeof c =
 
 // Rempart du mode défense : mur bas crénelé en travers de la piste (z = 2) et deux tours d'angle.
 function rempart(k, hw, m, toit) {
-  k.push(0, 0, -2.15, Math.PI / 2); creneaux(k, 0, hw * 2 + 0.4, 0.5, 0.62, { ...m, pas: 1.15, hm: 0.34 }); k.pop();
-  for (const s of [-1, 1]) { tourCarree(k, s * (hw + 1.35), -0.4, -2.2, 1.9, 4.3, { ...m, toit, banniere: '#2456b8' }); k.boite(s * (hw + 0.2), -0.2, -2.2, 0.7, 1.5, 1.2, { ...m, m: m.m ?? MAT.moellon }); }
+  k.push(0, 0, -6.6, Math.PI / 2); creneaux(k, 0, hw * 2 + 0.4, 0.5, 0.62, { ...m, pas: 1.15, hm: 0.34 }); k.pop();
+  for (const s of [-1, 1]) { tourCarree(k, s * (hw + 1.35), -0.4, -6.65, 1.9, 4.3, { ...m, toit, banniere: '#2456b8' }); k.boite(s * (hw + 0.2), -0.2, -6.65, 0.7, 1.5, 1.2, { ...m, m: m.m ?? MAT.moellon }); }
 }

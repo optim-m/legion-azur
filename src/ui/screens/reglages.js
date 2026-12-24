@@ -45,7 +45,7 @@ export default {
     importer(d, b, ui) {
       ui.feuille({ titre: 'Importer une partie', rendre: () => html`<p class="note">Collez un code exporté. Il remplacera la partie actuelle.</p><textarea class="code-zone" rows="6" placeholder="LA1…" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Code à importer"></textarea>`,
         pied: () => html`<button class="btn or geant" data-a="charger" data-s="">${ic('importer')}<span>Charger ce code</span></button>`,
-        actions: { charger(x, bt) { const v = ui.root.querySelector('.code-zone').value; if (v.trim() && ui.save.importCode(v)) { ui.son('deverrouille'); ui.app.setSettings({ ...ui.save.s.settings }); ui.fermerFeuille(true); ui.refresh(); ui.toast('Partie importée.', 'ok'); } else { ui.son('erreur'); ui.secouer(bt); ui.toast('Ce code n’est pas valide.', 'erreur'); } } } });
+        actions: { charger(x, bt) { const v = ui.root.querySelector('.code-zone').value; if (v.trim() && ui.save.importCode(v)) { ui.son('deverrouille'); ui.app.setSettings({ ...ui.save.s.settings }); ui.fermerFeuille(true); ui.app.stop?.(); ui.show('titre'); ui.toast('Partie importée.', 'ok'); } else { ui.son('erreur'); ui.secouer(bt); ui.toast('Ce code n’est pas valide.', 'erreur'); } } } });
     },
     effacer(d, b, ui) {
       ui.confirmer({ titre: 'Effacer la partie ?', texte: 'Armes, reliques, étoiles et or seront perdus.', oui: 'Continuer', danger: true, suite: () =>

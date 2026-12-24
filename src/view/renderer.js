@@ -65,6 +65,7 @@ const E = {
   cyan: rgb('#7fe3ff'),
   rouge: rgb('#f3141f'),
   rougeV: rgb('#e3212f'),
+  gelee: rgb('#46c832'),
   or: rgb('#ffc23a'),
   orV: rgb('#ffe9a8'),
   vert: rgb('#5fe08a'),
@@ -162,7 +163,7 @@ function laque(prop) {
         )
         .replace(
           '#include <opaque_fragment>',
-          'outgoingLight = mix(outgoingLight, vec3(1.0, 0.97, 0.92), clamp(vTint.a, 0.0, 1.0) * 0.82);\n#include <opaque_fragment>',
+          '{ float ec = clamp(vTint.a, 0.0, 1.0); outgoingLight = mix(outgoingLight * (1.0 + 1.6 * ec), vec3(1.0, 0.97, 0.92), ec * ec * ec * 0.82); }\n#include <opaque_fragment>',
         );
     },
     prop ? '-accessoire' : '-figurine',
@@ -783,9 +784,24 @@ export function createRenderer(canvas, opts = {}) {
     get(map, id, mk);
   }
 
+  function compiler(vieux) {
+    try {
+      gl.compile(scene, camera);
+    } catch {
+      /* compilation paresseuse ensuite */
+    }
+    if (vieux)
+      try {
+        vieux.dispose();
+      } catch {
+        /* sans gravité */
+      }
+  }
   function setLevel(lv) {
     menuKey = '';
-    viderDecor();
+    const vieux = world; // libéré après la compilation : les programmes communs restent en place
+    world = null;
+    if (vieux) scene.remove(vieux.group);
     level = lv;
     world = construire(lv);
     scene.add(world.group);
@@ -793,15 +809,11 @@ export function createRenderer(canvas, opts = {}) {
     raz();
     prechauffer(lv);
     perf.hold = 1.2;
-    try {
-      gl.compile(scene, camera);
-    } catch {
-      /* compilation paresseuse ensuite */
-    }
+    compiler(vieux);
   }
 
   // ====================================================================== qualité adaptative : on descend, on ne remonte jamais
-  const perf = { t: 0, n: 0, hold: 1, last: 0, lock: false, bloque: true };
+  const perf = { t: 0, n: 0, lents: 0, hold: 1, last: 0, lock: false, bloque: true };
   function appliquerPalier() {
     const L = NIVEAUX[quality],
       q = L[min(tier, L.length - 1)];
@@ -824,7 +836,13 @@ export function createRenderer(canvas, opts = {}) {
   function mesurer(now, enJeu) {
     const d = perf.last ? (now - perf.last) / 1000 : 0;
     perf.last = now;
-    if (d <= 0 || d > 0.25) return;
+    if (d > 0.25) {
+      // retour d'arrière-plan ou chargement : la mesure repart de zéro
+      perf.hold = max(perf.hold, 1.5);
+      perf.t = perf.n = perf.lents = 0;
+      return;
+    }
+    if (d <= 0) return;
     stats.fps = stats.fps * 0.93 + (1 / d) * 0.07;
     if (!adaptive || perf.lock || !enJeu) return; // dans les menus, l'interface fausse la mesure
     if (perf.hold > 0) {
@@ -833,10 +851,12 @@ export function createRenderer(canvas, opts = {}) {
     }
     perf.t += d;
     perf.n++;
+    if (d > 0.0195) perf.lents++;
     if (perf.t < 2) return;
-    const fps = perf.n / perf.t;
-    perf.t = perf.n = 0;
-    if (fps >= 50) return;
+    const fps = perf.n / perf.t,
+      lents = perf.lents / perf.n;
+    perf.t = perf.n = perf.lents = 0;
+    if (fps >= 50 || lents < 0.15) return; // quelques à-coups isolés ne disent rien du téléphone
     perf.bloque = perf.bloque && abs(fps - 30) < 1.6;
     if (tier >= NIVEAUX[quality].length - 1) {
       // toujours 30 i/s pile, même au plus bas : c'est le téléphone qui bride (mode économie). On rend la qualité, une fois pour toutes
@@ -915,7 +935,7 @@ export function createRenderer(canvas, opts = {}) {
       }
     }
     if (sim.boss && sim.boss.on !== false) {
-      large += 0.7;
+      large += 0.7 + clamp((W / H - 0.5) * 30, 0, 3.6); // écran court (barres de Safari) : la tête du boss reste sous sa barre de vie
       pitch -= 0.03;
     }
     if (sim.phase === 'gagne') {
@@ -981,10 +1001,20 @@ export function createRenderer(canvas, opts = {}) {
       c.bottom = -demiL;
       c.updateProjectionMatrix();
     }
+    // la grille de la carte suit les axes de la lumière, pas ceux du monde
     const n = sun.shadow.mapSize.x,
-      qx = ((2 * demiW) / n) * 8,
-      qz = ((2 * demiL) / n) * 8;
-    sun.target.position.set(round(x / qx) * qx, 0, -round(z / qz) * qz);
+      tx = (2 * demiW) / n,
+      ty = (2 * demiL) / n,
+      m = Math.hypot(sunDir.x, sunDir.y),
+      rx = sunDir.y / m,
+      ry = -sunDir.x / m,
+      ux = (sunDir.z * sunDir.x) / m,
+      uy = (sunDir.z * sunDir.y) / m,
+      a = x * rx,
+      b = x * ux + z * m,
+      da = round(a / tx) * tx - a,
+      db = round(b / ty) * ty - b;
+    sun.target.position.set(x + rx * da + ux * db, ry * da + uy * db, -z - m * db);
     sun.position.copy(sunDir).multiplyScalar(60).add(sun.target.position);
   }
   function finCamera() {
@@ -1300,7 +1330,17 @@ export function createRenderer(canvas, opts = {}) {
     }
     fx.decal(D.HALO, 0, z0 + 0.6, sim.width * 1.5, 5, 0, E.rouge, 0.5 + 0.2 * sin(time * 7));
     if (Math.random() < dt * 24) fx.smoke(rnd(w / 2), 0.1, z0 + 0.2, 1, 1.1, E.fumee, 0.35, 0.6, 0.3);
-    lab.num(0, 2.2, z0 + 0.8, c.n, 0, 1.7 * (1 + 0.04 * sin(time * 9)), S.rouge, 1, 60, 64);
+    let zn = z0 + 0.8;
+    if (!sim.squad.turned)
+      for (let i = 0; i < 12; i++) {
+        // jamais derrière les boutons du bas (110 px + marge de sécurité de l'iPhone)
+        _v.set(0, 2.2, -zn);
+        bendVec(_v);
+        _v.project(camera);
+        if ((0.5 - _v.y * 0.5) * H < H - 170) break;
+        zn += 0.5;
+      }
+    lab.num(0, 2.2, zn, c.n, 0, 1.7 * (1 + 0.04 * sin(time * 9)), S.rouge, 1, 60, 64);
   }
 
   function dessineGroupes(sim, z0, z1) {
@@ -1308,11 +1348,13 @@ export function createRenderer(canvas, opts = {}) {
       if (g.label === false || !(g.n >= 0.5) || g.z < z0 || g.z > z1 || (g.x === 0 && g.z === 0)) continue;
       /* (0,0) : centre pas encore calculé par la sim */ const gris = g.color === 'gris',
         r = min(2.6, 0.36 * sqrt(max(1, gris ? min(40, g.n) : g.n))),
-        far = clamp((g.z - z0) / 60, 0, 1);
+        far = clamp((g.z - z0) / 60, 0, 1),
+        gx = g.px === undefined ? g.x : g.px + (g.x - g.px) * A,
+        gz = g.pz === undefined ? g.z : g.pz + (g.z - g.pz) * A;
       lab.num(
-        g.x,
+        gx,
         1.75,
-        g.z + r * 0.75,
+        gz + r * 0.75,
         g.n,
         gris ? PLUS : 0,
         (gris ? 1.15 : 1.1 + min(0.55, g.n / 220)) * (1 + far * 0.25),
@@ -1368,8 +1410,8 @@ export function createRenderer(canvas, opts = {}) {
       if (g.hidden) lab.text(x, 1.05, z, '?', 1.55 * pop, st, 1, 0.5, 90);
       else if (g.op === 'buff') {
         const t = BUFFS[g.buff] || ['Bonus', ''];
-        lab.text(x, 1.36, z, t[0], min(0.98, (w - 0.5) / (t[0].length * 0.52)) * pop, st, 1, 0.5, 60);
-        lab.text(x, 0.6, z, t[1], 0.78 * pop, st, 1, 0.5, 48);
+        lab.text(x, 1.47, z, t[0], min(0.86, (w - 0.5) / (t[0].length * 0.52)) * pop, st, 1, 0.5, 54);
+        lab.text(x, 0.5, z, t[1], 0.72 * pop, st, 1, 0.5, 44);
       } else {
         const v = g.val,
           len = 1 + (v >= 1000 ? 4 : v >= 100 ? 3 : v >= 10 ? 2 : 1);
@@ -2449,7 +2491,7 @@ export function createRenderer(canvas, opts = {}) {
           c,
         );
     }
-    const cs = e.type === 'squelette' ? E.creme : e.type === 'golem' ? E.gris : e.type === 'gobelin' ? E.or : E.rougeV,
+    const cs = e.type === 'squelette' ? E.creme : e.type === 'golem' ? E.gris : e.type === 'gobelin' ? E.or : e.type === 'gelee' || e.type === 'geleette' ? E.gelee : E.rougeV,
       n = ceil((grand ? 14 : rang < 8 ? 4 : 1) * fx.budget * (e.type === 'rat' || e.type === 'geleette' ? 0.6 : 1));
     for (let k = 0; k < n; k++)
       fx.debris(
@@ -2469,7 +2511,7 @@ export function createRenderer(canvas, opts = {}) {
       if (rang < 6) fx.smoke(e.x, (e.y || 0) + 0.2, e.z, 1, 0.9, e.el === 'arcane' || e.type === 'spectre' ? E.violet : E.fumee, 0.4, 0.45, 0.2);
     }
     if (e.el === 'givre') fx.shards(e.x, 0.4, e.z, 5, E.glace);
-    if (e.type === 'gelee' || e.type === 'geleette') fx.splash(e.x, 0.4, e.z, 8, E.rougeV);
+    if (e.type === 'gelee' || e.type === 'geleette') fx.splash(e.x, 0.4, e.z, 8, E.gelee);
     if (e.type === 'gobelin') pieces(e.x, e.z, 22);
     if (grand && !boss) {
       fx.ring(e.x, e.z, 1, 6, E.orange, 0.9, 0.45);
@@ -2585,12 +2627,15 @@ export function createRenderer(canvas, opts = {}) {
     const w = clamp(o.world || 1, 1, WORLDS.length),
       key = 'm' + w;
     if (menuKey !== key) {
-      viderDecor();
+      const vieux = world;
+      world = null;
+      if (vieux) scene.remove(vieux.group);
       level = fauxNiveau(w);
       world = construire(level);
       scene.add(world.group);
       appliquer(world);
       raz();
+      compiler(vieux);
       menuKey = key;
       menuZ = 340;
       menuT = 0;
@@ -2894,7 +2939,7 @@ export function createRenderer(canvas, opts = {}) {
     quality = auto ? 'haute' : q;
     adaptive = auto && adaptatif;
     tier = 0;
-    perf.t = perf.n = 0;
+    perf.t = perf.n = perf.lents = 0;
     perf.bloque = true;
     perf.lock = false;
     perf.hold = 1;

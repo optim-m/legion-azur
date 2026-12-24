@@ -392,7 +392,7 @@
 
 /* --- messages brefs */
 .la-toasts{position:absolute;left:12px;right:12px;top:calc(var(--ht) + 62px);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:9}
-.la-ui[data-ecran=jeu] .la-toasts{top:calc(var(--ht) + 176px)}
+.la-ui[data-ecran=jeu] .la-toasts{top:calc(var(--ht) + 58px)}
 .toast{display:flex;align-items:center;gap:9px;max-width:420px;padding:9px 16px 10px 10px;border:3px solid var(--encre);border-radius:12px;background:var(--pierre-c);color:var(--encre);font-weight:700;box-shadow:0 5px 0 rgba(8,14,44,.4)}.toast .ic{width:27px;height:27px}
 .toast.erreur{background:#ffd5d8}.toast.conseil{background:#fff0c4}
 
@@ -426,11 +426,11 @@
 .h-combo-b{display:block;height:8px;margin-top:5px;border-radius:4px;background:var(--encre);padding:2px;overflow:hidden}.h-combo-b i{display:block;height:100%;background:var(--laiton);transform-origin:50% 50%}
 .h-notes{position:absolute;left:calc(12px + var(--ga));top:calc(var(--ht) + 176px);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .h-note{display:flex;align-items:center;gap:8px;padding:6px 14px 7px 7px;border-radius:10px;background:var(--carte);border:2.5px solid var(--encre)}.h-note .ic{width:36px;height:36px}.h-note b{display:block;font-weight:400;font-size:17px;line-height:1.1}.la-ui .h-note small{font-family:'Rubik Variable',sans-serif;display:block}
-.h-msg{position:absolute;left:12px;right:12px;top:29%;opacity:0;text-align:center;will-change:transform,opacity}
+.poursuite .h-msg{top:calc(var(--ht) + 112px)}.h-msg{position:absolute;left:12px;right:12px;top:29%;opacity:0;text-align:center;will-change:transform,opacity}
 .h-msg b{display:block;font-weight:400;font-size:clamp(38px,11.5vw,56px);line-height:1.02;-webkit-text-stroke:9px var(--encre);paint-order:stroke fill;text-wrap:balance}
 .la-ui .h-msg small{display:block;margin-top:7px;font:750 17px/1.2 'Rubik Variable',sans-serif;color:#fff;-webkit-text-stroke:4px var(--encre);paint-order:stroke fill;text-wrap:balance}
 .h-msg.bleu b{color:#8ec1ff;font-size:76px}.h-msg.or b{color:#ffd35c}.h-msg.rouge b{color:#ff6d76}.h-msg.vert b{color:#8df0a4}.h-msg.petit b{font-size:30px}
-.h-intro{position:absolute;left:0;right:0;top:32%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 16px 16px;text-align:center;background:rgba(10,22,64,.9);border:solid var(--laiton);border-width:3px 0}
+.h-intro{position:absolute;left:0;right:0;top:calc(var(--ht) + 58px);display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 16px 16px;text-align:center;background:rgba(10,22,64,.9);border:solid var(--laiton);border-width:3px 0}
 .la-ui .h-intro small{font:600 15px 'Rubik Variable',sans-serif}.h-intro b{font-weight:400;font-size:33px;line-height:1.05;text-wrap:balance}.h-intro span{display:flex;align-items:center;gap:7px;font-size:18px;color:var(--laiton-c)}.h-intro .ic{width:27px;height:27px}
 .h-aide{position:absolute;left:20px;right:20px;bottom:calc(var(--bs) + 178px);display:flex;flex-direction:column;align-items:center;gap:8px}.h-aide b{font-weight:400;font-size:20px;line-height:1.15;text-align:center;-webkit-text-stroke:5px var(--encre);paint-order:stroke fill;text-wrap:balance}
 .h-aide-m{display:none}.h-aide.glisse .h-aide-m{display:block;animation:la-glisse 1.7s infinite ease-in-out}.h-aide-m .ic{width:54px;height:54px}
@@ -462,4 +462,4 @@
 @media (prefers-reduced-motion:reduce){.la-ui *,.la-ui *::before,.la-ui *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 .ecran-autel{overflow-y:auto;touch-action:pan-y;justify-content:flex-start}.ecran-autel::before,.ecran-autel::after{content:'';margin:auto}.ecran-autel>*{flex:none}
-@media (max-height:480px){.ecran-titre{overflow-y:auto;touch-action:pan-y}.titre-logo{width:min(36%,190px)}.titre-haut{position:absolute;right:0;top:0}.la-ui .titre-bas .btn.geant{min-height:62px;font-size:28px}}
+@media (max-height:480px){.ecran-titre{overflow-y:auto;touch-action:pan-y}.titre-logo{width:min(36%,190px)}.titre-haut{position:absolute;right:0;top:0}.la-ui .titre-bas .btn.geant{min-height:62px;font-size:28px}.titre-logo{margin-top:6px!important}.panneau .objectifs,.panneau .perks,.panneau .sec{display:none}.cof-carte{bottom:auto;top:26px}.cof-ic .ic{width:72px;height:72px}.cof-boite{top:calc(50% + 60px)}}

@@ -11,7 +11,7 @@ const anneau = html`<span class="an"><span class="an-d"><i></i></span><span clas
 const bouton = (k, nom) => html`<button class="hb hb-${k}" data-h="${k}" aria-label="${nom}"><span class="hb-halo"></span><span class="hb-rond">${anneau}<span class="hb-ic"></span><b class="hb-n"></b></span><small>${nom}</small></button>`;
 
 export function creerHud(el, ui) {
-  let S = null, N = null, R = null; // sim, noeuds, valeurs déjà affichées
+  let S = null, N = null, R = null, ne = 0, nForme = 0; // sim, noeuds, valeurs déjà affichées
   let tampon = 0, comboMax = 1, msgAnim = null, msgPrio = 0, introT = 0, etape = 0;
 
   function construire(sim) {
@@ -65,7 +65,7 @@ export function creerHud(el, ui) {
   }
 
   // Aide de la toute première bataille
-  const AIDES = ['Glissez le pouce pour déplacer l’escouade', 'Tirez sur une porte bleue pour la faire grandir', 'Évitez les portes rouges'];
+  const AIDES = ['Glissez le pouce pour déplacer l’escouade', 'Tirez sur une porte bleue pour la faire grandir', 'Grenade prête : touchez le bouton en bas à droite'];
   function aide(sim, dt) {
     if (etape < 0) return; introT += dt;
     if (etape === 0 && introT > 1.6) { etape = 1; vu('aide', N.aide, true); txt('aideT', N.aideT, AIDES[0]); cl('aideG', N.aide, 'glisse', true); }
@@ -76,8 +76,8 @@ export function creerHud(el, ui) {
 
   function show(sim) {
     S = sim; tampon = 0; comboMax = 1; msgAnim = null; msgPrio = 0; introT = 0; etape = ui.save.s.stats.runs ? -1 : 0;
-    construire(sim); el.hidden = false; update(sim, 0);
-    if (sim.phase === 'intro' || !(sim.time > 1)) { N.intro.hidden = false; const n = N.intro; n.animate(ui.reduit() ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none', offset: 0.1 }, { opacity: 1, transform: 'none', offset: 0.85 }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: 1900, easing: 'ease-out' }).onfinish = () => { n.hidden = true; }; }
+    construire(sim); el.classList.toggle('poursuite', sim.mode === 'poursuite'); ne = performance.now(); el.hidden = false; update(sim, 0);
+    if (sim.phase === 'intro' || !(sim.time > 1)) { N.intro.hidden = false; const n = N.intro; n.animate(ui.reduit() ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none', offset: 0.1 }, { opacity: 1, transform: 'none', offset: 0.85 }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: 1500, easing: 'ease-out', fill: 'forwards' }).onfinish = () => { n.hidden = true; }; }
   }
   function hide() { el.hidden = true; el.replaceChildren(); N = null; S = null; R = null; }
 
@@ -121,7 +121,7 @@ export function creerHud(el, ui) {
       case 'arme': { const w = WEAPONS[ev.id]; if (w) note('arme:' + ev.id, w.nom, ev.lvl ? `Niveau ${ev.lvl}` : ''); pop(N.arme.rond); break; }
       case 'relique': { const r = RELICS.find((x) => x.id === ev.id); note(r ? 'relique:' + ev.id : 'reliques', r ? r.nom : 'Relique', 'Relique trouvée'); break; }
       case 'swap': pop(N.arme.rond, 1.14); break;
-      case 'forme': pop(N.forme.rond, 1.14); break;
+      case 'forme': pop(N.forme.rond, 1.14); if (nForme++ < 8) note(ev.form === 'serre' ? 'formeserre' : 'formelarge', ev.form === 'serre' ? 'Rangs serrés' : 'Ligne large', ev.form === 'serre' ? 'Moins de place, moins de pertes' : sim.free ? '' : 'Tir 20 % plus rapide'); break;
       case 'pouvoir': pop(N.pouvoir.rond, 1.14); break;
       case 'ultime': annonce(HEROES[sim.squad?.heroId]?.ult.nom || 'Ultime', '', { cls: 'or', ms: 1000, prio: 2 }); break;
       case 'ultpret': pop(N.ult.rond, 1.3, 300); break;
@@ -144,7 +144,7 @@ export function creerHud(el, ui) {
     if (k === 'pause') { ui.son('tap'); ui.app.pause(); return; }
     AGIR[k]?.(); if (!ui.reduit()) b.querySelector('.hb-rond').animate([{ transform: 'scale(.88)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
   };
-  el.addEventListener('pointerdown', (ev) => { const b = ev.target.closest('[data-h]'); if (!b) return; ev.stopPropagation(); if (b.dataset.h !== 'pause') { ev.preventDefault(); agir(b.dataset.h, b); } });
+  el.addEventListener('pointerdown', (ev) => { const b = ev.target.closest('[data-h]'); if (!b) return; ev.stopPropagation(); if (b.dataset.h !== 'pause') { ev.preventDefault(); if (ev.timeStamp - ne > 350) agir(b.dataset.h, b); } });
   el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-h]'); if (b && (b.dataset.h === 'pause' || ev.detail === 0)) agir(b.dataset.h, b); });
   el.addEventListener('pointerup', (ev) => { const b = ev.pointerType !== 'mouse' && ev.target.closest('[data-h=pause]'); if (b) agir('pause', b); }); // pas de clic quand un autre doigt est posé
   for (const t of ['touchstart', 'touchmove']) el.addEventListener(t, (ev) => { if (ev.target.closest('[data-h]')) ev.stopPropagation(); }, { passive: true });

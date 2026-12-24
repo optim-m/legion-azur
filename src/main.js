@@ -24,9 +24,9 @@ let renderer, ui, sim = null, level = null, mode = 'menu', paused = false, acc =
 const app = {
   save, audio, host: window.claude ? 'artifact' : 'web',
   get renderer() { return renderer; }, get sim() { return sim; },
-  getLevel: (id) => (id === 'infini' ? (level && level.id === 'infini' && mode === 'jeu' ? level : endless(endlessSeed || (endlessSeed = (Date.now() / 1000) | 0), endlessTier())) : getLevel(id)),
+  getLevel: (id) => (id === 'infini' ? (level && level.id === 'infini' && mode === 'jeu' ? level : endless(endlessSeed || (endlessSeed = (Date.now() / 1000) | 0), endlessTier())) : getLevel(id, clamp(save.wins(), 6, 110))),
   start(id) {
-    lastId = id; level = id === 'infini' ? endless(endlessSeed || ((Date.now() / 1000) | 0), endlessTier()) : getLevel(id); endlessSeed = 0;
+    lastId = id; level = id === 'infini' ? endless(endlessSeed || ((Date.now() / 1000) | 0), endlessTier()) : getLevel(id, clamp(save.wins(), 6, 110)); endlessSeed = 0;
     const s = save.s, campagne = /^\d+-\d+$/.test(id);
     sim = new Sim(level, { stats: save.stats(), equip: s.equip, weaponLv: s.weapons, diff: campagne ? s.settings.diff : 'normal', morale: campagne ? save.morale(id) : 0, seed: (Math.random() * 1e9) | 0 });
     renderer.setLevel(level); mode = 'jeu'; paused = false; acc = 0; ended = 0; drag = null; keys.clear();
@@ -52,9 +52,12 @@ function applySettings() { const s = save.s.settings; audio.setVolumes({ sfx: s.
 async function awake(on) { try { if (on && !wake) { wake = await navigator.wakeLock?.request('screen'); wake?.addEventListener?.('release', () => { wake = null; }); } else if (!on && wake) { await wake.release(); wake = null; } } catch { wake = null; } }
 
 // ---------------------------------------------------------------- entrées : le pouce glisse n'importe où sur l'écran
-let drag = null; const keys = new Set();
-canvas.addEventListener('pointerdown', (e) => { audio.unlock(); if (mode !== 'jeu' || !sim) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, base: sim.squad.x, tr: sim.squad.turned }; try { canvas.setPointerCapture(e.pointerId); } catch { /* sans gravité */ } });
+let drag = null; const keys = new Set(), doigts = new Map(); // doigts posés sur la piste : le dernier commande, puis la main revient à celui qui reste
+const saisir = (id, x, y) => { drag = { id, x, y, ox: x, oy: y, base: sim.squad.x, tr: sim.squad.turned }; };
+canvas.addEventListener('pointerdown', (e) => { audio.unlock(); doigts.set(e.pointerId, [e.clientX, e.clientY]); if (mode !== 'jeu' || !sim) return; saisir(e.pointerId, e.clientX, e.clientY); try { canvas.setPointerCapture(e.pointerId); } catch { /* sans gravité */ } });
 canvas.addEventListener('pointermove', (e) => {
+  if (!doigts.has(e.pointerId)) return; doigts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (!drag && mode === 'jeu' && sim && !paused && sim.phase !== 'autel') saisir(e.pointerId, e.clientX, e.clientY); // doigt resté posé pendant l'autel ou la pause
   if (!drag || e.pointerId !== drag.id || !sim) return; const s = save.s.settings.sens;
   if (sim.free) { let dx = e.clientX - drag.ox, dy = e.clientY - drag.oy; const R = 52, L = Math.hypot(dx, dy); if (L > R) { drag.ox += dx * (1 - R / L); drag.oy += dy * (1 - R / L); dx *= R / L; dy *= R / L; } const m = Math.min(1, Math.hypot(dx, dy) / (R * 0.55)), a = Math.atan2(dx, -dy); if (Math.hypot(dx, dy) < 5) sim.setMove(0, 0); else sim.setMove(Math.sin(a) * m, Math.cos(a) * m); return; }
   const q = sim.squad; if (drag.tr !== q.turned) { drag.tr = q.turned; drag.x = e.clientX; drag.base = q.x; } // volte-face : le geste repart de la position actuelle
@@ -62,24 +65,25 @@ canvas.addEventListener('pointermove', (e) => {
   if (t > lim || t < -lim) { t = clamp(t, -lim, lim); drag.x = e.clientX; drag.base = t; } // pas de zone morte quand on revient
   sim.setTarget(t);
 });
-const drop = (e) => { if (drag && e.pointerId === drag.id) { drag = null; if (sim && sim.free) sim.setMove(0, 0); } };
+const drop = (e) => { doigts.delete(e.pointerId); if (drag && e.pointerId === drag.id) { drag = null; if (sim && sim.free) sim.setMove(0, 0); const r = [...doigts].pop(); if (r && sim && mode === 'jeu') saisir(r[0], ...r[1]); } };
 canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop); canvas.addEventListener('lostpointercapture', drop);
 addEventListener('keydown', (e) => { if (mode !== 'jeu' || e.repeat || e.target.closest?.('input,textarea')) return; keys.add(e.code); const c = app.cmd; if (e.code === 'Space') { c.ult(); e.preventDefault(); } else if (e.code === 'KeyE') c.power(); else if (e.code === 'KeyQ' || e.code === 'KeyA' && e.shiftKey) c.swap(); else if (e.code === 'KeyF') c.form(); else if (e.code === 'Escape') paused ? app.resume() : app.pause(); else if (/^Digit[1-4]$/.test(e.code)) c.pick(+e.code[5] - 1); });
 addEventListener('keyup', (e) => keys.delete(e.code));
 function keyboard(dt) { if (!keys.size || !sim) return; const x = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0), z = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0); if (sim.free) sim.setMove(x, z); else if (x) sim.setTarget(clamp(sim.squad.tx + x * 16 * dt * (sim.squad.turned ? -1 : 1), -sim.width / 2, sim.width / 2)); }
-for (const ev of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(ev, (e) => e.preventDefault());
+for (const ev of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(ev, (e) => { if (ev !== 'contextmenu' || !e.target.closest?.('textarea')) e.preventDefault(); });
 document.addEventListener('touchmove', (e) => { if (e.cancelable && (e.touches.length > 1 || e.target === canvas)) e.preventDefault(); }, { passive: false }); // les menus gardent leur défilement
 addEventListener('pointerdown', () => audio.unlock(), { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { app.pause(); audio.pause(); } else { audio.resume(); if (paused) audio.pause(); last = 0; if (mode === 'jeu') awake(true); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'jeu' && sim && sim.result && ended < 100) { ended = 100; finish(); } app.pause(); audio.pause(); } else { audio.resume(); if (paused) audio.pause(); last = 0; if (mode === 'jeu') awake(true); } });
 
 // ---------------------------------------------------------------- boucle
 let shownOffer = null;
 function frame(t) {
-  requestAnimationFrame(frame); if (document.hidden) return; const dt = last ? Math.min(0.1, (t - last) / 1000) : STEP; last = t;
+  requestAnimationFrame(frame); if (document.hidden) return; let dt = last ? Math.min(0.1, (t - last) / 1000) : STEP; last = t; if (Math.abs(dt - STEP) < 0.0015) dt = STEP; // Safari arrondit l'heure à la milliseconde
   try { mode === 'jeu' && sim ? play(dt) : ui.opaque?.() || renderer.renderMenu(dt, menu); } catch (e) { fail(e); }
 }
 let errs = 0; function fail(e) { if (errs++ < 3) console.error(e); }
 function play(dt) {
+  if (renderer.lost && !paused && !ended) app.pause(); // image perdue (mémoire du téléphone) : le combat attend
   if (!paused) {
     keyboard(dt); acc = Math.min(acc + dt, STEP * 5); while (acc >= STEP) { sim.step(STEP); acc -= STEP; }
     if (sim.phase === 'autel') { if (shownOffer !== sim.offer) { shownOffer = sim.offer; drag = null; sim.setMove(0, 0); if (ui.current() !== 'autel') ui.show('autel', { offer: sim.offer }); } acc = 0; } else shownOffer = null;

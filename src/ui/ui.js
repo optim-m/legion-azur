@@ -29,14 +29,15 @@ export function createUI(root, app) {
     <div class="la-coffre" hidden></div><div class="la-toasts" aria-live="polite"></div>`;
   const $ = (s) => root.querySelector(s);
   const elHud = $('.la-hud'), elEcran = $('.la-ecran'), elHaut = $('.la-haut'), elCorps = $('.la-corps'), elBas = $('.la-bas'), elVoile = $('.la-voile'), elFeuille = $('.la-feuille'), elToasts = $('.la-toasts');
-  let cur = null, params = {}, pile = [], nettoyer = null, feuille = null, depuis = 0, jeton = 0;
+  let cur = null, params = {}, pile = [], nettoyer = null, feuille = null, depuis = 0, jeton = 0, verrou = 0;
+  const garde = (ms = 350) => { verrou = Math.max(verrou, performance.now() + ms); }; // un double appui ne doit pas toucher ce qui vient d'apparaître dessous
   const vignettes = creerVignettes(app);
 
   const ui = {
     app, root, save: app.save, vig: vignettes.vig, vignettes, elCoffre: $('.la-coffre'),
     get params() { return params; }, get jeton() { return jeton; }, sim: () => hud.sim(),
     son(n) { if (n) try { app.audio?.ui?.(n); } catch { /* son indisponible */ } },
-    age: () => performance.now() - depuis,
+    age: () => performance.now() - depuis, garde,
     reduit: mouvementReduit,
     show, refresh, toast, feuille: ouvrirFeuille, fermerFeuille, confirmer, secouer, bondir,
     scene(p) { try { app.menuScene?.(p); } catch { /* diorama facultatif */ } },
@@ -100,7 +101,7 @@ export function createUI(root, app) {
 
   // --- feuille glissée depuis le bas (choix, fiches, confirmations)
   function ouvrirFeuille(f) {
-    feuille = f; elVoile.hidden = false; elEcran.inert = true; elFeuille.setAttribute('aria-label', f.titre || 'Détail');
+    feuille = f; garde(f.garde); elVoile.hidden = false; elEcran.inert = true; elFeuille.setAttribute('aria-label', f.titre || 'Détail');
     dessinerFeuille(true);
     if (!ui.reduit()) { elVoile.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140 }); elFeuille.animate([{ transform: f.centre ? 'scale(.92)' : 'translateY(60px)' }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.9,.3,1.15)' }); }
     elFeuille.focus({ preventScroll: true });
@@ -115,14 +116,14 @@ export function createUI(root, app) {
     vignettes.remplir(elFeuille); feuille.apres?.(elFeuille, premier);
   }
   function fermerFeuille(sec) {
-    if (!feuille) return; const f = feuille; feuille = null; elEcran.inert = false;
+    if (!feuille) return; const f = feuille; feuille = null; elEcran.inert = false; garde();
     if (sec === true || ui.reduit()) { elVoile.hidden = true; } else {
       const a = elVoile.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }); a.onfinish = () => { if (!feuille) elVoile.hidden = true; };
     }
     f.ferme?.();
   }
   function confirmer({ titre: t, texte, oui, non = 'Annuler', danger, suite }) {
-    ouvrirFeuille({ titre: t, centre: true, sansFermer: true, cls: 'dialogue', rendre: () => html`<p>${texte}</p>`,
+    ouvrirFeuille({ titre: t, centre: true, sansFermer: true, cls: 'dialogue', garde: danger ? 500 : 350, rendre: () => html`<p>${texte}</p>`,
       pied: () => html`<button class="btn bleu" data-a="fermerFeuille" data-s="retour">${non}</button><button class="btn ${danger ? 'rouge' : 'or'}" data-a="confirme" data-s="ok">${oui}</button>`,
       actions: { confirme() { fermerFeuille(true); suite(); } } });
   }
@@ -149,11 +150,13 @@ export function createUI(root, app) {
   root.addEventListener('click', (ev) => {
     const b = ev.target.closest?.('[data-a]');
     if (!b) { if (ev.target === elVoile && feuille && !feuille.sansFermer) { ui.son('retour'); fermerFeuille(); } return; }
-    if (b.disabled || ui.age() < (cur === 'resultat' ? 600 : 200)) return; // double appui, ou doigt encore sur les boutons de combat
+    if (b.disabled || ev.timeStamp < verrou || ui.age() < (cur === 'resultat' ? 600 : 200)) return; // double appui, ou doigt encore sur les boutons de combat
     const a = b.dataset.a, f = feuille?.actions?.[a] || (cur && ECRANS[cur].actions?.[a]) || GENERALES[a];
     if (!f) return;
     ui.son(b.dataset.s ?? 'tap'); f(b.dataset, b, ui);
   });
+  // Un pouce resté posé sur la piste empêche le navigateur d'émettre un clic pour l'autre doigt : on le déclenche.
+  root.addEventListener('pointerup', (ev) => { if (ev.pointerType === 'touch' && !ev.isPrimary) ev.target.closest?.('.la-ecran [data-a], .la-voile [data-a], .cof-ok')?.click(); });
   root.addEventListener('touchstart', () => {}, { passive: true }); // active l'état :active sur iOS
   root.addEventListener('contextmenu', (ev) => { if (!ev.target.closest?.('textarea')) ev.preventDefault(); });
   addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && feuille && !feuille.sansFermer) fermerFeuille(); });

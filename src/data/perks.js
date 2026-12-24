@@ -22,7 +22,7 @@ export const PERKS = [
   { id: 'cuirasse', nom: 'Cuirasses', r: 'c', ic: 'armure', max: 4, desc: 'Pertes de soldats −12 %.', fx: [{ s: 'loss', m: 0.88 }] },
   { id: 'egide', nom: 'Égide', r: 'r', ic: 'bouclier', max: 3, desc: 'Bouclier qui absorbe 12 pertes, puis se recharge en 12 s.', fx: [{ s: 'shield', a: 12 }] },
   { id: 'demineur', nom: 'Démineur', r: 'c', ic: 'piege', max: 2, desc: 'Pertes dues aux pièges −45 %.', fx: [{ s: 'trap', m: 0.55 }] },
-  { id: 'epines', nom: 'Hérisson', r: 'r', ic: 'epines', max: 3, desc: 'Chaque contact blesse les ennemis autour (6 s de tir d’un soldat).', fx: [{ s: 'thorns', a: 3 }] },
+  { id: 'epines', nom: 'Hérisson', r: 'r', ic: 'epines', max: 3, desc: 'Chaque contact blesse les ennemis autour (4 s de tir d’un soldat).', fx: [{ s: 'thorns', a: 3 }] },
   { id: 'acrobate', nom: 'Pas de chasse', r: 'c', ic: 'vitesse', max: 2, desc: 'Déplacement latéral +30 %, dégâts +6 %.', fx: [{ s: 'move', m: 1.3 }, { s: 'dmg', m: 1.06 }] },
   { id: 'combo', nom: 'Frénésie', r: 'r', ic: 'combo', max: 3, desc: 'Chaque tranche de 10 éliminations enchaînées : dégâts +4 % (max +40 %).', fx: [{ s: 'combo', a: 0.04 }] },
   { id: 'spartiates', nom: 'Trois cents', r: 'e', ic: 'dmg', max: 1, desc: 'Sous 40 soldats : dégâts +60 %.', fx: [{ s: 'lastStand', a: 0.6 }] },

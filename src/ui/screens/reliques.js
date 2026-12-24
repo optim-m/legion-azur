@@ -1,5 +1,5 @@
 // Reliques : 3 emplacements, coffres (gemmes et étoiles) avec ouverture animée, collection complète.
-import { html, brut, ic, nb, relicDesc, RUBAN } from '../util.js';
+import { html, brut, ic, nb, pl, relicDesc, RUBAN } from '../util.js';
 import { titre, pepites, jauge, prix } from '../parts.js';
 import { choixRelique } from './mission.js';
 import { RELICS, RELIC_MAX } from '../../data/relics.js';
@@ -26,10 +26,10 @@ export function ouvrirCoffre(ui, g, { etoile, suite } = {}) {
     <div class="cof-carte" style="opacity:0"><span class="cof-rar">${r ? RUBAN[rar] : 'Trésor'}</span><span class="cof-ic">${ic(r ? 'relique:' + r.id : 'or')}</span><b>${r ? r.nom : `${nb(g.or || 0)} or`}</b>
       <p>${r ? relicDesc(r, g.lvl) : 'Toutes vos reliques sont au maximum.'}</p>${r ? html`<span class="cof-niv">${g.isNew ? 'Nouvelle relique' : `Niveau ${g.lvl}`}${pepites(g.lvl, RELIC_MAX)}</span>` : ''}</div></div>
     <button class="btn or geant cof-ok" style="visibility:hidden">Continuer</button>`);
-  const $ = (s) => boite.querySelector(s), ok = $('.cof-ok'); let revele = false; const minuteries = [];
-  const fin = () => { minuteries.forEach(clearTimeout); boite.hidden = true; boite.replaceChildren(); boite.onclick = null; suite?.(); };
+  const $ = (s) => boite.querySelector(s), ok = $('.cof-ok'); let revele = 0; const minuteries = [];
+  const fin = () => { minuteries.forEach(clearTimeout); boite.hidden = true; boite.replaceChildren(); boite.onclick = null; ui.garde(); suite?.(); };
   const reveler = (vite) => {
-    if (revele || ui.jeton !== jeton) return; revele = true; minuteries.forEach(clearTimeout);
+    if (revele || ui.jeton !== jeton) return; revele = performance.now(); minuteries.forEach(clearTimeout);
     ui.son('deverrouille'); boite.classList.add('ouvert'); $('.cof-carte').style.opacity = 1; ok.style.visibility = 'visible';
     if (red) { $('.cof-couvercle').style.transform = 'translateY(-46px) rotate(-13deg)'; return; } const d = vite ? 0.6 : 1;
     $('.cof-couvercle').animate([{ transform: 'none' }, { transform: 'translateY(-46px) rotate(-13deg)' }], { duration: 260 * d, easing: 'cubic-bezier(.2,.9,.3,1.3)', fill: 'forwards' });
@@ -44,7 +44,7 @@ export function ouvrirCoffre(ui, g, { etoile, suite } = {}) {
     minuteries.push(setTimeout(() => reveler(), 960));
   }
   // Un appui pendant l'attente accélère l'ouverture ; ensuite, le bouton referme.
-  boite.onclick = (ev) => { if (!revele) reveler(true); else if (ev.target.closest('.cof-ok')) { ui.son('tap'); fin(); } };
+  boite.onclick = (ev) => { if (!revele) reveler(true); else if (ev.target.closest('.cof-ok') && performance.now() - revele > 500) { ui.son('tap'); fin(); } };
 }
 
 function ficheRelique(ui, id) {
@@ -76,6 +76,6 @@ export default {
     slot(d, b, ui) { choixRelique(ui, +d.slot); },
     fiche(d, b, ui) { ficheRelique(ui, d.id); },
     coffreGemmes(d, b, ui) { const g = ui.save.openChest(); if (!g) { ui.son('erreur'); ui.secouer(b); ui.toast(`Il manque ${nb(CHEST_COST - ui.save.s.gemmes)} gemmes.`, 'gemme'); return; } ui.son('achat'); ouvrirCoffre(ui, g, { suite: () => ui.refresh() }); },
-    coffreEtoiles(d, b, ui) { const g = ui.save.openStarChest(); if (!g) { ui.son('erreur'); ui.secouer(b); ui.toast(`Encore ${10 - ui.save.stars() % 10} étoiles à gagner.`, 'etoile'); return; } ui.son('achat'); ouvrirCoffre(ui, g, { etoile: true, suite: () => ui.refresh() }); },
+    coffreEtoiles(d, b, ui) { const g = ui.save.openStarChest(); if (!g) { ui.son('erreur'); ui.secouer(b); ui.toast(`Encore ${pl(10 - ui.save.stars() % 10, 'étoile')} à gagner.`, 'etoile'); return; } ui.son('achat'); ouvrirCoffre(ui, g, { etoile: true, suite: () => ui.refresh() }); },
   },
 };
