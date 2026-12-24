@@ -15,7 +15,7 @@ def('fourche', ['mur'], (c, z) => { // muret central : prisonniers sous le feu, 
   const s = c.side(); c.wall(0, z + 6, 24); c.neutral(-s * c.q, z + 14, c.nice(c.E * 0.45)); c.H(-s * c.q, z + 24, 0.5, { role: 'ranged', shape: 'ligne' });
   c.crate(s * c.q, z + 12, 0.8, c.arme()); c.H(s * c.q, z + 24, 0.65, { role: 'tank' }); c.H(0, z + 42, 0.6, { role: 'fast' }); c.grow(c.E * 0.25); return 52; }, { w: 13 });
 
-def('barilGardien', ['baril'], (c, z) => { c.crate(0, z + 14, 1.15, c.arme()); c.H(-c.q, z + 13, 0.55, { role: 'grunt' }); c.H(c.q, z + 17, 0.55, { role: 'fast' }); c.pair(z + 32, ['+', c.nice(c.E * 0.4), { grow: 0.8 }], ['buff', c.buff()]); c.grow(c.E * 0.3); return 42; }, { w: 13 });
+def('barilGardien', ['baril'], (c, z) => { if (c.n === 1) c.add({ k: 'tip', z: z - 34, txt: 'Vos soldats tirent droit devant. Alignez-vous sur le baril : il contient une arme' }); c.crate(0, z + 14, c.n === 1 ? 0.7 : 1.15, c.arme()); c.H(-c.q, z + 13, 0.55, { role: 'grunt' }); c.H(c.q, z + 17, 0.55, { role: 'fast' }); c.pair(z + 32, ['+', c.nice(c.E * 0.4), { grow: 0.8 }], ['buff', c.buff()]); c.grow(c.E * 0.3); return 42; }, { w: 13 });
 
 def('murBoucliers', ['bouclier'], (c, z) => { c.H(0, z + 16, 0.8, { type: c.has('bouclier') || c.pick('tank'), shape: 'ligne', w: c.hw - 1 }); c.H(0, z + 20, 0.45, { role: 'ranged', shape: 'ligne', w: c.hw - 1.5 }); c.bombe(c.r.pick([-c.q, 0, c.q]), z + 13.5); c.pair(z + 34, ['+', c.nice(c.E * 0.5)], ['x', c.E < 50 ? 2 : 1.5]); c.grow(c.E * 0.45); return 44; }, { min: 3 });
 
@@ -28,12 +28,12 @@ def('chaman', ['elite'], (c, z) => { const t = c.pick('support') || 'chaman'; c.
 def('kamikazes', ['explosif'], (c, z) => { c.H(0, z + 14, 0.9, { mix: [['bombeur', 1], [c.pick('grunt'), 5]], w: 2 }); c.H(-c.q, z + 25, 0.5, { mix: [['bombeur', 1], [c.pick('fast'), 4]] }); c.H(c.q, z + 25, 0.5, { mix: [['bombeur', 1], [c.pick('fast'), 4]] }); c.pair(z + 38, ['+', c.nice(c.E * 0.5)], ['+', c.nice(c.E * 0.15), { grow: 2.2 }]); c.grow(c.E * 0.4); return 46; }, { min: 2 });
 
 def('porteInvestir', ['porte'], (c, z) => { // portes négatives à retourner en tirant dessus
-  const v = c.nice(c.E * 0.35); c.pair(z + 24, ['-', v, { grow: 2.4 }], ['-', c.nice(v * 0.4), { grow: 0.8 }]); c.H(c.side() * c.q, z + 14, 0.4, { role: 'grunt' }); c.H(0, z + 38, 0.75, { role: 'any' }); c.grow(c.E * 0.3); return 48; }, { min: 2, w: 12 });
+  const v = c.nice(c.E * 0.35); if (c.n <= 2) c.add({ k: 'tip', z: z - 30, txt: 'Porte négative ? Tirez dessus : sa valeur remonte et devient positive' }); c.pair(z + 24, ['-', v, { grow: 2.4 }], ['-', c.nice(v * 0.4), { grow: 0.8 }]); c.H(c.side() * c.q, z + 14, 0.4, { role: 'grunt' }); c.H(0, z + 38, 0.75, { role: 'any' }); c.grow(c.E * 0.3); return 48; }, { min: 2, w: 12 });
 
 def('triplePorte', ['porte'], (c, z) => { const w = c.W / 3 - 0.3, x = c.W / 3; const L = c.r.shuffle([['+', c.nice(c.E * 0.7)], ['/', 2], ['x', c.E < 60 ? 2 : 1.5]]); L.forEach((g, i) => c.gate((i - 1) * x, z + 16, w, g[0], g[1], { pair: 1, move: g[0] === '/' ? null : { amp: 0, per: 4 } })); c.H(0, z + 30, 0.8, { role: 'any' }); c.H(c.side() * c.q, z + 38, 0.45, { role: 'fast' }); c.grow(c.E * 0.55); return 48; });
 
 def('couloirPieges', ['piege'], (c, z) => { // le butin est posé là où ça fait mal
-  let zz = z + 8; for (let i = 0; i < 4; i++) { c.trap(zz, i); if (i === 1) c.neutral(c.side() * c.q, zz + 5, c.nice(c.E * 0.35)); if (i === 2) c.H(0, zz + 5, 0.35, { role: 'fast' }); zz += 9; } c.pair(zz + 4, ['+', c.nice(c.E * 0.5)], ['buff', c.buff()]); c.grow(c.E * 0.45); return 52; }, { trap: true, w: 12, modes: ['assaut', 'siege', 'boss', 'poursuite'] });
+  let zz = z + 8; if (c.n <= 14) c.add({ k: 'tip', z: z - 36, txt: 'Pièges : passez en formation serrée' }); for (let i = 0; i < 4; i++) { c.trap(zz, i); if (i === 1) c.neutral(c.side() * c.q, zz + 5, c.nice(c.E * 0.35)); if (i === 2) c.H(0, zz + 5, 0.35, { role: 'fast' }); zz += 9; } c.pair(zz + 4, ['+', c.nice(c.E * 0.5)], ['buff', c.buff()]); c.grow(c.E * 0.45); return 52; }, { trap: true, w: 12, modes: ['assaut', 'siege', 'boss', 'poursuite'] });
 
 def('gobelin', ['tresor'], (c, z) => { c.one('gobelin', 0, z + 15); c.H(-c.q, z + 20, 0.5, { role: 'grunt' }); c.H(c.q, z + 27, 0.5, { role: 'any' }); c.pair(z + 38, ['+', c.nice(c.E * 0.4), { grow: 0.8 }], ['+', c.nice(c.E * 0.55)]); c.grow(c.E * 0.35); return 48; }, { w: 6 });
 

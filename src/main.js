@@ -1,0 +1,113 @@
+// Point d'entrée : boucle de jeu, entrées tactiles, liaison entre simulation, rendu, interface, son et sauvegarde.
+import css from './ui/style.css';
+import lilita from '../node_modules/@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2';
+import rubik from '../node_modules/@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2';
+import { Sim } from './sim/sim.js';
+import { getLevel, endless } from './levels/gen.js';
+import { WORLDS } from './data/worlds.js';
+import { Save } from './meta/save.js';
+import { createRenderer } from './view/renderer.js';
+import { createUI } from './ui/ui.js';
+import { createAudio } from './audio/audio.js';
+import { clamp } from './sim/util.js';
+
+const st = document.createElement('style');
+st.textContent = `@font-face{font-family:'Lilita One';src:url(${lilita}) format('woff2');font-display:block}@font-face{font-family:'Rubik Variable';src:url(${rubik}) format('woff2');font-weight:300 900;font-display:swap}\n${css}`;
+document.head.appendChild(st);
+
+const canvas = document.getElementById('jeu'), root = document.getElementById('ui'), splash = document.getElementById('chargement');
+const STEP = 1 / 60;
+const save = new Save();
+const audio = createAudio();
+let renderer, ui, sim = null, level = null, mode = 'menu', paused = false, acc = 0, last = 0, ended = 0, lastId = '1-1', menu = { world: 1, heroId: save.s.equip.hero, weaponId: save.s.equip.weapons[0], count: 24 }, wake = null, endlessSeed = 0;
+
+const app = {
+  save, audio, host: window.claude ? 'artifact' : 'web',
+  get renderer() { return renderer; }, get sim() { return sim; },
+  getLevel: (id) => (id === 'infini' ? (level && level.id === 'infini' && mode === 'jeu' ? level : endless(endlessSeed || (endlessSeed = (Date.now() / 1000) | 0), endlessTier())) : getLevel(id)),
+  start(id) {
+    lastId = id; level = id === 'infini' ? endless((Date.now() / 1000) | 0, endlessTier()) : getLevel(id); endlessSeed = 0;
+    const s = save.s, campagne = /^\d+-\d+$/.test(id);
+    sim = new Sim(level, { stats: save.stats(), equip: s.equip, weaponLv: s.weapons, diff: campagne ? s.settings.diff : 'normal', morale: campagne ? save.morale(id) : 0, seed: (Math.random() * 1e9) | 0 });
+    renderer.setLevel(level); mode = 'jeu'; paused = false; acc = 0; ended = 0; drag = null; keys.clear();
+    ui.show(null); ui.hud.show(sim); audio.ui('ok'); audio.music(WORLDS[level.world - 1].music, { intensity: 0.35 }); awake(true);
+  },
+  pause() { if (mode !== 'jeu' || paused || ended) return; paused = true; drag = null; if (sim) sim.setMove(0, 0); ui.show('pause', {}); audio.setIntensity(0.1); },
+  resume() { if (mode !== 'jeu') return; paused = false; last = 0; ui.show(sim && sim.phase === 'autel' ? 'autel' : null, sim && sim.phase === 'autel' ? { offer: sim.offer } : undefined); audio.setIntensity(0.4); },
+  quit() { const w = level ? level.world : 1, special = level && !/^\d+-\d+$/.test(level.id); leave(); ui.show(special ? 'defis' : 'carte', { world: w }); },
+  retry() { app.start(lastId); },
+  next() { const m = /^(\d+)-(\d+)$/.exec(lastId); const id = m ? save.nextLevel(+m[1], +m[2]) : null; const w = level ? level.world : 1; leave(); if (id) { ui.show('carte', { world: +id.split('-')[0] }); ui.show('mission', { id }); } else ui.show('carte', { world: w }); },
+  cmd: {
+    swap() { if (sim && !paused && sim.swap()) audio.ui('tap'); }, form() { if (sim && !paused) sim.toggleForm(); }, power() { if (sim && !paused) sim.usePower(); }, ult() { if (sim && !paused) sim.useUlt(); },
+    pick(i) { if (!sim || sim.phase !== 'autel') return; if (sim.pick(i)) { audio.ui('carte'); drag = null; last = 0; if (sim.phase !== 'autel') ui.show(null); } },
+    reroll() { if (sim && sim.reroll()) ui.show('autel', { offer: sim.offer }); },
+  },
+  setSettings(p) { Object.assign(save.s.settings, p); applySettings(); save.commit(); },
+  menuScene(p) { Object.assign(menu, p); },
+};
+function endlessTier() { return clamp(save.wins() + 4, 8, 110); }
+function leave() { mode = 'menu'; sim = null; paused = false; ended = 0; ui.hud.hide(); audio.music('menu', { intensity: 0.5 }); awake(false); }
+function applySettings() { const s = save.s.settings; audio.setVolumes({ sfx: s.sfx, music: s.music }); if (s.quality !== 'auto') renderer.setQuality(s.quality); else renderer.setQuality('auto'); renderer.setShake?.(s.shake); renderer.setNumbers?.(s.numbers); }
+async function awake(on) { try { if (on && !wake) { wake = await navigator.wakeLock?.request('screen'); wake?.addEventListener?.('release', () => { wake = null; }); } else if (!on && wake) { await wake.release(); wake = null; } } catch { wake = null; } }
+
+// ---------------------------------------------------------------- entrées : le pouce glisse n'importe où sur l'écran
+let drag = null; const keys = new Set();
+canvas.addEventListener('pointerdown', (e) => { audio.unlock(); if (mode !== 'jeu' || !sim || drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, base: sim.squad.x }; try { canvas.setPointerCapture(e.pointerId); } catch { /* sans gravité */ } });
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id || !sim) return; const s = save.s.settings.sens;
+  if (sim.free) { let dx = e.clientX - drag.ox, dy = e.clientY - drag.oy; const R = 52, L = Math.hypot(dx, dy); if (L > R) { drag.ox += dx * (1 - R / L); drag.oy += dy * (1 - R / L); dx *= R / L; dy *= R / L; } const m = Math.min(1, Math.hypot(dx, dy) / (R * 0.55)), a = Math.atan2(dx, -dy); if (Math.hypot(dx, dy) < 5) sim.setMove(0, 0); else sim.setMove(Math.sin(a) * m, Math.cos(a) * m); return; }
+  const k = (sim.width / Math.min(canvas.clientWidth, canvas.clientHeight * 0.62)) * s * (sim.squad.turned ? -1 : 1); const lim = sim.width / 2; let t = drag.base + (e.clientX - drag.x) * k;
+  if (t > lim || t < -lim) { t = clamp(t, -lim, lim); drag.x = e.clientX; drag.base = t; } // pas de zone morte quand on revient
+  sim.setTarget(t);
+});
+const drop = (e) => { if (drag && e.pointerId === drag.id) { drag = null; if (sim && sim.free) sim.setMove(0, 0); } };
+canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop); canvas.addEventListener('lostpointercapture', drop);
+addEventListener('keydown', (e) => { if (mode !== 'jeu' || e.repeat || e.target.closest?.('input,textarea')) return; keys.add(e.code); const c = app.cmd; if (e.code === 'Space') { c.ult(); e.preventDefault(); } else if (e.code === 'KeyE') c.power(); else if (e.code === 'KeyQ' || e.code === 'KeyA' && e.shiftKey) c.swap(); else if (e.code === 'KeyF') c.form(); else if (e.code === 'Escape') paused ? app.resume() : app.pause(); else if (/^Digit[1-4]$/.test(e.code)) c.pick(+e.code[5] - 1); });
+addEventListener('keyup', (e) => keys.delete(e.code));
+function keyboard(dt) { if (!keys.size || !sim) return; const x = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0), z = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0); if (sim.free) sim.setMove(x, z); else if (x) sim.setTarget(clamp(sim.squad.tx + x * 16 * dt * (sim.squad.turned ? -1 : 1), -sim.width / 2, sim.width / 2)); }
+for (const ev of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(ev, (e) => e.preventDefault());
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.target.closest?.('.defile')) { if (mode === 'jeu' || e.touches.length > 1) e.preventDefault(); } }, { passive: false });
+addEventListener('pointerdown', () => audio.unlock(), { capture: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { app.pause(); audio.pause(); } else { audio.resume(); last = 0; if (mode === 'jeu') awake(true); } });
+
+// ---------------------------------------------------------------- boucle
+let shownOffer = null;
+function frame(t) {
+  requestAnimationFrame(frame); if (document.hidden) return; const dt = last ? Math.min(0.1, (t - last) / 1000) : STEP; last = t;
+  try { mode === 'jeu' && sim ? play(dt) : renderer.renderMenu(dt, menu); } catch (e) { fail(e); }
+}
+let errs = 0; function fail(e) { if (errs++ < 3) console.error(e); }
+function play(dt) {
+  if (!paused) {
+    keyboard(dt); acc = Math.min(acc + dt, STEP * 5); while (acc >= STEP) { sim.step(STEP); acc -= STEP; }
+    if (sim.phase === 'autel') { if (shownOffer !== sim.offer) { shownOffer = sim.offer; drag = null; sim.setMove(0, 0); if (ui.current() !== 'autel') ui.show('autel', { offer: sim.offer }); } acc = 0; } else shownOffer = null;
+  }
+  const ev = sim.events; renderer.render(sim, paused || sim.phase === 'autel' ? 1 : acc / STEP, paused ? 0 : dt); ui.hud.update(sim, dt);
+  if (ev.length) { ui.hud.onEvents(ev, sim); audio.onEvents(ev, sim); for (const x of ev) if (x.e === 'conseil') ui.toast(x.txt, 'conseil'); else if (x.e === 'ultpret' && !save.s.seen.ult) { save.s.seen.ult = 1; ui.toast('Ultime prêt : gardez-le pour une grosse horde ou un boss', 'conseil'); } ev.length = 0; }
+  if (!paused) { let n = sim.boss ? 0.95 : clamp(0.3 + sim.enemies.length / 160 + (sim.chaser ? 0.3 : 0), 0.3, 0.95); audio.setIntensity(n); }
+  if ((sim.phase === 'gagne' || sim.phase === 'perdu') && !paused) { ended += dt; if (ended > (sim.phase === 'gagne' ? 1.7 : 1.3) && ended < 100) { ended = 100; finish(); } }
+}
+function finish() {
+  const r = sim.result, reward = save.applyResult(level, r); audio.ui(r.win ? 'gagne' : 'perdu'); audio.music('menu', { intensity: 0.3 }); ui.hud.hide(); ui.show('resultat', { level, result: r, reward });
+}
+
+// ---------------------------------------------------------------- démarrage
+function size() { const w = window.innerWidth, h = window.innerHeight; if (w && h) renderer.resize(w, h, Math.min(window.devicePixelRatio || 1, 2)); }
+async function boot() {
+  try { await Promise.race([Promise.all([document.fonts.load("40px 'Lilita One'"), document.fonts.load("16px 'Rubik Variable'")]), new Promise((r) => setTimeout(r, 2500))]); } catch { /* police de secours */ }
+  try { renderer = createRenderer(canvas, { quality: save.s.settings.quality }); } catch (e) { console.error(e); splash.innerHTML = '<p>La 3D (WebGL) n’est pas disponible sur ce navigateur. Ouvrez le jeu dans Safari à jour.</p>'; return; }
+  size(); addEventListener('resize', size); window.visualViewport?.addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 250));
+  ui = createUI(root, app); if (window.__TEST__) window.__ui = ui; applySettings(); menu.world = +save.suggested().split('-')[0]; ui.show('titre', {}); audio.music('menu', { intensity: 0.5 }); requestAnimationFrame(frame); splash.classList.add('fini'); setTimeout(() => splash.remove(), 600);
+  mirror();
+}
+// Miroir de sauvegarde dans la base privée de l'artefact (survit à l'effacement du stockage Safari).
+async function mirror() {
+  if (!window.claude?.use) return;
+  try {
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return; const doc = db.doc('data/users/' + id + '/sauvegarde'); let snap = null; try { snap = await doc.get(); } catch { return; }
+    const got = snap && snap.exists ? snap.data() : null; if (got && got.json) { try { const o = JSON.parse(got.json); if ((o.t || 0) > (save.s.t || 0) && o.levels && mode === 'menu') { save.s = save.sane(o); save.commit(); applySettings(); ui.refresh(); } } catch { /* sauvegarde illisible : on garde la locale */ } } else if (snap && snap.metadata && snap.metadata.fromCache) return;
+    let tm = null, busy = false; const push = async () => { if (busy) { tm = setTimeout(push, 2000); return; } busy = true; try { await doc.set({ json: JSON.stringify(save.s), t: save.s.t }); } catch { /* prochaine fois */ } busy = false; }; save.mirror = () => { clearTimeout(tm); tm = setTimeout(push, 2500); }; if (save.s.t && (!got || (got.t || 0) < save.s.t)) save.mirror();
+  } catch { /* hors artefact */ }
+}
+if (window.__TEST__) window.__app = app;
+boot();

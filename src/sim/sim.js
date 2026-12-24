@@ -14,7 +14,7 @@ const VIEW = 50;          // distance d'apparition devant l'escouade
 const CELL = 1.6;         // taille de case de la grille de collision
 const GX = 40, GZ = 60;   // grille
 const PERK = Object.fromEntries(PERKS.map((p) => [p.id, p]));
-const HP_K = 1.8;         // facteur global de vie des ennemis (les armes de zone touchent plusieurs cibles)
+const HP_K = 1.5;         // facteur global de vie des ennemis (les armes de zone touchent plusieurs cibles)
 let NEXT_ID = 1;
 
 export class Sim {
@@ -258,7 +258,7 @@ export class Sim {
     if (e.dead) return; e.dead = true; e.hp = 0; const st = this.stats, S = this.S, q = this.squad;
     if (e.boss) return this.bossDown(e, el);
     if (e.riseP && el !== 'feu' && !e.risen && this.rng() < e.riseP && !silent) { e.dead = false; e.risen = true; e.hp = e.maxHp * 0.6; e.stun = 1.1; e.state = 'etourdi'; return; }
-    st.kills += e.rep; st.combo += e.rep; st.comboT = 1.7; if (st.combo > st.bestCombo) st.bestCombo = st.combo; for (const m of [25, 50, 100, 200, 400, 800]) if (st.combo >= m && st.combo - e.rep < m) this.emit({ e: 'combo', n: m });
+    st.kills += e.rep; st.combo += e.rep; st.comboT = 1.25; if (st.combo > st.bestCombo) st.bestCombo = st.combo; for (const m of [25, 50, 100, 200, 400, 800]) if (st.combo >= m && st.combo - e.rep < m) this.emit({ e: 'combo', n: m });
     const g = ENEMIES[e.type].gold * e.rep * (e.type === 'gobelin' ? this.level.lootK || 1 : this.level.goldK || 1) * S.gold * (this.mut.dore ? 2 : 1) * (1 + Math.min(0.5, st.combo / 400)); this.addGold(g, e.x, e.z);
     if (e.type === 'gobelin') { st.goblins++; this.emit({ e: 'texte', x: e.x, z: e.z, txt: 'Trésor !', color: '#ffc23d' }); }
     this.ult.charge = Math.min(100, this.ult.charge + 0.45 * S.ult * (e.elite ? 6 : 1)); this.dead.push({ x: e.x, z: e.z }); if (this.dead.length > 60) this.dead.shift();
@@ -306,10 +306,10 @@ export class Sim {
     this.enemies.push(e); const g = e.group >= 0 ? this.groups.get(e.group) : null; if (g) g.n += rep; return e;
   }
   // Élastique : une armée bien plus grosse (ou plus petite) que prévu rencontre des ennemis un peu plus (ou moins) résistants.
-  band(E, p) { return E ? clamp(Math.pow(firepower(Math.max(4, this.squad.count)) / firepower(E), p), 0.55, 4) : 1; }
+  band(E, p) { return E ? clamp(Math.pow(firepower(Math.max(4, this.squad.count)) / firepower(E), p), 0.55, 6) : 1; }
   newGroup(color, label = true) { const id = NEXT_ID++; this.groups.set(id, { id, x: 0, z: 0, n: 0, color, label, awake: false }); return id; }
   horde(h, z0 = h.z) { // h : {type|mix:[[type,w]], n, x, w (rayon), shape, rep, flank, aggro, awake}
-    const g = this.newGroup('rouge', h.n * (h.rep || 1) >= 4), n = h.n, rng = this.rng, W = this.width / 2 - 0.4, band = (h.hpK || 1) * this.band(h.E, 0.6); if (h.awake) this.groups.get(g).awake = true;
+    const g = this.newGroup('rouge', h.n * (h.rep || 1) >= 4), n = h.n, rng = this.rng, W = this.width / 2 - 0.4, band = (h.hpK || 1) * this.band(h.E, 0.85); if (h.awake) this.groups.get(g).awake = true;
     const c = h.type && ENEMIES[h.type].r > 0.5 ? ENEMIES[h.type].r * 1.25 : 0.47; let lead = 0;
     for (let i = 0; i < n; i++) {
       const type = h.mix ? rng.weighted(h.mix) : h.type; let ox, oz; const big = ENEMIES[type].r > 0.5 ? 1.5 : 1;

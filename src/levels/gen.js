@@ -12,12 +12,14 @@ const ROLES = { grunt: ['fantassin', 'squelette', 'gelee'], fast: ['rat', 'loup'
 const MINI = [0, 'capitaine', 'crapaud', 'colosse', 'yeti', 'ver', 'liche', 'capitaine', 'griffon', 'sylve', 'hydre'];
 const BUFFS = ['cadence', 'degats', 'portee', 'bouclier', 'arme', 'ultime'];
 const EARLY = ['tromblon', 'arbalete', 'flammes', 'roquette', 'gatling', 'givre', 'tesla', 'boomerang'];
-const effHp = (t) => { const d = ENEMIES[t]; return d.hp * (d.fam === 'blinde' ? 1.15 : d.fam === 'spectral' ? 1.4 : 1) + (d.shield || 0) * 0.7 + (d.split ? d.split.n * 0.8 : 0); };
+// Coût de menace : points de vie, plus morsure, le tout pondéré par la vitesse (moins de temps pour tirer).
+const effHp = (t) => { const d = ENEMIES[t], sp = (Math.min(9, d.spd) + 6) / 9; return rawHp(t) * sp + 0.5 * d.bite * sp; };
+const rawHp = (t) => { const d = ENEMIES[t]; return d.hp * (d.fam === 'blinde' ? 1.15 : d.fam === 'spectral' ? 1.4 : 1) + (d.shield || 0) * 0.7 + (d.split ? d.split.n * 0.8 : 0); };
 
 class Ctx {
   constructor(L, w, rng, start) {
     this.L = L; this.world = w; this.r = rng; this.W = L.width; this.hw = L.width / 2; this.q = L.width / 4; this.E = start; this.n = L.n; this.idx = L.index; this.out = []; this.pairN = 0; this.k = L.k; this.masque = L.mutators.includes('masque'); this.lastArme = [];
-    this.P = 1; this.jack = 0; this.gk = L.n <= 2 ? 0.75 : 0.56; this.pool = w.pool.filter(([, from]) => L.index >= from || L.index === 0); this.fams = {}; this.types = new Set(); this.trapI = 0;
+    this.P = 1; this.ramp = 0.6; this.jack = 0; this.gk = L.n <= 2 ? 0.75 : 0.56; this.pool = w.pool.filter(([, from]) => L.index >= from || L.index === 0); this.fams = {}; this.types = new Set(); this.trapI = 0;
   }
   add(o) { this.out.push(o); }
   side() { return this.r.chance(0.5) ? 1 : -1; }
@@ -31,7 +33,7 @@ class Ctx {
   mk(x, z, part, o = {}) {
     let type = o.type || null, mix = o.mix || null; if (!type && !mix) type = this.pick(o.role || 'any') || 'fantassin'; const mut = this.L.mutators;
     if (mut.includes('geants') && type && !ENEMIES[type].elite && this.r.chance(0.3)) type = this.has('brute') || this.has('golem') || type;
-    const hp = mix ? mix.reduce((s, [t, w]) => s + effHp(t) * w, 0) / mix.reduce((s, [, w]) => s + w, 0) : effHp(type); let budget = part * this.k * this.P * firepower(this.E) * 2.9; const ranged = o.role === 'ranged' || type === 'archer'; if (ranged) budget *= 0.5; if (mut.includes('nuees')) budget *= 1.9; let n = budget / hp; const main = type || mix[mix.length - 1][0]; if (['rat', 'geleette'].includes(main)) n *= 0.75; n = Math.max(ENEMIES[main].r > 0.6 ? 1 : hp > 4 ? 2 : 4, Math.round(n)); const cap = ENEMIES[main].r > 0.6 ? 9 : 72, rep = n > cap ? Math.ceil(n / cap) : 1; n = Math.round(n / rep);
+    const hp = mix ? mix.reduce((s, [t, w]) => s + effHp(t) * w, 0) / mix.reduce((s, [, w]) => s + w, 0) : effHp(type); let budget = part * this.k * this.P * this.ramp * firepower(this.E) * 4.1; const ranged = o.role === 'ranged' || type === 'archer'; if (ranged) budget *= 0.5; if (mut.includes('nuees')) budget *= 1.9; let n = budget / hp; const main = type || mix[mix.length - 1][0]; n = Math.max(ENEMIES[main].r > 0.6 ? 1 : hp > 4 ? 2 : 4, Math.round(n)); const cap = ENEMIES[main].r > 0.6 ? 9 : 72, rep = n > cap ? Math.ceil(n / cap) : 1; n = Math.round(n / rep);
     if (type) this.note(type, n * rep * hp); else for (const [t, w] of mix) this.note(t, (n * rep * hp * w) / 6);
     return { k: 'horde', type, mix, n, rep, x, z, w: o.w || Math.min(this.hw - 0.6, 2.2), shape: o.shape || (this.r.chance(0.2) ? 'colonne' : 'disque'), aggro: o.aggro || this.r.range(14, 19), flank: o.flank || (type === 'loup' && this.r.chance(0.5) ? 1 : 0), dz: o.dz || 0, t: o.t, E: Math.round(this.E) };
   }
@@ -74,15 +76,15 @@ export function getLevel(id) {
   cache.set(id, L); if (cache.size > 40) cache.delete(cache.keys().next().value); return L;
 }
 
-function base(id, world, index, n, mode, seed, nom) {
-  const w = WORLDS[world - 1], r = makeRng(seed), T = TUNING[id] || {};
-  const L = { id, world, index, n, nom, mode, seed, theme: w.theme, rule: w.rule, variant: (index - 1 + world) % 4, ambience: AMBIANCES[[0, 1, 0, 3, 2, 0, 1, 3, 2, 1, 0, 2][(index - 1) % 12]], mutators: [], width: r.pick([9, 9.6, 10, 10.4, 11]), curve: mode === 'arene' || mode === 'defense' ? [0, 0] : [r.pick([-0.0022, -0.0012, 0, 0.0012, 0.0022]), r.pick([-0.0022, -0.0012, -0.0006, 0.0008])], hpBase: expectedPower(n), hpMul: T.hp || 1, boss: null, entities: [], waves: null, chaser: null, objectives: [], intel: null, goldK: 1 + n * 0.075, winGold: Math.round(70 + n * 16), speed: Math.min(7, 5.6 + n * 0.012), length: 400 };
-  L.k = 0.72 + 0.0022 * n + [0, 0.02, 0.04, 0, 0.05, 0.02, 0.06, 0.05, 0.08, 0.06, 0.1, 0.05][(index - 1) % 12]; return { L, w, r };
+function base(id, world, index, n, mode, seed, nom, dForce) {
+  const w = WORLDS[world - 1], r = makeRng(seed), T = TUNING[id] || {}, D = Math.sqrt(dForce || T.d || 1);
+  const L = { id, world, index, n, nom, mode, seed, theme: w.theme, rule: w.rule, variant: (index - 1 + world) % 4, ambience: AMBIANCES[[0, 1, 0, 3, 2, 0, 1, 3, 2, 1, 0, 2][(index - 1) % 12]], mutators: [], width: r.pick([9, 9.6, 10, 10.4, 11]), curve: mode === 'arene' || mode === 'defense' ? [0, 0] : [r.pick([-0.0022, -0.0012, 0, 0.0012, 0.0022]), r.pick([-0.0022, -0.0012, -0.0006, 0.0008])], hpBase: expectedPower(n), hpMul: D, boss: null, entities: [], waves: null, chaser: null, objectives: [], intel: null, goldK: 1 + n * 0.075, winGold: Math.round(70 + n * 16), speed: Math.min(7, 5.6 + n * 0.012), length: 400 };
+  L.k = 0.72 + 0.0022 * n + [0, 0.02, 0.04, 0, 0.05, 0.02, 0.06, 0.05, 0.08, 0.06, 0.1, 0.05][(index - 1) % 12]; L.k *= D; return { L, w, r };
 }
 const MUTS = ['veloce', 'geants', 'masque', 'dore', 'volatile', 'brume', 'etroit', 'pieges', 'arsenal', 'nuees'];
-function campaign(wi, i) {
+export function campaign(wi, i, dForce) {
   const n = (wi - 1) * LEVELS_PER_WORLD + i, id = levelId(wi, i), order = MODE_ORDER.slice(); if (wi % 3 === 2) { [order[1], order[2]] = [order[2], order[1]]; [order[7], order[8]] = [order[8], order[7]]; } if (wi % 3 === 0) { [order[3], order[5]] = [order[5], order[3]]; [order[9], order[10]] = [order[10], order[9]]; }
-  const { L, w, r } = base(id, wi, i, n, order[i - 1], hashStr('LA' + id), WORLDS[wi - 1].noms[i - 1]);
+  const { L, w, r } = base(id, wi, i, n, order[i - 1], hashStr('LA' + id), WORLDS[wi - 1].noms[i - 1], dForce);
   if (i === 2 && wi === 1) L.mutators.push('arsenal'); else if ([4, 7, 8, 10, 11].includes(i) || (i === 2 && wi > 1)) { let m = r.pick(MUTS); if (L.mode === 'poursuite' && ['geants', 'nuees', 'volatile'].includes(m)) m = 'dore'; if (['arene', 'defense'].includes(L.mode) && ['pieges', 'etroit', 'masque'].includes(m)) m = 'arsenal'; L.mutators.push(m); if (wi >= 7 && i === 11) L.mutators.push(m === 'veloce' ? 'geants' : 'veloce'); }
   if (L.mutators.includes('etroit')) L.width = 7.6; compose(L, w, r, expectedStart(n)); objectives(L, r); return L;
 }
@@ -104,10 +106,11 @@ function goldNorm(L) {
 function choose(L, c, used, mode) { const P = Object.values(SEGMENTS).filter((s) => s.w > 0 && s.modes.includes(mode) && (L.n >= s.min || L.world >= 2 && s.min <= 14) && !used.includes(s.id)); const lastTags = used.length ? SEGMENTS[used[used.length - 1]].tags : []; const s = c.r.weighted(P.map((x) => [x, x.w * (x.tags.some((t) => lastTags.includes(t)) ? 0.35 : 1) * (L.mutators.includes('pieges') && x.trap ? 2.5 : 1)])); used.push(s.id); if (used.length > 9) used.shift(); return s; }
 function road(L, c) {
   const boss = L.mode === 'boss', siege = L.mode === 'siege', first = L.n === 1; let z = 6; const used = ['ouverture'];
-  if (first) c.add({ k: 'tip', z: 0, txt: 'Glissez le doigt pour déplacer l’escouade' }); z += SEGMENTS.ouverture.fn(c, z);
+  if (first) c.add({ k: 'tip', z: 0, txt: 'Glissez le doigt pour déplacer l’escouade' }); else if (L.n === 2) c.add({ k: 'tip', z: 0, txt: 'Deux armes, un bouton : échangez selon l’ennemi' }); z += SEGMENTS.ouverture.fn(c, z);
   let plan = boss ? ['s', 's', 'A', 's', 's', 'A'] : siege ? ['s', 'B', 'A', 's', 's', 'B', 'A', 's'] : ['s', 's', 'A', 's', 's', 's', 'A', 's', 's']; if (L.mutators.includes('pieges')) plan.splice(plan.length - 1, 0, 'A'); if (first) plan = ['s', 'A', 's', 's', 'A', 's']; if (L.world >= 5 && !boss) plan.splice(4, 0, 's');
   const forced = first ? ['barilGardien', 'bataille', 'champDeTir', 'bombes'] : L.n === 2 ? ['fourche', 'champDeTir', 'kamikazes', 'porteInvestir'] : [];
-  for (const p of plan) {
+  let step = 0; for (const p of plan) {
+    c.ramp = 0.58 + 1.15 * (step++ / plan.length); // la pression monte tout au long du niveau
     if (p === 'A') { c.add({ k: 'altar', z: z + 3 }); c.P *= 1.12; c.E *= 1.06; z += 8; continue; }
     if (p === 'B') { z += barricade(L, c, z, false); continue; }
     const s = forced.length ? SEGMENTS[forced.shift()] : choose(L, c, used, L.mode); if (s && !used.includes(s.id)) used.push(s.id); const len = s.fn(c, z); if (L.mutators.includes('pieges') && !s.trap && c.r.chance(0.7)) c.trap(z + len - 2, 1); z += len + 3;
@@ -116,13 +119,13 @@ function road(L, c) {
   if (boss) { const id = L.index === 12 ? c.world.boss : L.daily ? c.world.boss : MINI[L.world], mini = L.index !== 12 && !L.daily; L.boss = id; const hp = firepower(c.E) * L.hpBase * (26 + L.world * 1.4) * (0.9 + L.k * 0.4); const add = mini ? c.pick('grunt') : undefined; const bz = z + 28; c.add({ k: 'boss', id, z: bz, hp: hp * c.P, mini, add, E: Math.round(c.E) }); c.fams.boss = 6 * firepower(c.E) * 4; L.length = bz - 12; L.bossName = mini ? L.nom : null; return; }
   if (siege) { z += barricade(L, c, z, true); L.length = z; return; }
   // finale : la plus grosse horde du niveau, en profondeur
-  const f = 1.15 + 0.05 * L.world; c.pair(z + 6, ['+', c.nice(c.E * 0.45), { grow: 0.8 }], ['x', c.E < 60 ? 2 : 1.5]); c.grow(c.E * 0.4); c.H(-c.q, z + 24, f * 0.55, { role: 'any' }); c.H(c.q, z + 24, f * 0.55, { role: 'any' }); c.H(0, z + 32, f * 1.25, { role: 'grunt', shape: 'colonne', w: c.hw - 1 }); const el = c.pick('elite'); if (el && L.n > 2) c.H(0, z + 40, f * 0.55, { type: el }); L.length = z + 28;
+  c.ramp = 1.7; const f = 1.1 + 0.03 * L.world; c.pair(z + 6, ['+', c.nice(c.E * 0.45), { grow: 0.8 }], ['x', c.E < 60 ? 2 : 1.5]); c.grow(c.E * 0.4); c.H(-c.q, z + 24, f * 0.55, { role: 'any' }); c.H(c.q, z + 24, f * 0.55, { role: 'any' }); c.H(0, z + 32, f * 1.25, { role: 'grunt', shape: 'colonne', w: c.hw - 1 }); const el = c.pick('elite'); if (el && L.n > 2) c.H(0, z + 40, f * 0.55, { type: el }); L.length = z + 28;
 }
 function barricade(L, c, z, final) {
   const hp = firepower(c.E) * L.hpBase * (final ? 9.5 : 6), w = []; for (let i = 0; i < 3; i++) w.push({ ...c.mk(c.r.pick([-c.q, 0, c.q]), 0, 0.4, { role: i === 1 ? 'any' : i === 2 ? 'fast' : 'grunt' }), t: 3.6 }); c.pair(z + 6, ['+', c.nice(c.E * 0.4), { grow: 0.8 }], ['buff', c.r.pick(['degats', 'cadence'])]); c.H(0, z + 18, 0.6, { role: 'ranged', shape: 'ligne', w: c.hw - 1 }); const st = c.pick('structure'); if (st) { c.one(st, -c.hw + 1.1, z + 25); if (final || L.world > 4) c.one(st, c.hw - 1.1, z + 25); } c.add({ k: 'bar', z: z + 28, hp, final, waves: w }); c.fams.structure = (c.fams.structure || 0) + firepower(c.E) * 6; c.grow(c.E * 0.25); if (final) { c.H(0, z + 38, 0.9, { role: 'any' }); return 44; } return 34;
 }
 function chase(L, c) {
-  let z = 4; const used = []; c.E = L.start; z += SEGMENTS.p_portes.fn(c, z) + 2; used.push('p_portes'); const plan = ['s', 's', 'A', 's', 's', 's', 'A', 's']; for (const p of plan) { if (p === 'A') { c.add({ k: 'altar', z: z + 3 }); c.P *= 1.12; c.E *= 1.06; z += 8; continue; } const s = choose(L, c, used, 'poursuite'); z += s.fn(c, z) + 2; } c.pair(z + 8, ['x', c.E < 90 ? 2 : 1.5], ['+', c.nice(c.E * 0.8)]); c.grow(c.E * 0.7); L.length = z + 20; L.speed *= 1.14;
+  let z = 4; const used = []; c.E = L.start; z += SEGMENTS.p_portes.fn(c, z) + 2; used.push('p_portes'); const plan = ['s', 's', 'A', 's', 's', 's', 'A', 's']; let step = 0; for (const p of plan) { c.ramp = 0.6 + 0.9 * (step++ / plan.length); if (p === 'A') { c.add({ k: 'altar', z: z + 3 }); c.P *= 1.12; c.E *= 1.06; z += 8; continue; } const s = choose(L, c, used, 'poursuite'); z += s.fn(c, z) + 2; } c.pair(z + 8, ['x', c.E < 90 ? 2 : 1.5], ['+', c.nice(c.E * 0.8)]); c.grow(c.E * 0.7); L.length = z + 20; L.speed *= 1.14;
   const g = c.pick('grunt'), t = c.pick('any'), tk = c.pick('tank'), mix = [[g, 7], [t, 2], [tk, 1]], hp = (effHp(g) * 7 + effHp(t) * 2 + effHp(tk)) / 10; const n = Math.max(80, Math.round((firepower(c.E) * c.P * 7.5 * L.k) / hp + c.E * 0.35)); L.chaser = { n: c.nice(n), gap: 13, mix }; for (const [x, w] of mix) c.note(x, w * n * hp * 0.1);
 }
 function wave(c, num, k, o = {}) { // une vague = 2 à 4 groupes, parfois un butin à saisir pendant le combat
@@ -135,21 +138,21 @@ function wave(c, num, k, o = {}) { // une vague = 2 à 4 groupes, parfois un but
   c.grow(E * 0.42); return { num, items, max: free ? 22 : 26, rest: 0.8 };
 }
 function waves(L, c) {
-  const N = Math.min(9, 6 + Math.floor(L.n / 30)), out = []; c.E = Math.max(16, c.E * 1.2); for (let i = 1; i <= N; i++) { const k = 0.62 + (0.75 * i) / N + (i === N ? 0.25 : 0); out.push(wave(c, i, k, { elite: i % 3 === 0 || i === N, sup: L.n > 5 && i % 4 === 2 })); if (i === 1 || i === 3 || i === 5 || i === 7) { out.push({ altar: true }); c.P *= 1.12; } } if (L.mutators.includes('dore')) out[0].items.push({ t: 2, ang: 1, o: { k: 'horde', type: 'gobelin', n: 1, rep: 1, x: 0, w: 0.1, shape: 'disque' } });
+  const N = Math.min(9, 6 + Math.floor(L.n / 30)), out = []; c.E = Math.max(16, c.E * 1.2); for (let i = 1; i <= N; i++) { c.ramp = 1; const k = 0.5 + (1.35 * i) / N + (i === N ? 0.3 : 0); out.push(wave(c, i, k, { elite: i % 3 === 0 || i === N, sup: L.n > 5 && i % 4 === 2 })); if (i === 1 || i === 3 || i === 5 || i === 7) { out.push({ altar: true }); c.P *= 1.12; } } if (L.mutators.includes('dore')) out[0].items.push({ t: 2, ang: 1, o: { k: 'horde', type: 'gobelin', n: 1, rep: 1, x: 0, w: 0.1, shape: 'disque' } });
   L.waves = out; L.waveCount = N; L.length = 60; if (L.mode === 'arene') { const R = L.width * 1.6, r = c.r; c.pool = c.pool.filter(([t]) => t !== 'baliste'); for (let i = 0; i < 3 + (L.n > 20 ? 2 : 0); i++) { const a = r.range(0, 6.28), d = r.range(R * 0.45, R * 0.8), t = r.pick(c.world.traps.filter((x) => !['rondins', 'vent', 'laser', 'glace', 'marteau'].includes(x)).concat('pics')); c.add({ k: 'trap', z: Math.cos(a) * d, x: Math.sin(a) * d, type: t, w: t === 'scie' ? 1.9 : t === 'mine' ? 0.8 : 3, l: t === 'scie' ? 1.9 : t === 'mine' ? 0.8 : 3, per: t === 'pics' ? 2.8 : 3.4, ph: r.range(0, 3), amp: t === 'scie' ? 3 : 0 }); } }
 }
 // Mode Infini : arène ou rempart au hasard, vagues calculées à la volée, de plus en plus dures.
 export function endless(seed = (Date.now() / 1000) | 0, n = 20) {
   const r0 = makeRng(seed), wi = r0.int(1, 10), mode = r0.pick(['arene', 'defense']); const { L, w, r } = base('infini', wi, 12, n, mode, seed, 'Mode Infini'); L.boss = null; L.hpMul = 1; L.k = 0.8; L.winGold = 0; const c = new Ctx(L, w, r, expectedStart(n)); L.start = c.E; waves(L, c); L.entities = c.out.sort((a, b) => a.z - b.z); L.waves = L.waves.slice(0, 2); L.waveCount = 0; let num = 1, alt = 0;
-  L.endless = (idx, sim) => { if (++alt % 3 === 0) return { altar: true }; num++; c.E = Math.max(20, sim.squad.count); const ref = expectedPower(n); const S = sim.S, wl = Math.max(...sim.squad.weapons.filter(Boolean).map((x) => x.lvl)); const pow = Math.max(1, (S.dmg * S.rof * (1 + S.crit * (S.critMul - 1)) * (1 + 0.09 * (wl - 1))) / ref); if (num % 5 === 0) { const b = WORLDS[(Math.floor(num / 5) + wi) % 10].boss; const w5 = wave(c, num, 0.6, {}); w5.boss = true; w5.items.push({ t: 1.5, o: { k: 'boss', id: b, z: mode === 'arene' ? sim.squad.z + 13 : 17, hp: firepower(c.E) * ref * pow ** 0.8 * (13 + num * 1.3), mini: num < 20 } }); return w5; } c.k = 0.8 * pow ** 0.75 * (1 + num * 0.055); return wave(c, num, 0.75 + num * 0.03, { elite: num % 2 === 0, sup: num % 4 === 1 }); };
+  L.endless = (idx, sim) => { if (++alt % 3 === 0) return { altar: true }; num++; c.E = Math.max(20, sim.squad.count); const ref = expectedPower(n); const S = sim.S, wl = Math.max(...sim.squad.weapons.filter(Boolean).map((x) => x.lvl)); const pow = Math.max(1, (S.dmg * S.rof * (1 + S.crit * (S.critMul - 1)) * (1 + 0.09 * (wl - 1))) / ref); if (num % 5 === 0) { const b = WORLDS[(Math.floor(num / 5) + wi) % 10].boss; const w5 = wave(c, num, 0.6, {}); w5.boss = true; w5.items.push({ t: 1.5, o: { k: 'boss', id: b, z: mode === 'arene' ? sim.squad.z + 13 : 17, hp: firepower(c.E) * ref * pow ** 0.8 * (13 + num * 1.3), mini: num < 20 } }); return w5; } c.ramp = 1; c.k = 0.8 * pow ** 0.75 * (1 + num * 0.055); return wave(c, num, 0.75 + num * 0.03, { elite: num % 2 === 0, sup: num % 4 === 1 }); };
   L.objectives = [{ id: 'gagner', txt: 'Tenez le plus longtemps possible' }]; finishIntel(L, c); return L;
 }
 function finishIntel(L, c) {
   const tot = Object.values(c.fams).reduce((a, b) => a + b, 0) || 1, fams = {}; for (const [f, v] of Object.entries(c.fams)) { const p = v / tot; if (p > 0.035) fams[f] = Math.round(p * 100) / 100; } const score = (el) => Object.entries(fams).reduce((s, [f, p]) => s + p * (MULT[el][f] || 1), 0);
-  const els = Object.keys(ELEMENTS).map((e) => [e, score(e)]).sort((a, b) => b[1] - a[1]); L.intel = { fams, enemies: [...c.types], reco: els.slice(0, 3).map((x) => x[0]), scores: Object.fromEntries(els.map(([e, s]) => [e, Math.round(s * 100) / 100])) }; L.power = Math.round(0.92 * (98 + 16 * L.n + 0.08 * L.n * L.n)); void MODES; void WEAPONS;
+  const els = Object.keys(ELEMENTS).map((e) => [e, score(e)]).sort((a, b) => b[1] - a[1]); L.intel = { fams, enemies: [...c.types], reco: els.slice(0, 3).map((x) => x[0]), scores: Object.fromEntries(els.map(([e, s]) => [e, Math.round(s * 100) / 100])) }; L.power = Math.round(95 + 17 * L.n + 0.16 * L.n * L.n); void MODES; void WEAPONS;
 }
 function objectives(L, r) {
-  const T = TUNING[L.id] || {}, sv = T.surv || Math.round(L.start * (L.mode === 'boss' ? 1.6 : 2.2)), O = [{ id: 'gagner', txt: L.mode === 'boss' ? 'Battre le boss' : L.mode === 'defense' || L.mode === 'arene' ? 'Survivre à toutes les vagues' : L.mode === 'siege' ? 'Prendre la forteresse' : L.mode === 'poursuite' ? 'Écraser la horde qui vous poursuit' : 'Atteindre la fin' }, { id: 'survivants', v: sv, txt: `Finir avec au moins ${sv} soldats` }];
+  const T = TUNING[L.id] || {}, sv = Math.min(T.surv || 0, 400) || Math.round(L.start * (L.mode === 'boss' ? 1.6 : 2.2)), O = [{ id: 'gagner', txt: L.mode === 'boss' ? 'Battre le boss' : L.mode === 'defense' || L.mode === 'arene' ? 'Survivre à toutes les vagues' : L.mode === 'siege' ? 'Prendre la forteresse' : L.mode === 'poursuite' ? 'Écraser la horde qui vous poursuit' : 'Atteindre la fin' }, { id: 'survivants', v: sv, txt: `Finir avec au moins ${sv} soldats` }];
   const opt = [['pertes', Math.max(15, Math.round((T.loss || sv * 0.9))), (v) => `Perdre moins de ${v} soldats`], ['combo', 40 + Math.round(L.n * 0.8) + (L.mode === 'poursuite' ? 0 : 20), (v) => `Enchaîner ${v} éliminations`]]; if (['assaut', 'siege', 'boss'].includes(L.mode)) opt.push(['barils', L.n < 6 ? 3 : 4, (v) => `Briser ${v} barils`]); if (L.mode !== 'defense' && L.mode !== 'arene') opt.push(['pieges', Math.max(3, Math.round(L.start * 0.25)), (v) => `Perdre moins de ${v} soldats dans les pièges`]); if (L.mode === 'poursuite') opt.push(['armee', Math.round(sv * 1.8), (v) => `Réunir ${v} soldats en même temps`]); if (L.mode === 'boss') opt.push(['ultime', 1, () => 'Utiliser l’ultime une fois au maximum']);
   const [id, v, f] = r.pick(opt); O.push({ id, v: id === 'pertes' || id === 'pieges' ? v - 1 : v, txt: f(v) }); L.objectives = O;
 }

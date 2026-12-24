@@ -8,9 +8,10 @@ export function bossInit(sim, o) {
   const d = BOSSES[o.id], z = o.z, mini = o.mini ? 0.42 : 1, hp = o.hp * sim.hpK * mini * sim.band(o.E, 0.85);
   const e = { id: NID++, type: o.id, fam: d.fam, ai: 'boss', x: 0, z, px: 0, pz: z, vx: 0, vz: 0, y: d.fly || 0, h: d.h * (o.mini ? 0.75 : 1), hp, maxHp: hp, r: d.r * (o.mini ? 0.8 : 1), spd: 3, bite: 6 * sim.biteK, rep: 1, face: Math.PI, t: 0, cd: 0, elite: true, boss: true, mini: !!o.mini, hit: 0, frozen: 0, slowT: 0, burnT: 0, shield: 0, shieldMax: 0, ghost: false, group: -1, state: 'attend', awake: true, ox: 0, riseP: 0, atk: 0, nx: -1, dead: false };
   sim.enemies.push(e); sim.bossHome = z;
-  sim.boss = { e, id: o.id, nom: d.nom, hp, maxHp: hp, phase: 1, attack: null, attackT: 0, def: d, i: 0, rest: 2.2, gift: 7, lvl: sim.level.world, mini: !!o.mini, add: o.add };
+  sim.boss = { e, id: o.id, nom: d.nom, hp, maxHp: hp, phase: 1, attack: null, attackT: 0, def: d, i: 0, rest: 2.2, gift: 7, lvl: sim.level.world, mini: !!o.mini, add: o.add, E: o.E || q0(sim) };
   if (sim.mode !== 'defense' && sim.mode !== 'arene') sim.bossZ = z - 16;
 }
+const q0 = (sim) => Math.max(20, sim.squad.count);
 const zone = (sim, o) => { const z = { id: NID++, r: 0, w: 0, l: 0, k: 0, ttl: 9, el: 'feu', ...o, dur: o.t }; sim.zones.push(z); return z; };
 
 export function bossStep(sim, dt) {
@@ -33,7 +34,7 @@ function adds(sim, B, k) {
   for (const s of [-1, 1]) sim.horde({ type: t, n: Math.max(1, Math.round(n0 / 2)), x: clamp(e.x + s * 3, -sim.width / 2 + 1.2, sim.width / 2 - 1.2), w: 1.4, awake: true, hpK: 0.8 }, e.z - 1);
 }
 function gift(sim, B) {
-  const q = sim.squad, r = sim.rng, W = sim.width, n = Math.max(6, Math.round(q.count * 0.22)), z = sim.free ? q.z + 9 : q.z + 30, vz = sim.free ? 0 : -5.2, k = r();
+  const q = sim.squad, r = sim.rng, W = sim.width, n = Math.max(6, Math.round(Math.min(q.count, B.E * 1.6) * 0.17)), z = sim.free ? q.z + 9 : q.z + 30, vz = sim.free ? 0 : -5.2, k = r();
   if (sim.free) { const a = r() * 6.28, x = clamp(q.x + Math.sin(a) * 7, -sim.arenaR + 3, sim.arenaR - 3), zz = clamp(q.z + Math.cos(a) * 7, -sim.arenaR + 3, sim.arenaR - 3); sim.place({ k: 'gate', x, z: zz, w: 3, op: '+', val: n, vz: 0, ttl: 9 }); return; }
   const w = W / 2 - 0.3, L = -W / 4, R = W / 4, pr = NID++;
   if (k < 0.45) { sim.place({ k: 'gate', x: L, z, w, op: '+', val: n, vz, pair: pr, cost: 1.1, cap: n * 3 }); sim.place({ k: 'gate', x: R, z, w, op: 'buff', buff: r.pick(['cadence', 'degats', 'bouclier']), vz, pair: pr }); }

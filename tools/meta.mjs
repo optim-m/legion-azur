@@ -7,7 +7,7 @@ const { RELICS } = await import('../src/data/relics.js');
 const { makeRng } = await import('../src/core/rng.js');
 import { getLevel } from '../src/levels/gen.js';
 import { MULT } from '../src/data/elements.js';
-export const goldAt = (n, K = 1) => Math.round(((70 + n * 16) * 1.12 + (130 + n * 26) * 0.95 + 40) * K);
+export const goldAt = (n, K = 1) => Math.round((250 + 72 * n + 0.25 * n * n) * K);
 const memo = [];
 export function metaFor(n) {
   if (memo[n]) return structuredClone(memo[n]); const sv = new Save(); sv.s = freshState(); const r = makeRng(99); sv.commit = () => {}; const s = sv.s;
