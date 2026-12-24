@@ -151,3 +151,21 @@ Aucune sélection de texte, aucun zoom, aucun rebond de défilement en jeu ; lis
 - Matière : jouets de plomb laqués. Bleu azur #1f6bff / #0b3fbf, rouge carmin #e3212f / #8f0f1e, laiton #f2b63c, pierre chaude #d8cdb8, encre #141a33.
 - UI : panneaux pleins (pas de verre dépoli), grandes surfaces bleu profond, boutons laiton en relief franc (bordure basse épaisse), coins francs ou très arrondis assumés, nombres énormes en Lilita One contourés. Aucun dégradé violet, aucun emoji, aucune majuscule espacée façon « eyebrow ».
 - Tout le texte ≥ 13 px ; phrases normales, français correct (espaces insécables avant : ; ! ? et %).
+
+## Rendu : partage des fichiers
+- `src/view/bend.js` (écrit, lecture seule) : courbure du monde ; TOUT matériau visible en jeu passe par `applyBend(mat, extra, key)` ou inclut `BEND_GLSL`/`BEND_PROJECT`.
+- `src/view/models/kit.js` (écrit, lecture seule) : `Kit` pour composer les géométries. `src/view/models.js` (écrit) réexporte.
+- `src/view/models/units.js` : buildSoldier, buildHero, buildEnemy. `src/view/models/bosses.js` : buildBoss. `src/view/models/props.js` : buildWeapon, buildProp.
+- `src/view/worlds.js` : décors.
+```
+export function buildWorld(level, quality) -> {
+  group: THREE.Group,            // sol, bords, décor lointain, props latéraux ; coordonnées three absolues (z = -distance), couvre camZ-15 → level.length+80
+  update(camZ, dt, time),        // recycle les tronçons (sol et décor sont générés par tronçons instanciés réutilisés), anime eau/lave/nuages/brume/neige
+  sky: { top, horizon, bottom }, // couleurs ; le rendu dessine le dôme de ciel
+  fog: { color, near, far },
+  sun: { color, intensity, dir:[x,y,z] }, hemi: { sky, ground, intensity },
+  bend: [bx, by],                // d'après level.curve
+  ground: { tint }, dispose() }
+```
+  `level.mode==='arene'` : grande place carrée/ronde de rayon ≈ level.width*1.6 au lieu d'une piste ; `defense` : un rempart à créneaux juste derrière z=2 et la piste au-delà.
+- `src/view/renderer.js`, `fx.js`, `labels.js` : tout le reste (unités instanciées + animation en vertex shader via `part`, portes, barils, pièges, zones, projectiles, particules, nombres, caméra, secousses, ombres, diorama de menu, vignettes).
