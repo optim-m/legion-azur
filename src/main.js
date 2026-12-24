@@ -26,15 +26,15 @@ const app = {
   get renderer() { return renderer; }, get sim() { return sim; },
   getLevel: (id) => (id === 'infini' ? (level && level.id === 'infini' && mode === 'jeu' ? level : endless(endlessSeed || (endlessSeed = (Date.now() / 1000) | 0), endlessTier())) : getLevel(id)),
   start(id) {
-    lastId = id; level = id === 'infini' ? endless((Date.now() / 1000) | 0, endlessTier()) : getLevel(id); endlessSeed = 0;
+    lastId = id; level = id === 'infini' ? endless(endlessSeed || ((Date.now() / 1000) | 0), endlessTier()) : getLevel(id); endlessSeed = 0;
     const s = save.s, campagne = /^\d+-\d+$/.test(id);
     sim = new Sim(level, { stats: save.stats(), equip: s.equip, weaponLv: s.weapons, diff: campagne ? s.settings.diff : 'normal', morale: campagne ? save.morale(id) : 0, seed: (Math.random() * 1e9) | 0 });
     renderer.setLevel(level); mode = 'jeu'; paused = false; acc = 0; ended = 0; drag = null; keys.clear();
-    ui.show(null); ui.hud.show(sim); audio.ui('ok'); audio.music(WORLDS[level.world - 1].music, { intensity: 0.35 }); awake(true);
+    ui.show(null); ui.hud.show(sim); audio.resume(); audio.ui('ok'); audio.music(WORLDS[level.world - 1].music, { intensity: 0.35 }); audio.preload?.('boss'); awake(true);
   },
-  pause() { if (mode !== 'jeu' || paused || ended) return; paused = true; drag = null; if (sim) sim.setMove(0, 0); ui.show('pause', {}); audio.setIntensity(0.1); },
-  resume() { if (mode !== 'jeu') return; paused = false; last = 0; ui.show(sim && sim.phase === 'autel' ? 'autel' : null, sim && sim.phase === 'autel' ? { offer: sim.offer } : undefined); audio.setIntensity(0.4); },
-  quit() { const w = level ? level.world : 1, special = level && !/^\d+-\d+$/.test(level.id); leave(); ui.show(special ? 'defis' : 'carte', { world: w }); },
+  pause() { if (mode !== 'jeu' || paused || ended) return; paused = true; drag = null; if (sim) sim.setMove(0, 0); ui.show('pause', {}); audio.setIntensity(0.1); audio.pause(); },
+  resume() { if (mode !== 'jeu') return; paused = false; last = 0; ui.show(sim && sim.phase === 'autel' ? 'autel' : null, sim && sim.phase === 'autel' ? { offer: sim.offer } : undefined); audio.resume(); audio.setIntensity(0.4); },
+  quit() { if (mode === 'jeu' && sim && !sim.result && level.id === 'infini') { paused = false; audio.resume(); ui.show(null); sim.finish(false); return; } const w = level ? level.world : 1, special = level && !/^\d+-\d+$/.test(level.id); leave(); ui.show(special ? 'defis' : 'carte', { world: w }); },
   retry() { app.start(lastId); },
   next() { const m = /^(\d+)-(\d+)$/.exec(lastId); const id = m ? save.nextLevel(+m[1], +m[2]) : null; const w = level ? level.world : 1; leave(); if (id) { ui.show('carte', { world: +id.split('-')[0] }); ui.show('mission', { id }); } else ui.show('carte', { world: w }); },
   cmd: {
@@ -46,7 +46,7 @@ const app = {
   menuScene(p) { Object.assign(menu, p); if (p.world) audio.preload?.(WORLDS[p.world - 1].music); },
 };
 function endlessTier() { return clamp(save.wins() + 4, 8, 110); }
-function leave() { mode = 'menu'; sim = null; paused = false; ended = 0; ui.hud.hide(); audio.music('menu', { intensity: 0.5 }); awake(false); }
+function leave() { mode = 'menu'; sim = null; paused = false; ended = 0; ui.hud.hide(); audio.resume(); audio.music('menu', { intensity: 0.5 }); awake(false); }
 function applySettings() { const s = save.s.settings; audio.setVolumes({ sfx: s.sfx, music: s.music }); if (s.quality !== 'auto') renderer.setQuality(s.quality); else renderer.setQuality('auto'); renderer.setShake?.(s.shake); renderer.setNumbers?.(s.numbers); }
 async function awake(on) { try { if (on && !wake) { wake = await navigator.wakeLock?.request('screen'); wake?.addEventListener?.('release', () => { wake = null; }); } else if (!on && wake) { await wake.release(); wake = null; } } catch { wake = null; } }
 
@@ -68,7 +68,7 @@ function keyboard(dt) { if (!keys.size || !sim) return; const x = (keys.has('Arr
 for (const ev of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(ev, (e) => e.preventDefault());
 document.addEventListener('touchmove', (e) => { if (e.cancelable && (e.touches.length > 1 || e.target === canvas)) e.preventDefault(); }, { passive: false }); // les menus gardent leur défilement
 addEventListener('pointerdown', () => audio.unlock(), { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { app.pause(); audio.pause(); } else { audio.resume(); last = 0; if (mode === 'jeu') awake(true); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { app.pause(); audio.pause(); } else { audio.resume(); if (paused) audio.pause(); last = 0; if (mode === 'jeu') awake(true); } });
 
 // ---------------------------------------------------------------- boucle
 let shownOffer = null;
@@ -105,8 +105,9 @@ async function mirror() {
   if (!window.claude?.use) return;
   try {
     const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return; const doc = db.doc('data/users/' + id + '/sauvegarde'); let snap = null; try { snap = await doc.get(); } catch { return; }
-    const got = snap && snap.exists ? snap.data() : null; if (got && got.json) { try { const o = JSON.parse(got.json); if ((o.t || 0) > (save.s.t || 0) && o.levels && mode === 'menu') { save.s = save.sane(o); save.commit(); applySettings(); ui.refresh(); } } catch { /* sauvegarde illisible : on garde la locale */ } } else if (snap && snap.metadata && snap.metadata.fromCache) return;
-    let tm = null, busy = false; const push = async () => { if (busy) { tm = setTimeout(push, 2000); return; } busy = true; try { await doc.set({ json: JSON.stringify(save.s), t: save.s.t }); } catch { /* prochaine fois */ } busy = false; }; save.mirror = () => { clearTimeout(tm); tm = setTimeout(push, 2500); }; if (save.s.t && (!got || (got.t || 0) < save.s.t)) save.mirror();
+    const got = snap && snap.exists ? snap.data() : null; if (got && got.json) { try { const o = JSON.parse(got.json), runs = (x) => (x.stats && x.stats.runs) || 0, d = runs(o) - runs(save.s); if (o.levels && (d > 0 || (d === 0 && (o.t || 0) > (save.s.t || 0)))) { // la partie la plus avancée gagne, pas la plus récente
+      save.s = save.sane(o); save.commit(); applySettings(); ui.refresh(); } } catch { /* sauvegarde illisible : on garde la locale */ } } else if (snap && snap.metadata && snap.metadata.fromCache) return;
+    let tm = null, busy = false; const push = async () => { if (busy) { tm = setTimeout(push, 2000); return; } busy = true; try { await doc.set({ json: JSON.stringify(save.s), t: save.s.t }); } catch { /* prochaine fois */ } busy = false; }; save.mirror = () => { clearTimeout(tm); tm = setTimeout(push, 2500); }; document.addEventListener('visibilitychange', () => { if (document.hidden && tm) { clearTimeout(tm); tm = null; push(); } }); if (save.s.t && (!got || (got.t || 0) < save.s.t)) save.mirror();
   } catch { /* hors artefact */ }
 }
 if (window.__TEST__) window.__app = app;

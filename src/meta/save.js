@@ -30,16 +30,21 @@ function merge(def, got) { // complète une ancienne sauvegarde sans rien perdre
 export class Save {
   constructor() { this.s = freshState(); this.mirror = null; this.listeners = []; this.load(); }
   load() { try { const r = localStorage.getItem(KEY); if (r) this.s = this.sane(JSON.parse(r)); } catch { /* stockage indisponible : partie en mémoire */ } }
-  sane(o) {
-    const s = merge(freshState(), o); const num = (x, d = 0) => (Number.isFinite(x) ? x : d);
-    s.or = Math.max(0, num(s.or)); s.gemmes = Math.max(0, num(s.gemmes));
-    for (const id of Object.keys(s.weapons)) if (!WEAPONS[id]) delete s.weapons[id]; else s.weapons[id].lvl = Math.min(WEAPON_MAX, Math.max(1, num(s.weapons[id].lvl, 1)));
-    for (const id of Object.keys(s.relics)) if (!RELICS.some((r) => r.id === id)) delete s.relics[id];
-    s.equip.weapons = [0, 1].map((i) => (s.weapons[s.equip.weapons[i]] ? s.equip.weapons[i] : null));
-    if (!s.equip.weapons[0]) s.equip.weapons[0] = 'mousquet';
-    if (s.equip.weapons[0] === s.equip.weapons[1]) s.equip.weapons[1] = null;
-    if (!HEROES[s.equip.hero]) s.equip.hero = 'azur'; if (!POWERS[s.equip.power]) s.equip.power = 'grenade';
-    s.equip.relics = [0, 1, 2].map((i) => (s.relics[s.equip.relics[i]] ? s.equip.relics[i] : null));
+  sane(o) { // toute sauvegarde lue ou importée est ramenée à des valeurs valides : un code abîmé ne doit jamais bloquer le jeu
+    const s = merge(freshState(), o), obj = (x) => !!x && typeof x === 'object', own = (T, k) => Object.prototype.hasOwnProperty.call(T, k);
+    const ent = (x, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(x) ? Math.floor(x) : lo));
+    s.or = ent(s.or, 0, 1e9); s.gemmes = ent(s.gemmes, 0, 1e6); s.starChests = ent(s.starChests, 0, 36);
+    const lv = {}; for (const w of WORLDS) for (let i = 1; i <= LEVELS_PER_WORLD; i++) { const id = levelId(w.id, i), L = s.levels[id]; if (obj(L)) lv[id] = { st: ent(L.st, 0, 7), best: ent(L.best, 0, 9999), time: ent(L.time, 0, 1e6), tries: ent(L.tries, 0, 1e6) }; if (id in s.fails) s.fails[id] = ent(s.fails[id], 0, 99); } s.levels = lv;
+    for (const id of Object.keys(s.weapons)) { const w = s.weapons[id]; if (!own(WEAPONS, id) || !obj(w)) delete s.weapons[id]; else s.weapons[id] = { lvl: ent(w.lvl, 1, WEAPON_MAX), evo: w.evo === 'A' || w.evo === 'B' ? w.evo : null }; }
+    let nv = 0; for (const k in lv) nv += lv[k].st & 1; for (const [id, w] of Object.entries(WEAPONS)) if (!s.weapons[id] && nv >= w.unlock) s.weapons[id] = { lvl: 1, evo: null };
+    for (const id of Object.keys(s.relics)) { const r = s.relics[id]; if (!RELICS.some((x) => x.id === id) || !obj(r)) delete s.relics[id]; else s.relics[id] = { lvl: ent(r.lvl, 1, RELIC_MAX) }; }
+    const tech = {}; for (const t of TECH) { const l = ent(s.tech[t.id], 0, t.max); if (l) tech[t.id] = l; } s.tech = tech;
+    for (const a of ACHIEVEMENTS) if (a.id in s.ach) s.ach[a.id] = ent(s.ach[a.id], 0, a.tiers.length);
+    s.equip.weapons = [0, 1].map((i) => (own(s.weapons, s.equip.weapons[i]) ? s.equip.weapons[i] : null));
+    if (!s.equip.weapons[0]) s.equip.weapons[0] = 'mousquet'; if (s.equip.weapons[0] === s.equip.weapons[1]) s.equip.weapons[1] = null;
+    if (!own(HEROES, s.equip.hero)) s.equip.hero = 'azur'; if (!own(POWERS, s.equip.power)) s.equip.power = 'grenade';
+    s.equip.relics = [0, 1, 2].map((i) => (own(s.relics, s.equip.relics[i]) ? s.equip.relics[i] : null)).map((id, i, a) => (a.indexOf(id) === i ? id : null));
+    const g = s.settings; g.sens = Math.min(2, Math.max(0.6, g.sens)); g.sfx = Math.min(1, Math.max(0, g.sfx)); g.music = Math.min(1, Math.max(0, g.music)); if (!['normal', 'difficile', 'cauchemar'].includes(g.diff)) g.diff = 'normal';
     return s;
   }
   commit() {

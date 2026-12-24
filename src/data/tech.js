@@ -11,6 +11,6 @@ export const TECH = [
   { id: 'magie', nom: 'Chapelle de guerre', ic: 'ultime', max: 12, base: 180, k: 1.3, desc: 'Ultime chargé 5 % plus vite', fx: [{ s: 'ult', a: 0.05 }] },
   { id: 'logistique', nom: 'Logistique', ic: 'pouvoir', max: 10, base: 200, k: 1.34, desc: 'Pouvoir tactique 4 % plus rapide', fx: [{ s: 'power', a: 0.04 }] },
   { id: 'fortune', nom: 'Bonne étoile', ic: 'elite', max: 8, base: 300, k: 1.45, desc: '+6 % de chances de cartes rares', fx: [{ s: 'luck', a: 0.06 }] },
-  { id: 'relance', nom: 'Tables de stratégie', ic: 'relance', max: 2, base: 1500, k: 4, desc: '+1 relance à chaque autel', fx: [{ s: 'reroll', a: 1 }] },
+  { id: 'relance', nom: 'Tables de stratégie', ic: 'relance', max: 2, base: 1500, k: 4, desc: 'Relances à chaque autel : +1', fx: [{ s: 'reroll', a: 1 }] },
 ];
 export const techCost = (t, lvl) => Math.round(t.base * Math.pow(t.k, lvl) / 10) * 10;

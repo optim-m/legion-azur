@@ -62,9 +62,9 @@ export default {
         ${moral > 0 ? html`<div class="mut moral"><span>${ic('morale')}</span><p><b>Moral renforcé : +${nb(Math.round(moral * 100))} %.</b> Après plusieurs échecs ici, vos soldats se battent plus fort.</p></div>` : ''}
         ${titre('Objectifs')}
         <ul class="objectifs">${(level.objectives || []).map((o, i) => html`<li class="${!spe && st >> i & 1 ? 'fait' : ''}">${ic(!spe && st >> i & 1 ? 'etoile' : 'etoilevide')}<span>${o.txt}</span>${spe || st >> i & 1 ? '' : html`<em>${ic('gemme')}3</em>`}</li>`)}</ul>
-        ${titre('Difficulté')}
+        ${spe ? '' : html`${titre('Difficulté')}
         <div class="segment" role="radiogroup" aria-label="Difficulté">${DIFFS.map(([d, nom]) => html`<button role="radio" aria-checked="${d === diff ? 'true' : 'false'}" class="${d} ${d === diff ? 'actif' : ''}" data-a="diff" data-d="${d}">${nom}</button>`)}</div>
-        <p class="note">${DIFFS.find((d) => d[0] === diff)?.[2]} ${!spe && diff !== 'normal' ? (dur >= (diff === 'cauchemar' ? 2 : 1) ? 'Récompense déjà gagnée.' : html`Première victoire : <b>${diff === 'cauchemar' ? 8 : 4} gemmes</b>.`) : ''}</p>
+        <p class="note">${DIFFS.find((d) => d[0] === diff)?.[2]} ${!spe && diff !== 'normal' ? (dur >= (diff === 'cauchemar' ? 2 : 1) ? 'Récompense déjà gagnée.' : html`Première victoire : <b>${diff === 'cauchemar' ? 8 : 4} gemmes</b>.`) : ''}</p>`}
       </div>
       <div class="mission-pied"><button class="btn or geant" data-a="combattre" data-id="${id}" data-s="">${ic('mode:assaut')}<span>Combattre</span></button></div>`;
   },

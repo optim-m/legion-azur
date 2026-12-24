@@ -68,7 +68,7 @@ export default {
       ${titre('Coffres')}
       <div class="coffres"><div class="coffre ${assez ? 'pret' : ''}">${ic('coffre')}<b>Coffre de guerre</b>${jauge(Math.min(100, s.s.gemmes / CHEST_COST * 100), 'gem')}<button class="btn ${assez ? 'or' : 'gris'}" data-a="coffreGemmes" data-s="" aria-disabled="${assez ? 'false' : 'true'}">${prix(CHEST_COST, 'gemme')}</button></div>
         <div class="coffre ${pret ? 'pret' : ''}">${ic('coffreetoile')}<b>Coffre étoilé</b>${jauge(pret ? 100 : et * 10, 'eto')}<button class="btn ${pret ? 'or' : 'gris'}" data-a="coffreEtoiles" data-s="" aria-disabled="${pret ? 'false' : 'true'}">${pret ? html`<span>Ouvrir${pret > 1 ? ` (${pret})` : ''}</span>` : html`<span class="prix">${ic('etoile')}<b>${et}/10</b></span>`}</button></div></div>
-      <p class="note">Un coffre étoilé offert toutes les 10 étoiles. Le cinquième contient au moins une relique épique.</p>
+      <p class="note">Un coffre étoilé offert toutes les 10 étoiles. Un sur cinq contient au moins une relique épique.</p>
       ${titre('Collection', html`<small>${n} sur ${RELICS.length}</small>`)}
       <div class="grille4">${RELICS.map((r) => { const l = s.s.relics[r.id]?.lvl || 0; return html`<button class="rel rar-${r.r} ${l ? '' : 'ombre'}" data-a="fiche" data-id="${r.id}" aria-label="${r.nom}">${ic('relique:' + r.id)}${l ? pepites(l, RELIC_MAX) : html`<span class="rel-q">Non trouvée</span>`}${eq.includes(r.id) ? html`<i class="rel-eq">${ic('coche')}</i>` : ''}</button>`; })}</div></div>`;
   },
