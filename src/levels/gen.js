@@ -106,7 +106,7 @@ function goldNorm(L) {
 function choose(L, c, used, mode) { const P = Object.values(SEGMENTS).filter((s) => s.w > 0 && s.modes.includes(mode) && (L.n >= s.min || L.world >= 2 && s.min <= 14) && !used.includes(s.id)); const lastTags = used.length ? SEGMENTS[used[used.length - 1]].tags : []; const s = c.r.weighted(P.map((x) => [x, x.w * (x.tags.some((t) => lastTags.includes(t)) ? 0.35 : 1) * (L.mutators.includes('pieges') && x.trap ? 2.5 : 1)])); used.push(s.id); if (used.length > 9) used.shift(); return s; }
 function road(L, c) {
   const boss = L.mode === 'boss', siege = L.mode === 'siege', first = L.n === 1; let z = 6; const used = ['ouverture'];
-  if (first) c.add({ k: 'tip', z: 0, txt: 'Glissez le doigt pour déplacer l’escouade' }); else if (L.n === 2) c.add({ k: 'tip', z: 0, txt: 'Deux armes, un bouton : échangez selon l’ennemi' }); z += SEGMENTS.ouverture.fn(c, z);
+  if (L.n === 2) c.add({ k: 'tip', z: 0, txt: 'Deux armes, un bouton : échangez selon l’ennemi' }); z += SEGMENTS.ouverture.fn(c, z);
   let plan = boss ? ['s', 's', 'A', 's', 's', 'A'] : siege ? ['s', 'B', 'A', 's', 's', 'B', 'A', 's'] : ['s', 's', 'A', 's', 's', 's', 'A', 's', 's']; if (L.mutators.includes('pieges')) plan.splice(plan.length - 1, 0, 'A'); if (first) plan = ['s', 'A', 's', 's', 'A', 's']; if (L.world >= 5 && !boss) plan.splice(4, 0, 's');
   const forced = first ? ['barilGardien', 'bataille', 'champDeTir', 'bombes'] : L.n === 2 ? ['fourche', 'champDeTir', 'kamikazes', 'porteInvestir'] : [];
   let step = 0; for (const p of plan) {
@@ -126,7 +126,7 @@ function barricade(L, c, z, final) {
 }
 function chase(L, c) {
   let z = 4; const used = []; c.E = L.start; z += SEGMENTS.p_portes.fn(c, z) + 2; used.push('p_portes'); const plan = ['s', 's', 'A', 's', 's', 's', 'A', 's']; let step = 0; for (const p of plan) { c.ramp = 0.6 + 0.9 * (step++ / plan.length); if (p === 'A') { c.add({ k: 'altar', z: z + 3 }); c.P *= 1.12; c.E *= 1.06; z += 8; continue; } const s = choose(L, c, used, 'poursuite'); z += s.fn(c, z) + 2; } c.pair(z + 8, ['x', c.E < 90 ? 2 : 1.5], ['+', c.nice(c.E * 0.8)]); c.grow(c.E * 0.7); L.length = z + 20; L.speed *= 1.14;
-  const g = c.pick('grunt'), t = c.pick('any'), tk = c.pick('tank'), mix = [[g, 7], [t, 2], [tk, 1]], hp = (effHp(g) * 7 + effHp(t) * 2 + effHp(tk)) / 10; const n = Math.max(80, Math.round((firepower(c.E) * c.P * 7.5 * L.k) / hp + c.E * 0.35)); L.chaser = { n: c.nice(n), gap: 13, mix }; for (const [x, w] of mix) c.note(x, w * n * hp * 0.1);
+  const g = c.pick('grunt'), t = c.pick('any'), tk = c.pick('tank'), mix = [[g, 7], [t, 2], [tk, 1]], hp = (effHp(g) * 7 + effHp(t) * 2 + effHp(tk)) / 10; const n = Math.max(80, Math.round((firepower(c.E) * c.P * 7.5 * L.k) / hp + c.E * 0.35)); L.chaser = { n: c.nice(n), gap: 13, mix, E: c.E }; for (const [x, w] of mix) c.note(x, w * n * hp * 0.1);
 }
 function wave(c, num, k, o = {}) { // une vague = 2 à 4 groupes, parfois un butin à saisir pendant le combat
   const r = c.r, items = [], free = c.L.mode === 'arene', G = free ? r.int(3, 4) : r.int(2, 4); let t = 0; const roles = num < 3 ? ['grunt', 'fast', 'grunt'] : ['grunt', 'any', 'fast', 'tank', 'ranged', 'any'];

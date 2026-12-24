@@ -204,11 +204,28 @@ export function chariot(k, x, y, z, s = 1, o = {}) {
   k.push(x, y, z, o.ry || 0, s); k.boite(0, 0.55, 0, 1.2, 0.14, 2, { c: '#8a6239', m: M.planche }); for (const u of [-0.58, 0.58]) { k.boite(u, 0.65, 0, 0.08, 0.42, 2, { c: '#7a5530', m: M.planche }); for (const v of [-0.6, 0.6]) { k.add(G.tore(0.12, 4, 12), u * 1.25, 0.42, v, { s: 0.38, ry: Math.PI / 2, c: '#4c3622' }); for (let i = 0; i < 3; i++) k.boite(u * 1.25, 0.39, v, 0.05, 0.06, 0.72, { rx: i * 1.047, c: '#6d5033' }); } }
   for (let i = 0; i < 4; i++) k.roche(-0.25 + (i % 2) * 0.5, 0.86, -0.5 + i * 0.33, 0.3, { c: o.charge || '#c9a86a', d: 0 }); k.poutre(0, 0.6, 1, 0, 0.3, 2.1, 0.05, 4, { c: '#6d5033' }); k.pop();
 }
-export function cranegeant(k, x, y, z, s = 1, o = {}) { // crâne de bête, regarde +z local
-  k.push(x, y, z, o.ry || 0, s, o.rx || 0); const q = { c: o.c || '#d8cba8', c2: o.c2 || '#f3ead0', sh: [0.65, 1.05] };
-  k.add(G.roche(1, 1, 0.12, true), 0, 0.75, 0, { sx: 0.85, sy: 0.72, sz: 0.95, ...q }); k.add(G.roche(2, 1, 0.1, true), 0, 0.42, 0.95, { sx: 0.46, sy: 0.38, sz: 0.85, ...q });
-  for (const d of [-1, 1]) { k.boule(d * 0.42, 0.78, 0.72, 0.22, { n: 6, c: o.oeil || '#3a2c22', g: o.oeil ? 1.4 : 0 }); k.add(G.tore(0.16, 5, 8, 0.4), d * 0.7, 1.05, -0.1, { sx: d * 0.75, sy: 0.75, sz: 0.75, rx: -0.3, ry: d * 0.5, ...q }); for (let i = 0; i < 3; i++) k.cone(d * (0.32 - i * 0.05), 0.3, 1 + i * 0.28, 0.06, 0.28, 4, { ...q, rx: Math.PI }); } k.pop();
+export function cranegeant(k, x, y, z, s = 1, o = {}) { // crâne de bête cornue, regarde +z local
+  k.push(x, y, z, o.ry || 0, s, o.rx || 0); const q = { c: o.c || '#d8cba8', c2: o.c2 || '#f3ead0', sh: [0.65, 1.05] }, trou = { c: '#2a2220', c2: '#3a2f2a' };
+  k.add(G.roche(1, 1, 0.08, true), 0, 0.82, 0, { sx: 0.62, sy: 0.58, sz: 0.78, ...q }); k.add(G.boite(0.16), 0, 0.72, 0.5, { sx: 0.98, sy: 0.3, sz: 0.5, ...q });
+  k.push(0, 0.62, 0.45, 0, 1, 1.72); k.cyl(0, 0, 0, 0.46, 1.25, 7, { ...q, k2: 0.58, sh: [0.95, 1.05] }); k.pop(); k.boite(0, 0.08, 0.95, 0.42, 0.13, 1.2, q); // museau et mâchoire
+  for (const d of [-1, 1]) {
+    k.boule(d * 0.36, 0.72, 0.56, 0.2, { n: 7, ...trou }); if (o.oeil) k.boule(d * 0.42, 0.74, 0.68, 0.1, { n: 6, c: o.oeil, g: 1.2 }); k.boule(d * 0.12, 0.64, 1.62, 0.075, { n: 5, ...trou });
+    let a = [d * 0.45, 1.12, 0]; for (const [b, r] of [[[d * 0.95, 1.32, -0.12], 0.17], [[d * 1.3, 1.62, 0.02], 0.125], [[d * 1.4, 2.05, 0.3], 0.085]]) { k.poutre(...a, ...b, r, 6, { c: '#8d7c62', c2: '#c4b48e', k2: 0.7 }); a = b; }
+    for (let i = 0; i < 4; i++) k.cone(d * (0.3 - i * 0.035), 0.36, 0.75 + i * 0.24, 0.055, -0.2, 4, q);
+  } k.pop();
 }
+export function crane(k, x, y, z, s = 1, o = {}) { // crâne humain, regarde +z local
+  k.push(x, y, z, o.ry || 0, s); const q = { c: o.c || '#d3c8ab', c2: o.c2 || '#f2ead4' }, trou = { c: '#221d22', c2: '#352d33', sh: [0.9, 1] }, n = o.fin ? 14 : 7;
+  const b = (x, y, z, a, b, c, m, e) => k.add(G.sphere(n, o.fin ? 9 : 5), x, y, z, { sx: a, sy: b, sz: c, ...m, ...e });
+  b(0, 1.06, -0.12, 0.6, 0.54, 0.74, q, { sh: [0.7, 1.06] }); b(0, 0.62, 0.2, 0.45, 0.5, 0.5, q, { sh: [0.8, 1] }); // boîte crânienne, face
+  for (const d of [-1, 1]) {
+    b(d * 0.36, 0.52, 0.34, 0.17, 0.13, 0.24, q); b(d * 0.23, 1, 0.45, 0.25, 0.09, 0.2, q, { rz: d * 0.22 }); b(d * 0.215, 0.79, 0.53, 0.185, 0.18, 0.15, trou); // pommette, arcade, orbite
+    if (o.oeil) k.add(G.sphere(o.fin ? 8 : 4, o.fin ? 5 : 3), d * 0.21, 0.78, 0.66, { sx: 0.075, sy: 0.075, sz: 0.05, c: o.oeil, g: 1.3 });
+  }
+  k.add(G.cyl(3, 0.05), 0, 0.46, 0.67, { sx: 0.1, sy: 0.2, sz: 0.09, ry: Math.PI, ...trou }); k.boite(0, 0.08, 0.26, 0.5, 0.26, 0.6, trou);
+  k.add(G.boite(0.2), 0, -0.1, 0.24, { sx: 0.62, sy: 0.24, sz: 0.68, ...q, sh: [0.6, 0.9] }); for (let i = 0, m = o.fin ? 6 : 4; i < m; i++) { const l = 0.516 / m, u = (i - (m - 1) / 2) * l, z = 0.6 - u * u * 1.6; k.boite(u, 0.24, z, l * 0.86, 0.15, 0.06, DENT); if (o.fin) k.boite(u, 0.1, z - 0.02, l * 0.8, 0.1, 0.06, DENT); } k.pop();
+}
+const DENT = { c: '#e8dfc6', c2: '#fff8e6' };
 export function cotes(k, x, y, z, s = 1, o = {}) { // cage thoracique à demi enfouie
   k.push(x, y, z, o.ry || 0, s); const q = { c: o.c || '#d5c7a2', c2: '#f0e6cb', sh: [0.7, 1.05] }; for (let i = 0; i < 5; i++) { const r0 = 1.1 - Math.abs(i - 1.5) * 0.14; for (const d of [-1, 1]) k.add(G.tore(0.075, 4, 7, 0.27), 0, 0, i * 0.62 - 1.2, { sx: d * r0, sy: r0 * 1.25, sz: 1, ...q }); } k.poutre(0, 1.32, -1.6, 0, 1.3, 1.7, 0.12, 5, q); k.pop();
 }

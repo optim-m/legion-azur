@@ -68,7 +68,8 @@ const RS = ['#dcd0c8', '#d0c3bb', '#e6dcd5', '#d6c8bf'];
 export const citadelle = {
   mur: { c: '#83706f', cc: CC, m: M.moellon }, rempartToit: '#8f1f2c', tache: 0.5,
   coin: (k, c) => P.tour(k, 0.7, -0.3, -0.7, 1.4, 5.6, { ...TR, ht: 2.8, fanion: OR }),
-  vallee: { y0: -2, y1: -8, f: 0 }, fluide: null, lointain,
+  vallee: { y0: -2, y1: -8, f: 0 }, lointain,
+  fluide: (c) => (c.arene ? { type: 'brume', y: -1.6, rive: false, c: ['#8d7a7c', '#c4aea8', '#e6d6cc'] } : null), // en arène, la brume comble le vide derrière les murailles
   ciel: cielNuages({ n: 5, teintes: { jour: '#fff0e6', crepuscule: '#ffb896', nuit: '#5f5a92', tempete: '#8b7a80' }, soleil: '#ff7a4a' }),
   part: { jour: PART.poussiere(46, ['#ffe2c0']), crepuscule: PART.braises(70), nuit: PART.braises(80), tempete: PART.pluie(280) },
   variantes: [

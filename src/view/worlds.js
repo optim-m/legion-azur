@@ -41,7 +41,7 @@ export function buildWorld(level, quality = 'haute') {
   const atelier = () => new Decor(makeRng(rng.int(1, 1e9)));
 
   // ---------- pièces latérales ----------
-  const NT = arene ? 0 : Q.n, cap = arene ? 12 : NT * 2;
+  const NT = arene ? 0 : Math.min(Q.n, Math.ceil((A.brume[1] + 64) / LT)), /* inutile d'aller au-delà de la brume */ cap = arene ? 12 : NT * 2;
   const piece = (f, len, ombre) => { const k = atelier(); c.len = len; f(k, c, len); c.len = LT; const geo = k.fin(); geos.push(geo.userData.tris); return { mesh: maille(geo, mDecor, cap, { ombre }), halos: k.halos, mobiles: k.mobiles, n: 0 }; };
   const lBord = arene ? 2 * R : LT, bords = V.bords.map((f) => piece(f, lBord, true));
   const flancs = V.flancs.map((f) => piece(f, LT, true));
@@ -110,9 +110,10 @@ export function buildWorld(level, quality = 'haute') {
   }
   const ID = { a: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), o: 0 };
   function clore(p) { p.mesh.count = p.n; p.mesh.visible = p.n > 0; p.mesh.instanceMatrix.needsUpdate = true; }
+  const decsA = decs.filter((d) => !d.axe), axes = decs.filter((d) => d.axe); // grands motifs d'axe : un par tronçon au plus (deux tronçons sur trois), un seul en arène
   function decalque(n, x, z, i, j) {
-    const d = decs[Math.floor(hache(i, j, 7 + graine) * decs.length) % decs.length], r = d.axe ? 0 : hache(i, j, 11) * 6.283, s = (d.s || 1.6) * (d.axe ? 1 : 0.7 + hache(i, j, 13) * 0.6), a = mDec.instanceMatrix.array, o = n * 16, cs = Math.cos(r) * s, sn = Math.sin(r) * s;
-    const px = d.axe ? 0 : d.bord ? (x < 0 ? -1 : 1) * (hw - 0.45 - Math.abs(hache(i, j, 17)) * 0.9) : x; a[o] = cs; a[o + 1] = 0; a[o + 2] = -sn; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = 1; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = sn; a[o + 9] = 0; a[o + 10] = cs; a[o + 11] = 0; a[o + 12] = px; a[o + 13] = 0.012 + (n % 5) * 0.0015; a[o + 14] = z; a[o + 15] = 1;
+    const L = axes.length && !j && (arene || !decsA.length || mod(i, 3) < 2) ? axes : decsA.length ? decsA : decs, d = L[Math.floor(hache(i, j, 7 + graine) * L.length) % L.length], r = d.axe ? 0 : hache(i, j, 11) * 6.283, s = (d.s || 1.6) * (d.axe ? (arene ? 2 : 1) : 0.7 + hache(i, j, 13) * 0.6), a = mDec.instanceMatrix.array, o = n * 16, cs = Math.cos(r) * s, sn = Math.sin(r) * s;
+    const px = d.axe ? 0 : d.bord ? (x < 0 ? -1 : 1) * (hw - 0.45 - Math.abs(hache(i, j, 17)) * 0.9) : x; a[o] = cs; a[o + 1] = 0; a[o + 2] = -sn; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = 1; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = sn; a[o + 9] = 0; a[o + 10] = cs; a[o + 11] = 0; a[o + 12] = px; a[o + 13] = 0.012 + (n % 5) * 0.0015; a[o + 14] = !d.axe ? z : arene ? 0 : -(i + 0.5) * LT; a[o + 15] = 1;
     const q = rvb(d.c), e = n * 3; mDec.instanceColor.array[e] = q[0]; mDec.instanceColor.array[e + 1] = q[1]; mDec.instanceColor.array[e + 2] = q[2]; celA.array[e] = d.cel; celA.array[e + 1] = d.a ?? 0.8; celA.array[e + 2] = d.g || 0;
   }
   function brumes(i, zc) { for (let j = 0; j < nBr && nH < capH; j++) { const s = hache(i, j, 31) < 0.5 ? -1 : 1, d = br.d0 + hache(i, j, 37) * (br.d1 - br.d0), t = br.t * (0.7 + hache(i, j, 41) * 0.7); ecrire(halos.geometry, nH++, s * (hw + d), br.y + hache(i, j, 43) * (br.dy || 1), zc + (hache(i, j, 47) - 0.5) * LT, hache(i, j, 53), t, t * (br.ap || 0.45), br.cel || 0, 0, br.c, br.a); } }
@@ -141,14 +142,14 @@ export function buildWorld(level, quality = 'haute') {
   if (arene) poserArene();
 
   // ---------- lointain calé sur l'horizon : la courbure ferait plonger un bloc aussi éloigné sous le sol ----------
-  const mL = new THREE.Matrix4(), H = 11, DL = 130, UL = DL - 6;
+  const enfonce = arene && F && !F.vague ? Math.min(0, F.y + 2) - 7 : 0, /* arène plate : le pied du lointain passe sous le fluide */ mL = new THREE.Matrix4(), H = 11, DL = 130, UL = DL - 6;
   function caler(camZ) {
     const b = bend.uBend.value, bx = b.x, by = b.y; let u = UL, py = by * UL * UL / DL, oy = 0;
     if (by < -1e-5) { const t = -6 + Math.sqrt(36 + H / -by); if (t < UL) { u = t; py = 2 * by * t; oy = H; } }
     let px = bx * u * u / (u + 6); if (px > 0.13) px = 0.13; else if (px < -0.13) px = -0.13;
     const app = arene ? 0 : Math.min(1, Math.max(0, camZ / longueur)) * 22, e = mL.elements; // le décor lointain se rapproche au fil du niveau
     const z0 = -(arene ? camZ * 0.8 : camZ) + app, zc = -camZ + 9; // D = zc - z_monde
-    e[8] = -px; e[9] = -py; e[12] = px * (zc - z0); e[13] = oy + py * (zc - z0); e[14] = z0;
+    e[8] = -px; e[9] = -py; e[12] = px * (zc - z0); e[13] = oy + py * (zc - z0) + enfonce; e[14] = z0;
     if (loin) { loin.matrix.copy(mL); loin.matrixWorldNeedsUpdate = true; } if (ciel) { ciel.matrix.copy(mL); ciel.matrixWorldNeedsUpdate = true; }
   }
 

@@ -29,13 +29,13 @@ export const ENEMIES = {
 // Motifs : onde (anneau à esquiver par le côté libre), couloirs (bandes rouges), pluie (cercles), charge, eventail (tirs), invoque, balayage, bouclier, aspire, gel, mur
 export const BOSSES = {
   capitaine:  { nom: 'Capitaine Bélier',   fam: 'blinde',   hp: 190, r: 1.3, h: 3.2, attacks: ['couloirs', 'invoque', 'charge'], add: 'fantassin', tip: 'Quand il charge, changez de couloir au dernier moment.' },
-  sylve:      { nom: 'Père des Ronces',    fam: 'boss',     hp: 240, r: 1.6, h: 3.8, attacks: ['pluie', 'invoque', 'mur', 'eventail'], add: 'loup', tip: 'Le feu le ravage. Brisez ses murs de ronces.' },
+  sylve:      { nom: 'Père des Ronces',    fam: 'boss',     hp: 240, r: 1.6, h: 3.8, attacks: ['pluie', 'invoque', 'mur', 'eventail'], add: 'loup', tip: 'Visez le trou dans ses murs de ronces, ou brisez-les à l’explosif.' },
   ver:        { nom: 'Ver des Dunes',      fam: 'boss',     hp: 280, r: 1.5, h: 3.4, attacks: ['plonge', 'eventail', 'pluie'], add: 'rat', tip: 'Il plonge et ressort sous vos pieds : bougez dès que le sable tremble.' },
   yeti:       { nom: 'Roi Yéti',           fam: 'boss',     hp: 330, r: 1.7, h: 3.9, attacks: ['gel', 'onde', 'couloirs', 'invoque'], add: 'mage', tip: 'Ne restez jamais dans le cercle de givre.' },
-  hydre:      { nom: 'Hydre de Magma',     fam: 'boss',     hp: 380, r: 1.9, h: 3.8, attacks: ['eventail', 'pluie', 'balayage'], add: 'drake', tip: 'Le givre double son point faible. Le souffle balaie de gauche à droite.' },
+  hydre:      { nom: 'Hydre de Magma',     fam: 'boss',     hp: 380, r: 1.9, h: 3.8, attacks: ['eventail', 'pluie', 'balayage'], add: 'drake', tip: 'Son souffle balaie un côté, puis l’autre : traversez dès qu’il frappe.' },
   crapaud:    { nom: 'Reine Crapaud',      fam: 'boss',     hp: 420, r: 1.9, h: 3.0, attacks: ['charge', 'pluie', 'invoque', 'aspire'], add: 'gelee', tip: 'Elle aspire tout. Éloignez-vous en diagonale.' },
   colosse:    { nom: 'Colosse de Fer',     fam: 'structure', hp: 480, r: 1.9, h: 4.4, attacks: ['couloirs', 'bouclier', 'balayage', 'invoque'], add: 'chevalier', tip: 'Son bouclier cède aux explosifs et à la foudre.' },
-  griffon:    { nom: 'Griffon Tempête',    fam: 'volant',   hp: 500, r: 1.6, h: 3.2, fly: 1.6, attacks: ['charge', 'eventail', 'couloirs', 'onde'], add: 'chauvesouris', tip: 'Il vole : givre, foudre et missiles font merveille.' },
-  liche:      { nom: 'Liche Impératrice',  fam: 'spectral', hp: 560, r: 1.3, h: 3.6, attacks: ['invoque', 'pluie', 'onde', 'bouclier', 'eventail'], add: 'squelette', tip: 'Ses serviteurs la soignent. L’arcane la blesse deux fois plus.' },
+  griffon:    { nom: 'Griffon Tempête',    fam: 'volant',   hp: 500, r: 1.6, h: 3.2, fly: 1.6, attacks: ['charge', 'eventail', 'couloirs', 'onde'], add: 'chauvesouris', tip: 'Il vole : le givre et la foudre font merveille.' },
+  liche:      { nom: 'Liche Impératrice',  fam: 'spectral', hp: 560, r: 1.3, h: 3.6, attacks: ['invoque', 'pluie', 'onde', 'bouclier', 'eventail'], add: 'squelette', tip: 'Ses serviteurs la soignent : abattez-les d’abord. L’arcane la blesse deux fois plus.' },
   empereur:   { nom: 'Empereur Carmin',    fam: 'boss',     hp: 720, r: 1.8, h: 4.4, attacks: ['couloirs', 'pluie', 'charge', 'balayage', 'onde', 'invoque', 'bouclier'], add: 'chevalier', tip: 'Il enchaîne toutes les attaques. Gardez l’ultime pour la phase 3.' },
 };

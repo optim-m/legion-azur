@@ -43,7 +43,7 @@ const app = {
     reroll() { if (sim && sim.reroll()) ui.show('autel', { offer: sim.offer }); },
   },
   setSettings(p) { Object.assign(save.s.settings, p); applySettings(); save.commit(); },
-  menuScene(p) { Object.assign(menu, p); },
+  menuScene(p) { Object.assign(menu, p); if (p.world) audio.preload?.(WORLDS[p.world - 1].music); },
 };
 function endlessTier() { return clamp(save.wins() + 4, 8, 110); }
 function leave() { mode = 'menu'; sim = null; paused = false; ended = 0; ui.hud.hide(); audio.music('menu', { intensity: 0.5 }); awake(false); }
@@ -66,7 +66,7 @@ addEventListener('keydown', (e) => { if (mode !== 'jeu' || e.repeat || e.target.
 addEventListener('keyup', (e) => keys.delete(e.code));
 function keyboard(dt) { if (!keys.size || !sim) return; const x = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0), z = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0); if (sim.free) sim.setMove(x, z); else if (x) sim.setTarget(clamp(sim.squad.tx + x * 16 * dt * (sim.squad.turned ? -1 : 1), -sim.width / 2, sim.width / 2)); }
 for (const ev of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(ev, (e) => e.preventDefault());
-document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.target.closest?.('.defile')) { if (mode === 'jeu' || e.touches.length > 1) e.preventDefault(); } }, { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.cancelable && (e.touches.length > 1 || e.target === canvas)) e.preventDefault(); }, { passive: false }); // les menus gardent leur défilement
 addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { app.pause(); audio.pause(); } else { audio.resume(); last = 0; if (mode === 'jeu') awake(true); } });
 
@@ -74,7 +74,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { app
 let shownOffer = null;
 function frame(t) {
   requestAnimationFrame(frame); if (document.hidden) return; const dt = last ? Math.min(0.1, (t - last) / 1000) : STEP; last = t;
-  try { mode === 'jeu' && sim ? play(dt) : renderer.renderMenu(dt, menu); } catch (e) { fail(e); }
+  try { mode === 'jeu' && sim ? play(dt) : ui.opaque?.() || renderer.renderMenu(dt, menu); } catch (e) { fail(e); }
 }
 let errs = 0; function fail(e) { if (errs++ < 3) console.error(e); }
 function play(dt) {
@@ -83,7 +83,7 @@ function play(dt) {
     if (sim.phase === 'autel') { if (shownOffer !== sim.offer) { shownOffer = sim.offer; drag = null; sim.setMove(0, 0); if (ui.current() !== 'autel') ui.show('autel', { offer: sim.offer }); } acc = 0; } else shownOffer = null;
   }
   const ev = sim.events; renderer.render(sim, paused || sim.phase === 'autel' ? 1 : acc / STEP, paused ? 0 : dt); ui.hud.update(sim, dt);
-  if (ev.length) { ui.hud.onEvents(ev, sim); audio.onEvents(ev, sim); for (const x of ev) if (x.e === 'conseil') ui.toast(x.txt, 'conseil'); else if (x.e === 'ultpret' && !save.s.seen.ult) { save.s.seen.ult = 1; ui.toast('Ultime prêt : gardez-le pour une grosse horde ou un boss', 'conseil'); } ev.length = 0; }
+  if (ev.length) { ui.hud.onEvents(ev, sim); audio.onEvents(ev, sim); for (const x of ev) if (x.e === 'conseil') ui.toast(x.txt, 'conseil'); else if (x.e === 'bossarrive') audio.music('boss', { intensity: 0.9 }); else if (x.e === 'bossmort' && level.mode !== 'boss') audio.music(WORLDS[level.world - 1].music, { intensity: 0.5 }); else if (x.e === 'ultpret' && !save.s.seen.ult) { save.s.seen.ult = 1; ui.toast('Ultime prêt : gardez-le pour une grosse horde ou un boss', 'conseil'); } ev.length = 0; }
   if (!paused) { let n = sim.boss ? 0.95 : clamp(0.3 + sim.enemies.length / 160 + (sim.chaser ? 0.3 : 0), 0.3, 0.95); audio.setIntensity(n); }
   if ((sim.phase === 'gagne' || sim.phase === 'perdu') && !paused) { ended += dt; if (ended > (sim.phase === 'gagne' ? 1.7 : 1.3) && ended < 100) { ended = 100; finish(); } }
 }

@@ -62,10 +62,12 @@ export class Save {
     return i <= hi + 2;
   }
   nextLevel(w, i) { if (i < LEVELS_PER_WORLD) return levelId(w, i + 1); return w < WORLDS.length && this.worldOpen(w + 1) ? levelId(w + 1, 1) : null; }
-  suggested() { // premier niveau ouvert non gagné, dans le monde le plus avancé entamé
-    let best = '1-1';
-    for (const w of WORLDS) { if (!this.worldOpen(w.id)) break; const any = Array.from({ length: LEVELS_PER_WORLD }, (_, k) => this.s.levels[levelId(w.id, k + 1)]?.st & 1); if (w.id > 1 && !any.some(Boolean) && best !== '1-1') continue; const j = any.findIndex((x) => !x); if (j >= 0 && (any.some(Boolean) || w.id === 1)) best = levelId(w.id, j + 1); }
-    return best;
+  suggested() { // premier niveau non gagné du monde le plus avancé entamé, sinon du monde suivant
+    const won = (w) => Array.from({ length: LEVELS_PER_WORLD }, (_, k) => !!(this.s.levels[levelId(w, k + 1)]?.st & 1)); let best = null, last = 0;
+    for (const w of WORLDS) { if (!this.worldOpen(w.id)) break; const L = won(w.id); if (L.some(Boolean)) last = w.id; if (L.some(Boolean) && L.includes(false)) best = levelId(w.id, L.indexOf(false) + 1); }
+    if (best && +best.split('-')[0] === last) return best;
+    for (const w of WORLDS) if (w.id > last && this.worldOpen(w.id)) return levelId(w.id, 1);
+    if (best) return best; for (const w of WORLDS) { const L = won(w.id); if (L.includes(false) && this.worldOpen(w.id)) return levelId(w.id, L.indexOf(false) + 1); } return levelId(WORLDS.length, LEVELS_PER_WORLD);
   }
   unlockList(wins) { // ce qui se débloque exactement à ce nombre de victoires
     const out = [];
@@ -115,7 +117,8 @@ export class Save {
     const s = this.s, st = s.stats, before = this.wins(), out = { gold: r.gold, gems: 0, newStars: [false, false, false], unlocks: [], chest: null, record: false };
     st.runs++; st.time += r.time; st.kills += r.kills; st.crates += r.crates; st.gates += r.gates; st.recruits += r.recruits; st.goblins += r.goblins; st.losses += r.losses;
     st.maxArmy = Math.max(st.maxArmy, r.maxCount); st.bestCombo = Math.max(st.bestCombo, r.bestCombo); st.bosses += r.bossKills;
-    s.or += r.gold;
+    if (!r.win) out.gold = Math.max(r.gold, Math.round((level.winGold || 80) * 0.15)); // une défaite rapporte toujours un peu
+    s.or += out.gold;
     if (level.id === 'infini') { if (r.score > s.endless.best) { s.endless.best = r.score; out.record = true; } s.endless.wave = Math.max(s.endless.wave, r.wave); out.gems = Math.floor(r.wave / 3) * 2; }
     else if (level.id.startsWith('defi-')) { const d = level.id.slice(5); if (s.daily.date !== d) s.daily = { date: d, best: 0, won: false }; s.daily.best = Math.max(s.daily.best, r.score); if (r.win && !s.daily.won) { s.daily.won = true; st.daily++; out.gems = 25; } }
     else {
@@ -129,7 +132,6 @@ export class Save {
         else if (first && level.index === 5) out.chest = this.grantRelic();
       } else s.fails[level.id] = (s.fails[level.id] || 0) + 1;
     }
-    for (const id of r.relicDrops || []) void id;
     s.gemmes += out.gems;
     const after = this.wins();
     for (let k = before + 1; k <= after; k++) for (const u of this.unlockList(k)) { out.unlocks.push(u); if (u.t === 'arme' && !s.weapons[u.id]) s.weapons[u.id] = { lvl: Math.max(1, Math.min(4, 1 + Math.floor(after / 12))), evo: null }; }

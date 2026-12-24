@@ -6,7 +6,7 @@ import * as P from '../props.js';
 import { cielNuages, chaine, semer, PART } from './commun.js';
 
 const B1 = '#4b4447', B2 = '#756b6c', B3 = '#978c8a', L1 = '#ff6a1e', L2 = '#ffb347';
-const LV = { c: '#ff7a24', c2: '#ffa83c', g: 1.1, m: M.lave, sh: [1, 1] };
+const LV = { c: '#ff6414', c2: '#ff9a2c', g: 1.1, m: M.lave, sh: [1, 1] };
 const RB = { c: B1, c2: B2, top: B3, seuil: 0.55 };
 const PF = [
   [{ d: 0, y: -0.02, c: B2, m: M.roche }, { d: 1.1, y: 0.1, c: B2, m: M.roche }, { d: 1.9, y: -1.2, c: B1, m: M.roche }, { d: 2.8, y: -3.2, c: '#3a2c2c', m: M.roche }],
@@ -64,7 +64,11 @@ const v3 = [
 // ---- lointain ----
 function volcanGeant(k, x, z, r, h, coulees) {
   P.montagne(k, x, -10, z, r, h, { n: 16, c: '#4a3d40', c2: '#857473', conc: 0.86, crat: 0.2, m: M.roche });
-  k.cyl(x, h - 10.6, z, r * 0.2, 0.5, 12, { c: L2, g: 1.2 }); const q = k.rng; for (let i = 0; i < coulees; i++) { const a = (i / coulees - 0.5) * 2.4 + q() * 0.3; let f0 = 0.985; for (let j = 0; j < 4; j++) { const f1 = f0 - 0.13 - q() * 0.09, R = (f) => r * Math.pow(1 - f, 0.86) + 0.2 * f * r + 0.9, a1 = a + (q() - 0.5) * 0.16; k.poutre(x + Math.sin(a) * R(f0), -10 + h * f0, z + Math.cos(a) * R(f0), x + Math.sin(a1) * R(f1), -10 + h * f1, z + Math.cos(a1) * R(f1), 0.95 - j * 0.16, 5, { ...LV, k: 0.5, g: 1.2 }); f0 = f1; } }
+  k.cyl(x, h - 10.6, z, r * 0.2, 0.5, 12, { c: L2, g: 1.2 }); const q = k.rng, R = (f) => r * Math.pow(1 - f, 0.86) + 0.2 * f * r + 0.75, S = Math.sin, C = Math.cos;
+  for (let i = 0; i < coulees; i++) { // coulées continues qui serpentent et s'amincissent
+    let a = (i / Math.max(1, coulees - 1) - 0.5) * 2.5 + (q() - 0.5) * 0.2, f0 = 1; const n = 4 + (i % 3), l0 = r * (0.026 + q() * 0.012); for (let j = 0; j < n; j++) { const f1 = f0 - 0.1 - q() * 0.06, a1 = a + (q() - 0.5) * 0.26, l = l0 * (1 - j / (n + 0.6));
+      k.poutre(x + S(a) * R(f0), -10 + h * f0, z + C(a) * R(f0), x + S(a1) * R(f1), -10 + h * f1, z + C(a1) * R(f1), l, 6, { ...LV, k: 0.4, k2: 1 - 1 / (n + 0.6 - j) }); k.add(G.sphere(6, 4), x + S(a1) * R(f1), -10 + h * f1, z + C(a1) * R(f1), { s: l * (1 - 1 / (n + 0.6 - j)), ...LV, k: 0.4 }); f0 = f1; a = a1; }
+  }
   k.halo(x, h - 7, z + 4, 38, L1, 2);
 }
 function lointain(k, c) {
@@ -77,7 +81,7 @@ function lointain(k, c) {
   if (v === 3) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { P.montagne(k, s * (22 + i * 17), -10, -150 + i * 14, 17, 26 - i * 3, { c: '#4a3d40', c2: '#7d6d6c', conc: 0.8 }); if (i === 0) chuteLoin(k, s * 15, -138); }
 }
 const chuteLoin = (k, x, z) => { k.add(G.drap(2, 4, 0), x, 12, z, { sx: 3.4, sy: 20, sz: 4, ...LV, k: 0.4 }); k.halo(x, -3, z + 3, 16, L1, 2); };
-const fumees = (c) => { const L = cielNuages({ n: 4, y: 28, teintes: { jour: '#d9b8a4', crepuscule: '#e08a5c', nuit: '#5b4460', tempete: '#6d5852' } })(c), x = [0, 14, -12, 0][c.v], h = [34, 30, 28, 20][c.v]; for (let i = 0; i < 5; i++) L.push({ x: x + i * 3.4, y: h + 8 + i * 9, z: -186, w: 26 + i * 10, h: 26 + i * 6, cel: i % 2 ? SPR.fumee : SPR.brume, c: c.nuit ? '#5c4a58' : '#6d5c5a', a: 0.85 }); L.push({ x, y: h + 5, z: -184, w: 34, h: 34, cel: SPR.soleil, mode: 9, c: '#ff7a2a', a: 0.65 }); return L; };
+const fumees = (c) => { const L = cielNuages({ n: 4, y: 28, teintes: { jour: '#d9b8a4', crepuscule: '#e08a5c', nuit: '#5b4460', tempete: '#6d5852' } })(c), x = [0, 14, -12, 0][c.v], h = [34, 30, 28, 20][c.v]; for (let i = 0; i < 5; i++) L.push({ x: x + i * 3.4, y: h + 8 + i * 9, z: -186, w: 26 + i * 10, h: 26 + i * 6, cel: i % 2 ? SPR.fumee : SPR.brume, c: c.nuit ? '#5c4a58' : '#6d5c5a', a: 0.85 }); L.push({ x, y: h + 5, z: -184, w: 44, h: 36, cel: SPR.halo, mode: 9, c: '#ff7a2a', a: 0.8 }); return L; };
 const B = ['#aea6a1', '#a49b97', '#b9b1ab', '#a9a19e'], VE = { veines: { c: '#ff7a24', l: 0.075, f0: 0.56, f1: 0.68 }, veineC: '#ff5a14' };
 const LAVE = { type: 'lave', y: YL, rive: false, c: ['#4a2a26', '#ff6a1a', '#ffc24a'], voile1: 1.5 };
 export const volcan = {

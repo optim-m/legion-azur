@@ -101,7 +101,7 @@ void main(){
   float m = iB.w, add = step(63.5, m); m -= 64.0 * add; float st = step(31.5, m), tile = m - 32.0 * st; vec2 c = position.xy; vec4 mv;
   if (st > 0.5) {
     vec4 a = viewMatrix * vec4(bendPos(iA.xyz), 1.0), b = viewMatrix * vec4(bendPos(iB.xyz), 1.0);
-    vec3 d = b.xyz - a.xyz, mid = mix(a.xyz, b.xyz, c.y + 0.5), side = cross(d, mid);
+    vec3 d = b.xyz - a.xyz, mid = mix(a.xyz, b.xyz, c.y + 0.5), side = cross(mid, d);   // ordre choisi pour garder la face avant tournée vers la caméra
     mv = vec4(mid + side / max(1e-4, length(side)) * c.x * iA.w, 1.0); vAge = 0.0;
   } else {
     mv = viewMatrix * vec4(bendPos(iA.xyz), 1.0); float s = sin(iB.x), k = cos(iB.x); vec2 q = c * vec2(1.0, iB.y) * iA.w;
@@ -361,7 +361,7 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
     ring(x, z, S * 0.7, S * 2.5, p[1], big ? 1 : 0.85, 0.34); if (big) ring(x, z, S * 0.7, S * 3.6, p[0], 0.7, 0.6, 0.07);
     if (fire) {
       const n = Math.ceil((big ? 13 : 7) * dens); for (let i = 0; i < n; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * S * 0.62; part(x + Math.sin(a) * d, y + R() * S * 0.5, z + Math.cos(a) * d, Math.sin(a) * S * 1.3, 1.1 + R() * 2.4, Math.cos(a) * S * 1.3, 0.38 + R() * 0.38, S * 0.65, S * (1.15 + R() * 0.55), T.FEU, FEUB, 1, false, -1, 2.6, R() * 6.28, rs(2.4), 0, R() * 0.05); }
-      smoke(x, y + S * 0.5, z, (big ? 5 : 2) * dens, S * 1.05, SM_D, 0.34, big ? 1.0 : 0.7, S * 0.5); if (big || R() < 0.4) splat(D.BRULURE, x, z, S * 1.7, S * 1.9, SM_D, big ? 0.62 : 0.4, big ? 4 : 1.8);
+      smoke(x, y + S * 0.5, z, (big ? 5 : 2) * dens, S * 1.05, SM_D, 0.34, big ? 1.0 : 0.7, S * 0.5); if (big || R() < 0.4) splat(D.BRULURE, x, z, S * 1.4, S * 1.6, SM_D, big ? 0.42 : 0.26, big ? 4 : 1.8);
     } else {
       const n = Math.ceil(8 * dens); for (let i = 0; i < n; i++) part(x + rs(S * 0.6), y + R() * 0.6, z + rs(S * 0.6), rs(2), 1 + R() * 2.4, rs(2), 0.4 + R() * 0.3, S * 0.4, S * 1.1, T.FUMEE, p[0], 0.7, false, 0, 2, R() * 6);
       if (el === 'givre') { shards(x, 0.4, z, 10, p[1], 0.85); for (let i = 0; i < 6; i++) part(x + rs(S), 0.5 + R(), z + rs(S), rs(1), 1 + R(), rs(1), 0.8, 0.35, 0.2, T.FLOCON, p[1], 0.95, true, 1.5, 1, R() * 6, rs(3)); }

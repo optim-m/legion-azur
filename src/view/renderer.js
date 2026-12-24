@@ -23,7 +23,7 @@ const PLUS = 43, FOIS = 215, MOINS = 0x2212, DIVISE = 247;
 const BLEU = lin('#2673ff'), ROUGE = lin('#e3202d'), GRIS = lin('#a3aebd'), VERT = lin('#4fd67e'), BLANC = [1, 1, 1];
 const TEINTE = { fantassin: ROUGE, rat: lin('#c92230'), loup: lin('#d11a2b'), brute: lin('#cc1626'), bouclier: lin('#e0202e'), chevalier: lin('#b80f1f'), archer: lin('#f0353a'), bombeur: lin('#f04a24'), chaman: lin('#d81a4a'), chauvesouris: lin('#c81a3a'), drake: lin('#e02418'), gelee: lin('#ff2f45'), geleette: lin('#ff4a58'), spectre: lin('#ff5468'), squelette: lin('#d2262f'), necro: lin('#b8123c'), cavalier: lin('#c8141f'), mage: lin('#d02058'), golem: lin('#c4202a'), tour: ROUGE, baliste: ROUGE, gobelin: lin('#ff8a1c') };
 const PAS = { rat: 24, loup: 15, brute: 7.5, golem: 5, cavalier: 13, chauvesouris: 17, drake: 7, geleette: 13, gelee: 9 };
-const E = { bleu: rgb('#3f8cff'), azur: rgb('#2f7bff'), cyan: rgb('#7fe3ff'), rouge: rgb('#f3141f'), rougeV: rgb('#e3212f'), or: rgb('#ffc23a'), orV: rgb('#ffe9a8'), vert: rgb('#5fe08a'), violet: rgb('#a35cff'), blanc: [1, 1, 1], creme: rgb('#fff2cf'), noir: [0, 0, 0], fumee: rgb('#e6dccb'), gris: rgb('#aab4c2'), glace: rgb('#bfefff'), orange: rgb('#ff8a2a'), sombre: rgb('#4a4350') };
+const E = { bleu: rgb('#3f8cff'), azur: rgb('#2f7bff'), cyan: rgb('#7fe3ff'), rouge: rgb('#f3141f'), rougeV: rgb('#e3212f'), or: rgb('#ffc23a'), orV: rgb('#ffe9a8'), vert: rgb('#5fe08a'), violet: rgb('#a35cff'), blanc: [1, 1, 1], creme: rgb('#fff2cf'), noir: [0, 0, 0], fumee: rgb('#e6dccb'), gris: rgb('#aab4c2'), glace: rgb('#bfefff'), orange: rgb('#ff8a2a'), sombre: rgb('#4a4350'), rayon: rgb('#ff35c2'), balle: rgb('#ffa012') };
 const PORTES = { bon: rgb('#1f9bff'), mauvais: rgb('#ff2f3c'), buff: rgb('#ffae1a'), cache: rgb('#8a46ff') };
 const BUFFS = { cadence: ['Cadence', '+25 %'], degats: ['Dégâts', '+25 %'], portee: ['Portée', '+25 %'], bouclier: ['Bouclier', '+10'], arme: ['Armes', '+2 niv.'], ultime: ['Ultime', 'prêt'] };
 const CWEAPON = Object.fromEntries(Object.entries(WEAPONS).map(([k, w]) => [k, rgb(w.color)]));
@@ -141,9 +141,9 @@ export function createRenderer(canvas, opts = {}) {
   const sunDir = new THREE.Vector3(0.5, 0.8, 0.3);
 
   // ---------- ciel
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, c: { value: new THREE.Color() } },
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, c: { value: new THREE.Color() }, ecl: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 100.0, 1.0); gl_Position = p; }',
-    fragmentShader: 'uniform vec3 a, b, c; varying vec3 vP; void main(){ float y = normalize(vP).y; vec3 k = y > 0.0 ? mix(b, a, pow(smoothstep(0.0, 0.75, y), 0.7)) : mix(b, c, smoothstep(0.0, -0.35, y)); gl_FragColor = vec4(k, 1.0);\n#include <colorspace_fragment>\n}' }));
+    fragmentShader: 'uniform vec3 a, b, c; uniform float ecl; varying vec3 vP; void main(){ float y = normalize(vP).y; vec3 k = y > 0.0 ? mix(b, a, pow(smoothstep(0.0, 0.75, y), 0.7)) : mix(b, c, smoothstep(0.0, -0.35, y)); gl_FragColor = vec4(k + vec3(0.55, 0.62, 0.8) * ecl * (0.4 + max(y, 0.0)), 1.0);\n#include <colorspace_fragment>\n}' }));
   sky.frustumCulled = false; sky.renderOrder = -1000; scene.add(sky);
 
   // ---------- lots instanciés, créés à la demande
@@ -188,6 +188,8 @@ export function createRenderer(canvas, opts = {}) {
   const recoil = new Float32Array(220); let tirI = 0, dome = 0, domeHit = 0, joie = 0;
   const bombes = []; // explosions différées (mort de boss, bombardement)
   const rails = Array.from({ length: 8 }, () => ({ t: 9, x1: 0, z1: 0, x2: 0, z2: 0, w: 1 })); let ri = 0;
+  // la sim ne décrit un rayon continu que ~15 fois par seconde : on garde les faisceaux ici et on les fait glisser d'une origine à l'autre
+  const faisceaux = Array.from({ length: 16 }, () => ({ t: 9, x1: 0, z1: 0, x2: 0, z2: 0, power: 1, el: 'arcane', w: 'laser' }));
 
   // ---------- cadavres : physique simple dans des tableaux fixes
   const NC = 110, C = { b: new Array(NC).fill(null), c: new Array(NC).fill(ROUGE), v: new Float32Array(NC * 12) }; let ci = 0;
@@ -218,14 +220,25 @@ export function createRenderer(canvas, opts = {}) {
     commun.uKey.value.set(sunDir.x >= 0 ? 0.4 : -0.4, 0.82, 0.02).normalize(); // reflet placé pour être vu depuis la caméra de jeu
   }
   function viderDecor() { if (world) { scene.remove(world.group); try { world.dispose(); } catch { /* sans gravité */ } world = null; } }
-  function raz() { fx.clear(); lab.clear(); C.b.fill(null); recoil.fill(0); bombes.length = 0; for (const r of rails) r.t = 9; cam.snap = true; cam.trauma = 0; cam.orbit = 0; cam.tLevel = 0; cam.punch = 0; qs.shown = -1; qs.loss = qs.gold = 0; qs.pop = qs.flash = 0; dome = 0; }
+  function raz() { aPreparer.length = 0; fx.clear(); lab.clear(); C.b.fill(null); recoil.fill(0); bombes.length = 0; for (const r of rails) r.t = 9; for (const f of faisceaux) f.t = 9; cam.snap = true; cam.trauma = 0; cam.orbit = 0; cam.tLevel = 0; cam.punch = 0; qs.shown = -1; qs.loss = qs.gold = 0; qs.pop = qs.flash = 0; dome = 0; }
+
+  // Modèles du niveau construits un par image pendant l'intro : pas d'à-coup quand un piège ou une arme apparaît
+  const aPreparer = [], PIEGES = { pics: ['pic', 'dalle'], scie: ['scie', 'dalle'], marteau: ['marteau', 'rondin'], rondins: ['rondin'], rondin: ['rondin'], laser: ['laserpoteau'], mine: ['mine'] };
+  const TIRS = { arbalete: 'carreau', roquette: 'roquette', mortier: 'boulet', essaim: 'missile', boomerang: 'lame', disques: 'disque' };
+  function prechauffer(lv) {
+    const vus = new Set(), prevoir = (map, id, mk) => { if (!id || map.has(id) || vus.has(mk.name + id)) return; vus.add(mk.name + id); aPreparer.push(map, id, mk); }, props = (l) => { for (const p of l) prevoir(propLot, p, mkProp); };
+    aPreparer.length = 0; props(['baril', 'poteau', 'piece', 'fleche']); prevoir(soldatsLot, 'nu', mkSoldat);
+    if (lv.boss) { const id = typeof lv.boss === 'string' ? lv.boss : lv.boss.id; if (BOSSES[id]) prevoir(bossLot, id, mkBoss); props(['rocher', 'epine']); }
+    for (const e of lv.entities || []) {
+      if (e.k === 'trap') props(PIEGES[e.type] || []); else if (e.k === 'wall') props(['muret']); else if (e.k === 'altar') props(['arche']); else if (e.k === 'bar') props([e.final ? 'barricadefinale' : 'barricade']);
+      else if (e.k === 'crate' && e.content) { const id = e.content.t === 'arme' ? e.content.id : null; if (WEAPONS[id]) { prevoir(armesLot, id, mkArme); prevoir(soldatsLot, id, mkSoldat); if (TIRS[id]) props([TIRS[id]]); } else if (e.content.t === 'relique') props(['coffre']); }
+    }
+    for (const id of (lv.intel && lv.intel.enemies) || []) if (ENEMIES[id]) prevoir(ennemisLot, id, mkEnnemi);
+  }
+  function preparer() { if (!aPreparer.length) return; const mk = aPreparer.pop(), id = aPreparer.pop(), map = aPreparer.pop(); get(map, id, mk); }
 
   function setLevel(lv) {
-    menuKey = ''; viderDecor(); level = lv; world = construire(lv); scene.add(world.group); appliquer(world); raz();
-    // préchauffage : modèles et programmes du niveau prêts avant la première image
-    for (const id of (lv.intel && lv.intel.enemies) || []) if (ENEMIES[id]) get(ennemisLot, id, mkEnnemi);
-    if (lv.boss) { const id = typeof lv.boss === 'string' ? lv.boss : lv.boss.id; if (BOSSES[id]) get(bossLot, id, mkBoss); }
-    for (const p of ['baril', 'poteau', 'muret']) P(p); get(soldatsLot, 'nu', mkSoldat);
+    menuKey = ''; viderDecor(); level = lv; world = construire(lv); scene.add(world.group); appliquer(world); raz(); prechauffer(lv);
     perf.hold = 1.2; try { gl.compile(scene, camera); } catch { /* compilation paresseuse ensuite */ }
   }
 
@@ -259,9 +272,9 @@ export function createRenderer(canvas, opts = {}) {
     let yaw = 0, pitch = 0.745, ndc = -0.52, large = w + 0.9 + zoom, tx = sx * 0.35, tz = cz, kx = 7;
     if (mode === 'arene') { pitch = 0.86; ndc = -0.16; large = 14.2 + zoom * 1.6; tx = sx; tz = sz; kx = 12; }
     else if (mode === 'defense') { pitch = 0.735; ndc = -0.55; large = w + 1.2; }
-    else if (mode === 'poursuite') { if (q.turned) { yaw = PI; pitch = 0.72; ndc = -0.5; } else { const gap = sim.chaser ? clamp(q.z - sim.chaser.z, 3, 16) : 9; pitch = 0.84; large = w + 2.2; ndc = -0.45; for (let i = 0; i < 14 && ndcSol(gap + 2.2, pitch, ndc, large) < -0.93; i++) { if (ndc < 0.02) ndc += 0.07; else large += 0.8; } } }
+    else if (mode === 'poursuite') { if (q.turned) { yaw = PI; pitch = 0.72; ndc = -0.5; } else { const gap = sim.chaser ? clamp(q.z - sim.chaser.z, 3, 16) : 9; pitch = 0.84; large = w + 2.2; ndc = -0.45; for (let i = 0; i < 14 && ndcSol(gap + 2.2, pitch, ndc, large) < -0.93; i++) { if (ndc < -0.16) ndc += 0.07; else if (large < w + 4.6) large += 0.6; } } }
     if (sim.boss && sim.boss.on !== false) { large += 0.7; pitch -= 0.03; }
-    if (sim.phase === 'gagne') { cam.orbit += dt * 0.32; pitch = 0.5; large = min(large, 4.5 + q.halfW * 2.4); ndc = -0.12; yaw += sin(min(cam.orbit, 1.4)) * 0.75; tx = sx; }
+    if (sim.phase === 'gagne') { cam.orbit += dt * 0.32; pitch = 0.44; large = min(large, 3.4 + q.halfW * 1.9); ndc = -0.1; yaw += sin(min(cam.orbit, 1.4)) * 0.75; tx = sx; }
     else if (sim.phase === 'perdu') { pitch = 0.62; large *= 0.88; ndc = -0.3; }
     cam.tLevel += dt;
     if (cam.snap) { cam.snap = false; cam.x = tx; cam.yaw = yaw + 0.5; cam.pitch = 0.42; cam.ndc = -0.3; cam.W = 6.2; cam.z = tz; } // départ rapproché, puis montée en position de jeu
@@ -305,7 +318,11 @@ export function createRenderer(canvas, opts = {}) {
     }
     if (!L.length) return; const sx = q.px + (q.x - q.px) * A, sz = q.pz + (q.z - q.pz) * A;
     fx.decal(D.HALO, sx, sz, q.halfW * 3 + 2, q.halfL * 3 + 2, 0, E.azur, 0.13);
-    if (q.dash > 0) for (let i = 0; i < 3; i++) fx.part(sx + rnd(q.halfW), 0.3 + Math.random() * 0.8, sz - q.halfL, 0, 0, -9, 0.25, 0.16, 0.1, T.TRAIT, E.cyan, 0.8, true, 0, 0, 0, 0, 0.12);
+    if (q.dash > 0) { fx.decal(D.HALO, sx, sz, q.halfW * 3 + 3, q.halfL * 3 + 4, 0, E.cyan, 0.5); for (let i = 0; i < 4; i++) fx.part(sx + rnd(q.halfW + 0.5), 0.2 + Math.random(), sz + rnd(q.halfL), 0, 0, -12, 0.3, 0.3, 0.2, T.TRAIT, E.cyan, 1, true, 0, 0, 0, 0, 0.14); }
+    if (sim.timeScale < 0.95) { // temps ralenti : cadran violet qui tourne sous la troupe, poussière suspendue
+      const R = 13 + sin(time * 2) * 0.5; fx.decal(D.VIDE, sx, sz + 3, R * 2, R * 2, 0, E.violet, 0.4, 1, 3); fx.decal(D.CERCLE, sx, sz + 3, R * 2, R * 2, 0, E.violet, 0.8); fx.decal(D.CERCLE, sx, sz + 3, R * 1.3, R * 1.3, 0, E.violet, 0.5);
+      if (Math.random() < dt * 24) fx.part(sx + rnd(5), Math.random() * 3, sz + Math.random() * 22, 0, 0.15, 0, 1.5, 0.3, 0.1, T.SCINTILLE, E.violet, 1, true);
+    }
     // dôme : bouclier ou invulnérabilité
     const inv = q.invuln > 0, sh = q.shield > 0; dome = damp(dome, inv ? 1 : sh ? 0.42 : 0, 10, dt); domeHit = damp(domeHit, 0, 6, dt); if (dome > 0.02) fx.dome(0, sx, 0, sz, q.halfW + 1.1, 2.1, q.halfL + 1.4, inv ? E.or : E.bleu, dome, domeHit);
     // effectif : compte vite, rebondit à chaque changement
@@ -315,13 +332,14 @@ export function createRenderer(canvas, opts = {}) {
   }
   let squadRun = 0;
 
+  let tEnnemi = 0; // horloge d'animation des ennemis : ralentit avec eux
   function dessineEnnemis(sim, dt, z0, z1) {
-    const L = sim.enemies; let feux = 0;
+    const L = sim.enemies; let feux = 0; tEnnemi += dt * (sim.timeScale === undefined ? 1 : sim.timeScale);
     for (let i = 0; i < L.length; i++) {
       const e = L[i], z = e.pz + (e.z - e.pz) * A; if (z < z0 || z > z1) continue; const x = e.px + (e.x - e.px) * A, h = (e.id * 0.618) % 1;
       if (e.boss) { dessineBoss(sim, e, x, z, dt); continue; }
       const loin = z > zOmbre, b = loin ? get(lointainLot, e.type, mkLointain) : get(ennemisLot, e.type, mkEnnemi), def = ENEMIES[e.type], fr = e.frozen > 0 ? 1 : 0, v = Math.hypot(e.x - e.px, e.z - e.pz) * 60, sc = (e.r && def ? e.r / def.r : 1) * (1 + (h - 0.5) * 0.08);
-      let run = fr ? 0 : clamp(v / 2.2, 0, 1), gest = 0, y = e.y || 0, fl = clamp(e.hit || 0, 0, 1) * 0.8, dx = 0; const ph = fr ? h * 6 : time * (PAS[e.type] || 12) + h * 6.28;
+      let run = fr ? 0 : clamp(v / 2.2, 0, 1), gest = 0, y = e.y || 0, fl = clamp(e.hit || 0, 0, 1) * (e.elite || e.r > 0.6 ? 0.36 : 0.75), dx = 0; const ph = fr ? h * 6 : tEnnemi * (PAS[e.type] || 12) + h * 6.28;
       if (y > 0) { run = 1; if (!fr) y += sin(time * 3 + h * 6) * 0.14; }
       if (e.state === 'attaque') gest = -abs(sin(time * 8 + h * 6)); else if (e.state === 'prepare') { dx = sin(time * 55) * 0.05; fl = max(fl, 0.28 + 0.28 * sin(time * 22)); } else if (e.state === 'etourdi') { run = 0; dx = sin(time * 6 + h * 6) * 0.05; if (Math.random() < dt * 5) fx.part(x + rnd(0.3), (e.h || 1) + 0.25, z, rnd(1), 0.4, rnd(1), 0.4, 0.3, 0.2, T.ETOILE, E.or, 1, true); }
       if (e.type === 'gelee' || e.type === 'geleette') run = 0.6;
@@ -356,7 +374,7 @@ export function createRenderer(canvas, opts = {}) {
 
   function dessineGroupes(sim, z0, z1) {
     for (const g of sim.groups.values()) {
-      if (g.label === false || !(g.n >= 0.5) || g.z < z0 || g.z > z1) continue; const gris = g.color === 'gris', r = min(2.6, 0.36 * sqrt(max(1, gris ? min(40, g.n) : g.n))), far = clamp((g.z - z0) / 60, 0, 1);
+      if (g.label === false || !(g.n >= 0.5) || g.z < z0 || g.z > z1 || (g.x === 0 && g.z === 0)) continue; /* (0,0) : centre pas encore calculé par la sim */ const gris = g.color === 'gris', r = min(2.6, 0.36 * sqrt(max(1, gris ? min(40, g.n) : g.n))), far = clamp((g.z - z0) / 60, 0, 1);
       lab.num(g.x, 1.75, g.z + r * 0.75, g.n, gris ? PLUS : 0, (gris ? 1.15 : 1.1 + min(0.55, g.n / 220)) * (1 + far * 0.25), gris ? S.gris : S.rouge, 1, 1.4, 60);
     }
     const N = sim.neutrals; for (let i = 0; i < N.length; i++) { const n = N[i], z = n.pz + (n.z - n.pz) * A, h = (n.id * 0.618) % 1; if (z < z0 || z > z1) continue; putU(get(soldatsLot, 'nu', mkSoldat), n.px + (n.x - n.px) * A, max(0, sin(time * 5 + h * 6.28)) * 0.1, z, 0.97 + h * 0.06, sim.free ? h * 6 : PI + (h - 0.5) * 0.9, 0, 0, 0, GRIS, 0); ombreRonde(n.x, z, 0.34); }
@@ -448,12 +466,29 @@ export function createRenderer(canvas, opts = {}) {
   }
   E.cyanD = rgb('#2fb4ff'); const rgbAcide = rgb('#9bea20');
 
+  // plusieurs pas de sim dans une même image : le rayon a déjà été effacé, on le reconstitue d'après ses impacts
+  function rayonManque(sim, EV) {
+    const L = sim.soldiers, n = min(4, L.length - 1); let k = 0;
+    for (let i = 0; i < EV.length && k < n; i++) {
+      const e = EV[i]; if (e.e !== 'touche' || e.el !== 'arcane') continue; const f = faisceaux[k], s = L[1 + floor((k + 0.5) * (L.length - 1) / n)], neuf = f.t > 0.16; k++;
+      if (neuf) { f.x1 = clamp(s.x, e.x - 0.9, e.x + 0.9); f.z1 = s.z; f.x2 = e.x; f.z2 = e.z; f.power = 1.3; f.el = 'arcane'; f.w = 'laser'; } else { f.x2 += (e.x - f.x2) * 0.5; f.z2 += (e.z - f.z2) * 0.5; } f.t = 0;
+    }
+    for (; k < n; k++) if (faisceaux[k].t < 0.16) faisceaux[k].t = 0;
+  }
+  let zEscouade = 0;
+  function dessineRayon(b, a, dt) {
+    const p = palOf(b.el), c = E.rayon, k = clamp(b.power, 1, 3.5), w = (0.42 + k * 0.2) * (0.88 + 0.12 * sin(time * 46)) * (0.4 + 0.6 * a), y = 0.66, dx = b.x2 - b.x1, dz = b.z2 - b.z1, L = Math.hypot(dx, dz) || 1;
+    fx.seg(b.x1, y, b.z1, b.x2, y, b.z2, w * 2.6, T.RAYON, c, 0.42 * a, true); fx.seg(b.x1, y, b.z1, b.x2, y, b.z2, w * 1.15, T.RAYON, c, a, false); fx.seg(b.x1, y, b.z1, b.x2, y, b.z2, w * 0.36, T.RAYON, E.blanc, a, true);
+    fx.sprite(b.x1, y, b.z1, w * 3, T.LUEUR, c, 0.9 * a, true); fx.sprite(b.x2, y, b.z2, w * 3.6 * (0.9 + 0.1 * sin(time * 60)), T.LUEUR, c, 0.85 * a, true); fx.sprite(b.x2, y, b.z2, w * 3, T.ETOILE, E.blanc, 0.8 * a, true, time * 9);
+    fx.decal(D.HALO, (b.x1 + b.x2) / 2, (b.z1 + b.z2) / 2, w * 5, L * 1.1, atan2(dx, dz), c, 0.35 * a);
+    if (Math.random() < dt * 26 * fx.budget) fx.part(b.x2, y, b.z2, rnd(5), 2 + Math.random() * 3, rnd(5), 0.3, 0.16, 0.05, T.TRAIT, p[1], 1, true, 12, 0, 0, 0, 0.05);
+  }
   function dessineTirs(sim, dt) {
     const L = sim.shots, q = sim.squad, dense = L.length > 160 ? 0.45 : 1; const P_ = (r) => Math.random() < dt * r * dense * fx.budget;
     for (let i = 0; i < L.length; i++) {
       const s = L[i]; if (s.dead) continue; const x = s.px + (s.x - s.px) * A, z = s.pz + (s.z - s.pz) * A, y = s.y, v = Math.hypot(s.vx, s.vz) || 1, ux = s.vx / v, uz = s.vz / v, f = atan2(s.vx, s.vz), h = (s.id * 0.618) % 1, p = PAL[s.el] || PAL.balle;
       switch (s.kind) {
-        case 'cone': { const a = clamp(s.max ? 1 - s.life / s.max : Math.hypot(x - q.x, z - q.z) / 9, 0, 1), sz = 0.55 + s.r * 1.75; fx.sprite(x, y + a * 0.35, z, sz, T.FEU, E.blanc, 1, false, h * 6.28 + a * 2.5, 1, a * 0.82); if (a < 0.7) fx.sprite(x, y, z, sz * 1.5, T.LUEUR, p[0], 0.3 * (1 - a), true); if (P_(2.2)) fx.part(x, y + 0.2, z, ux * 4 + rnd(1.5), 1.5 + Math.random() * 2, uz * 4 + rnd(1.5), 0.5, 0.12, 0.05, T.LUEUR, p[1], 1, true, 0, 1); break; }
+        case 'cone': { const a = clamp(s.max ? 1 - s.life / s.max : Math.hypot(x - q.x, z - q.z) / 9, 0, 1), sz = 0.28 + s.r * 0.9 + a * (0.6 + s.r * 1.6); fx.sprite(x, y + a * 0.35, z, sz, T.FEU, E.blanc, min(1, 0.35 + a * 3), false, h * 6.28 + a * 2.5, 1.15, a * 0.82); if (a < 0.7) fx.sprite(x, y, z, sz * 1.7, T.LUEUR, p[0], 0.3 * (1 - a), true); if (P_(2.2)) fx.part(x, y + 0.2, z, ux * 4 + rnd(1.5), 1.5 + Math.random() * 2, uz * 4 + rnd(1.5), 0.5, 0.12, 0.05, T.LUEUR, p[1], 1, true, 0, 1); break; }
         case 'lob': if (s.el === 'acide') { fx.sprite(x, y, z, 0.62, T.BULLE, rgbAcide, 1, false, h * 6); fx.sprite(x, y, z, 1.4, T.LUEUR, rgbAcide, 0.5, true); if (P_(22)) fx.part(x, y, z, rnd(0.6), 0, rnd(0.6), 0.4, 0.2, 0.08, T.BULLE, rgbAcide, 0.9, false, 6); }
           else { putP(P('boulet'), x, y, z, 0.62, 0.62, 0.62, f, time * 8); fx.sprite(x, y + 0.25, z, 0.8, T.LUEUR, p[0], 0.9, true); if (P_(40)) fx.part(x, y + 0.1, z, rnd(0.4), 0.2, rnd(0.4), 0.45, 0.24, 0.55, T.FUMEE, E.sombre, 0.4, false); fx.decal(D.CERCLE, s.tx !== undefined ? s.tx : x, s.tz !== undefined ? s.tz : z, 1.3, 1.3, 0, E.orange, 0.35); } break;
         case 'homing': putP(P('missile'), x, y, z, 1.5, 1.5, 1.5, f, sin(time * 9 + h * 6) * 0.12, 0, BLANC); fx.seg(x - ux * 0.75, y, z - uz * 0.75, x - ux * 0.2, y, z - uz * 0.2, 0.34, T.TRAIT, p[0], 1, true); fx.sprite(x - ux * 0.32, y, z - uz * 0.32, 0.6, T.LUEUR, p[0], 0.8, true); if (P_(26)) fx.part(x - ux * 0.5, y, z - uz * 0.5, rnd(0.3), 0.3, rnd(0.3), 0.4, 0.18, 0.5, T.FUMEE, E.fumee, 0.42, false, 0, 1, rnd(3)); break;
@@ -464,12 +499,17 @@ export function createRenderer(canvas, opts = {}) {
           if (s.w === 'arbalete') { putP(P('carreau'), x, y, z, 2.0, 2.0, 2.0, f, 0, 0, BLANC, 0.1); fx.seg(x - ux * 1.9, y, z - uz * 1.9, x - ux * 0.1, y, z - uz * 0.1, 0.2, T.TRAIT, p[0], 0.75, true); }
           else if (s.w === 'roquette') { putP(P('roquette'), x, y, z, 1.35, 1.35, 1.35, f, 0, time * 6, BLANC); fx.seg(x - ux * 1.5, y, z - uz * 1.5, x - ux * 0.3, y, z - uz * 0.3, 0.62, T.TRAIT, p[0], 1, true); fx.sprite(x - ux * 0.5, y, z - uz * 0.5, 1.3, T.LUEUR, p[0], 0.75, true); if (P_(50)) fx.part(x - ux * 0.7, y, z - uz * 0.7, rnd(0.5), 0.4, rnd(0.5), 0.6, 0.35, 0.95, T.FUMEE, E.fumee, 0.55, false, 0, 1.5, rnd(3), rnd(1)); }
           else if (s.w === 'givre' || s.el === 'givre') { fx.seg(x - ux * 0.5, y, z - uz * 0.5, x + ux * 0.35, y, z + uz * 0.35, 0.42, T.CRISTAL, p[1], 1, false); fx.sprite(x, y, z, 1.25, T.LUEUR, p[0], 0.6, true); fx.seg(x - ux * 1.8, y, z - uz * 1.8, x, y, z, 0.45, T.TRAIT, p[0], 0.55, true); if (P_(9)) fx.part(x, y, z, rnd(0.8), 0, rnd(0.8), 0.6, 0.24, 0.12, T.FLOCON, p[1], 0.9, true, 1.5, 0, rnd(3), rnd(4)); }
-          else { const gr = s.w === 'tromblon' ? 0.8 : s.w === 'gatling' ? 1.35 : 1.15, wd = s.w === 'tromblon' ? 0.24 : 0.27; fx.seg(x - ux * gr, y, z - uz * gr, x + ux * 0.15, y, z + uz * 0.15, wd, T.TRAIT, p[0], 1, true); }
+          else { const court = s.w === 'tromblon', gr = court ? 0.75 : s.w === 'gatling' ? 1.5 : 1.25; c = s.el === 'balle' ? E.balle : p[0]; if (dense === 1) fx.seg(x - ux * gr, y, z - uz * gr, x + ux * 0.2, y, z + uz * 0.2, 0.5, T.TRAIT, c, 0.9, true); fx.seg(x - ux * gr * 0.55, y, z - uz * gr * 0.55, x + ux * 0.12, y, z + uz * 0.12, court ? 0.24 : 0.28, T.RAYON, c, 1, false); }
       }
     }
-    for (const b of sim.beams) { // rayon solaire : trois épaisseurs qui pulsent
-      const p = palOf(b.el || 'arcane'), k = clamp(b.power || 1, 1, 3.5), w = (0.5 + k * 0.22) * (0.88 + 0.12 * sin(time * 46)), y = 0.66, c = CWEAPON[b.w] || p[0]; fx.seg(b.x1, y, b.z1, b.x2, y, b.z2, w * 3.2, T.RAYON, c, 0.5, true); fx.seg(b.x1, y, b.z1, b.x2, y, b.z2, w * 1.3, T.RAYON, c, 1, true); fx.seg(b.x1, y, b.z1, b.x2, y, b.z2, w * 0.55, T.RAYON, E.blanc, 1, true);
-      fx.sprite(b.x1, y, b.z1, w * 3, T.LUEUR, c, 0.9, true); fx.sprite(b.x2, y, b.z2, w * 5 * (0.9 + 0.1 * sin(time * 60)), T.LUEUR, c, 1, true); fx.sprite(b.x2, y, b.z2, w * 4, T.ETOILE, E.blanc, 0.9, true, time * 9); const dx = b.x2 - b.x1, dz = b.z2 - b.z1, L_ = Math.hypot(dx, dz) || 1; fx.decal(D.HALO, (b.x1 + b.x2) / 2, (b.z1 + b.z2) / 2, w * 5, L_ * 1.1, atan2(dx, dz), c, 0.35); if (P_(26)) fx.part(b.x2, y, b.z2, rnd(5), 2 + Math.random() * 3, rnd(5), 0.3, 0.16, 0.05, T.TRAIT, p[1], 1, true, 12, 0, 0, 0, 0.05);
+    const B = sim.beams, dzs = clamp(q.z - zEscouade, -2, 2); zEscouade = q.z;
+    for (let i = 0; i < faisceaux.length; i++) { // rayon solaire : trois épaisseurs qui pulsent
+      const f = faisceaux[i], b = B[i]; f.t += dt; f.z1 += dzs; f.z2 += dzs * 0.3;
+      if (b) {
+        const g = f.t > 0.16 ? 1 : 1 - exp(-16 * max(dt, 1 / 60)); f.t = 0; f.w = b.w; f.el = b.el || 'arcane'; f.power += ((b.power || 1) - f.power) * g;
+        f.x1 += (b.x1 - f.x1) * g; f.z1 += (b.z1 - f.z1) * g; f.x2 += (b.x2 - f.x2) * g; f.z2 += (b.z2 - f.z2) * g;
+      }
+      if (f.t < 0.16) dessineRayon(f, clamp(1.3 - f.t / 0.12, 0, 1), dt);
     }
     for (const r of rails) { if (r.t > 0.42) continue; r.t += dt; const k = clamp(1 - r.t / 0.42, 0, 1), c = CWEAPON.rail; fx.seg(r.x1, 0.7, r.z1, r.x2, 0.7, r.z2, r.w * 4 * k, T.RAYON, c, 0.7 * k, true); fx.seg(r.x1, 0.7, r.z1, r.x2, 0.7, r.z2, r.w * 1.4 * (0.3 + 0.7 * k), T.RAYON, E.blanc, k, true); const dx = r.x2 - r.x1, dz = r.z2 - r.z1, n = 22, rr = 0.28 + r.t * 1.3; let ax = r.x1, ay = 0.7 + rr, az = r.z1; const l = Math.hypot(dx, dz) || 1; for (let i = 1; i <= n; i++) { const u = i / n, a = u * 30, nx = r.x1 + dx * u + sin(a) * rr * (dz / l), ny = 0.7 + cos(a) * rr, nz = r.z1 + dz * u - sin(a) * rr * (dx / l); fx.seg(ax, ay, az, nx, ny, nz, 0.14, T.RAYON, c, 0.8 * k, true); ax = nx; ay = ny; az = nz; } }
     for (const s of sim.eshots) { // tirs ennemis : toujours cernés de rouge pour rester lisibles
@@ -487,7 +527,7 @@ export function createRenderer(canvas, opts = {}) {
     let touches = 0, morts = 0; const q = sim.squad, EV = sim.events;
     for (let i = 0; i < EV.length; i++) {
       const e = EV[i]; switch (e.e) {
-        case 'tir': { const L = sim.soldiers, n = min(e.n || 1, 10), c = CWEAPON[e.w] || E.or, hx = sin(q.heading), hz = cos(q.heading), feu = e.w !== 'flammes' && e.w !== 'laser' && e.w !== 'boomerang' && e.w !== 'disques'; if (e.w === 'gatling' && n === 2 && e.x !== q.x) { fx.part(e.x, 0.95, e.z + 0.5, 0, 0, 0, 0.05, 0.8, 0.6, T.ECLAT, c, 1, true, 0, 0, rnd(3)); break; }
+        case 'tir': { const L = sim.soldiers, n = min(e.n || 1, 10), c = CWEAPON[e.w] || E.or, hx = sin(q.heading), hz = cos(q.heading), feu = e.w !== 'flammes' && e.w !== 'laser' && e.w !== 'boomerang' && e.w !== 'disques'; if (e.w === 'laser' && !sim.beams.length) rayonManque(sim, EV); if (e.w === 'gatling' && n === 2 && e.x !== q.x) { fx.part(e.x, 0.95, e.z + 0.5, 0, 0, 0, 0.05, 0.8, 0.6, T.ECLAT, c, 1, true, 0, 0, rnd(3)); break; }
           for (let k = 0; k < n && L.length; k++) { tirI = (tirI + 7) % L.length; const s = L[tirI]; recoil[tirI] = 1; if (feu) { const x = s.x + hx * 0.55 + hz * 0.24, z = s.z + hz * 0.55 - hx * 0.24; fx.part(x, 0.55, z, 0, 0, 0, 0.06, e.w === 'roquette' || e.w === 'mortier' || e.w === 'rail' ? 1.1 : 0.62, 0.5, e.w === 'tesla' || e.w === 'givre' || e.w === 'vide' ? T.LUEUR : T.ECLAT, c, 1, true, 0, 0, rnd(3)); } } break; }
         case 'touche': { if (e.dmg) lab.damage(e.x + (sim.boss ? rnd(1.3) : 0), (e.y || 0.6) + 0.5, e.z, max(1, round(e.dmg / (sim.level.hpBase || 1) * 10)), !!e.crit); if (touches++ > 12) break; const p = palOf(e.el), y = e.y || 0.6; if (e.el === 'feu') fx.part(e.x, y, e.z, 0, 1, 0, 0.3, 0.5, 0.8, T.FEU, E.blanc, 1, false, 0, 0, rnd(3)); else { fx.part(e.x, y, e.z - 0.2, 0, 0, 0, 0.09, e.crit ? 1.5 : 0.75, 0.4, e.crit ? T.ETOILE : T.LUEUR, p[1], 1, true, 0, 0, rnd(2)); fx.sparks(e.x, y, e.z - 0.2, e.heavy || e.crit ? 5 : 2, p[0], 5, 0.12); } break; }
         case 'bloque': fx.sparks(e.x, 0.6, e.z - 0.4, 4, E.cyan, 5, 0.13); fx.part(e.x, 0.6, e.z - 0.45, 0, 0, 0, 0.14, 0.5, 1.2, T.ANNEAU, E.cyan, 0.9, true); break;
@@ -554,9 +594,10 @@ export function createRenderer(canvas, opts = {}) {
     gl.info.reset(); gl.render(scene, camera); stats.calls = gl.info.render.calls; stats.tris = gl.info.render.triangles; stats.geometries = gl.info.memory.geometries; stats.textures = gl.info.memory.textures;
   }
   function render(sim, alpha, dt) {
-    if (lost || disposed || !sim) return; mesurer(performance.now()); if (!world || level !== sim.level) setLevel(sim.level); dt = clamp(dt || 0, 0, 0.05); A = clamp(alpha === undefined ? 1 : alpha, 0, 1); time += dt; commun.uFill.value = 0;
+    if (lost || disposed || !sim) return; mesurer(performance.now()); if (!world || level !== sim.level) setLevel(sim.level); dt = clamp(dt || 0, 0, 0.05); A = clamp(alpha === undefined ? 1 : alpha, 0, 1); time += dt; commun.uFill.value = 0; preparer();
     cadrer(sim, dt); finCamera(); const z = sim.pcamZ + (sim.camZ - sim.pcamZ) * A, tourne = 0.5 - 0.5 * cos(cam.yaw), libre = sim.mode === 'arene'; z0V = libre ? z - 17 : z - 9 - (sim.mode === 'poursuite' ? 6 : 0) - tourne * 52; z1V = libre ? z + 30 : z + 62 - tourne * 46; zOmbre = libre || tourne > 0.1 ? 1e9 : z + 27;
     eclairer(libre ? cam.x : cam.x * 0.5, z + (libre ? 4 : 16 - tourne * 30), libre ? 22 : 31, libre ? 17 : max(9.5, sim.width * 0.5 + 6)); if (world.update) world.update(z - tourne * 46, dt, time);
+    const ec = world.eclair || 0; sky.material.uniforms.ecl.value = ec; hemi.intensity = world.hemi.intensity * (1 + ec * 1.1); // éclair d'orage
     debut(); dessinePieges(sim, z0V, z1V, dt); dessineZones(sim, dt); dessineOuvrages(sim, z0V, z1V, dt); dessinePortes(sim, z0V, z1V); dessineBarils(sim, z0V, z1V, dt); dessineGroupes(sim, z0V, z1V); dessineChaser(sim, dt); dessineEnnemis(sim, dt, z0V, z1V); dessineEscouade(sim, dt); evenements(sim, dt); dessineTirs(sim, dt); dessineCadavres(dt); fin(dt);
   }
   let z0V = 0, z1V = 60, zOmbre = 1e9; // bornes du champ visible ; au-delà de zOmbre, simple disque d'ombre
@@ -622,7 +663,7 @@ export function createRenderer(canvas, opts = {}) {
     const vis = []; for (const c of scene.children) if (c.isMesh && c !== sky && c.visible) { vis.push(c); c.visible = false; }
     try {
       const lv = fauxNiveau(id); lv.length = 200; monde = construire(lv); if (avant) avant.group.visible = false; scene.add(monde.group); appliquer(monde); bend.uBend.value.set(0, 0, -40, 6); W = w; H = h; const z = 40; if (monde.update) monde.update(z, 0.016, 12);
-      camera.position.set(-3.2, 9.5, -z + 13); camera.rotation.set(-0.36, -0.16, 0); if (w / h < 1) { camera.position.y = 13; camera.rotation.x = -0.45; } camera.aspect = w / h; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); eclairer(0, z + 14, 31, 16); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); url = photo(scene, camera, w, h, monde.fog.color);
+      camera.position.set(-3, 6.4, -z + 12); camera.rotation.set(-0.17, -0.2, 0); if (w / h < 1) { camera.position.y = 13; camera.rotation.x = -0.45; } camera.aspect = w / h; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); eclairer(0, z + 14, 31, 16); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); url = photo(scene, camera, w, h, monde.fog.color);
     } catch (err) { console.warn('Vignette de monde impossible :', err && err.message); }
     if (monde) { scene.remove(monde.group); try { monde.dispose(); } catch { /* sans gravité */ } } W = etat.W; H = etat.H; if (avant) { avant.group.visible = true; appliquer(avant); } for (const c of vis) c.visible = true;
     bend.uBend.value.copy(etat.b); camera.position.copy(etat.pos); camera.rotation.copy(etat.rot); camera.aspect = etat.asp; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); return url;

@@ -108,7 +108,7 @@ export function creerHud(el, ui) {
     const u = sim.ult; if (u) { tour('uA', N.ult, u.active > 0 ? 1 : (u.charge || 0) / 100); cl('uR', N.ult.b, 'pret', u.charge >= 100 && !(u.active > 0)); cl('uE', N.ult.b, 'actif', u.active > 0); txt('uN', N.ult.n, u.charge >= 100 || u.active > 0 ? '' : Math.floor((u.charge || 0) / 5) * 5 + '\u00a0%'); }
     // vignette rouge des pertes
     if (tampon > 0) tampon = Math.max(0, tampon - dt * 1.7);
-    const v = Math.ceil(tampon * 14) / 14; if (R.hv !== v) { R.hv = v; N.hv.style.opacity = v; N.hv.style.visibility = v ? 'visible' : 'hidden'; }
+    const v = Math.ceil(tampon * 14) / 14; if (R.hv !== v) { R.hv = v; N.hv.style.opacity = v * 0.62; N.hv.style.visibility = v ? 'visible' : 'hidden'; }
     if (sim.phase === 'run') aide(sim, dt);
   }
 
