@@ -1,0 +1,77 @@
+// Monde 9 — Nécropole.
+// Variantes : 0 cimetière, 1 catacombes d'ossements, 2 avenue des mausolées, 3 jardin des tombes.
+import { G, MAT as M } from '../kit.js';
+import { DEC } from '../textures.js';
+import * as P from '../props.js';
+import { cielNuages, chaine, semer, PART } from './commun.js';
+
+const PI1 = '#7f8794', PI2 = '#aab2bd', SP = '#7ff0d0', FER = '#2f3542', HB = '#5a6f5a', HB2 = '#87997a', OSC = '#cfc5a8', OSC2 = '#eee6cf', CIR = '#ffd08a';
+const PF = [
+  [{ d: 0, y: -0.02, c: '#7f8a78', m: M.herbe }, { d: 1.2, y: 0.12, c: HB2, m: M.herbe }, { d: 5, y: 0, c: HB, m: M.herbe }, { d: 11, y: 0.6, c: HB2, m: M.herbe }, { d: 18, y: 1.6, c: HB, m: M.herbe }, { d: 28, y: 1, c: HB, m: M.herbe }],
+  [{ d: 0, y: -0.02, c: '#8d8a86', m: M.pave }, { d: 2.2, y: 0, c: '#8a8783', m: M.pave }, { d: 8, y: -0.1, c: '#76757a', m: M.pave }, { d: 28, y: -0.2, c: '#6a6b72', m: M.pave }],
+  [{ d: 0, y: -0.02, c: '#959ba4', m: M.pave }, { d: 6, y: 0, c: '#8a909a', m: M.pave }, { d: 14, y: 0, c: '#7f8792', m: M.pave }, { d: 28, y: 0, c: '#757d89', m: M.pave }],
+];
+// ---- bords ----
+const cierges = (k, x, z, n = 4) => { for (let i = 0; i < n; i++) { const a = i * 1.7, h = 0.14 + k.rng() * 0.22; k.cyl(x + Math.sin(a) * 0.15, 0, z + Math.cos(a) * 0.15, 0.055, h, 6, { c: '#e6dcc0', c2: '#fff6dc' }); k.add(G.cyl(4, 0), x + Math.sin(a) * 0.15, h, z + Math.cos(a) * 0.15, { sx: 0.035, sy: 0.13, sz: 0.035, c: '#ffb84a', c2: '#fff0b0', g: 1.2 }); } k.halo(x, 0.4, z, 1.8, CIR, 1, 0.03); };
+function bordCimetiere(k, c, len) { P.grille(k, c.hw + 0.5, len, 1.45); const n = Math.max(1, Math.round(len / 6)); for (let i = 0; i < n; i++) { const z = (i + 0.5) * len / n - len / 2; k.add(G.boite(0.06), c.hw + 0.5, 0, z, { sx: 0.72, sy: 1.75, sz: 0.72, c: PI1, c2: PI2, m: M.moellon }); k.add(G.cyl(4, 0, true), c.hw + 0.5, 1.75, z, { sx: 0.6, sy: 0.4, sz: 0.6, ry: Math.PI / 4, c: PI2 }); if (i % 2) { k.boule(c.hw + 0.5, 2.3, z, 0.2, { n: 7, c: PI2 }); } else { k.cyl(c.hw + 0.5, 2.05, z, 0.13, 0.34, 6, { c: SP, g: 0.9 }); k.cone(c.hw + 0.5, 2.4, z, 0.2, 0.2, 6, { c: FER }); k.halo(c.hw + 0.35, 2.2, z, 2.8, SP, 1, 0.03); } cierges(k, c.hw + 0.12, z + 1.6); P.touffe(k, c.hw + 0.2, 0, z - 1.8, 0.7, { c: HB, c2: '#a8b88a' }); } }
+function bordOs(k, c, len) { // murets d'ossements et crânes
+  const x = c.hw + 0.45; k.boite(x, -0.2, 0, 0.8, 1.05, len, { c: OSC, c2: OSC2, m: M.os, jit: 0, sh: [0.6, 1] }); k.add(G.boite(0.2), x, 0.85, 0, { sx: 0.98, sy: 0.16, sz: len, c: PI1, c2: PI2, jit: 0 }); const n = Math.round(len / 3); for (let i = 0; i < n; i++) { const z = (i + 0.5) * len / n - len / 2; if (i % 2) { k.boite(x, 0.9, z, 0.7, 0.3, 0.7, { c: PI1, c2: PI2 }); P.cranegeant(k, x, 1.2, z, 0.42, { ry: -1.57 + (k.rng() - 0.5) * 0.4, oeil: SP }); k.halo(x - 0.4, 1.5, z, 1.7, SP, 1, 0.03); } else { cierges(k, x - 0.55, z, 3); k.boite(x, -0.1, z, 1.06, 1.9, 0.5, { c: PI1, c2: PI2, m: M.moellon }); k.cone(x, 1.8, z, 0.2, 0.75, 5, { c: OSC2 }); } } }
+function bordMausolee(k, c, len) { const x = c.hw + 0.5; k.add(G.boite(0.1), x, -0.2, 0, { sx: 0.95, sy: 0.5, sz: len, c: PI1, c2: PI2, m: M.moellon, jit: 0 }); const n = Math.round(len / 4); for (let i = 0; i < n; i++) { const z = (i + 0.5) * len / n - len / 2; if (i % 3 === 0) { P.colonne(k, x, 0.3, z, 1.9, 0.27, { c: '#a9b0bb', cc: '#c4cad3' }); k.cyl(x, 2.2, z, 0.22, 0.3, 8, { c: FER, k2: 1.9 }); for (let j = 0; j < 3; j++) k.add(G.cyl(5, 0), x + Math.sin(j * 2.1) * 0.14, 2.42, z + Math.cos(j * 2.1) * 0.14, { sx: 0.18, sy: 0.6 + j * 0.15, sz: 0.18, c: '#3fd8b4', c2: '#d6fff0', g: 1, ag: 0.14 }); k.halo(x - 0.2, 2.8, z, 3.4, SP, 1, 0.03); } else if (i % 3 === 1) P.tombe(k, x, 0.3, z, 0.8, 3, { ry: 0, c: '#9aa2ae', c2: '#c4cad3' }); else { P.statue(k, x + 0.1, 0.25, z, 0.52, { ry: -1.57, c: '#949ca8', c2: '#c4cad3', yeux: SP }); } } }
+function bordJardin(k, c, len) { // haies taillées, rosiers et urnes
+  const x = c.hw + 0.5; k.add(G.boite(0.2), x - 0.3, -0.1, 0, { sx: 0.24, sy: 0.24, sz: len, c: PI2, jit: 0 }); const n = Math.round(len / 3); for (let i = 0; i < n; i++) { const z = (i + 0.5) * len / n - len / 2; if (i % 4 !== 3) { k.add(G.boite(0.12), x + 0.15, 0, z, { sx: 0.75, sy: 0.85, sz: len / n * 0.86, c: '#33573c', c2: '#6c935a', m: M.feuille, sh: [0.6, 1.1] }); if (i % 2) for (let j = 0; j < 6; j++) k.boule(x - 0.1 + k.rng() * 0.5, 0.88, z + (k.rng() - 0.5) * 2.2, 0.085, { n: 4, c: j % 2 ? '#f1e6ee' : '#c99ad0' }); } else { k.boite(x + 0.1, 0, z, 0.7, 0.8, 0.7, { c: PI1, c2: PI2, m: M.moellon }); k.add(G.tour('urne', [[0.12, 0], [0.16, 0.1], [0.3, 0.35], [0.3, 0.5], [0.2, 0.62], [0.26, 0.7]], 9), x + 0.1, 0.8, z, { s: 1.1, c: '#a9b0bb', c2: '#ccd2da' }); k.boule(x + 0.1, 1.6, z, 0.17, { n: 6, c: CIR, g: -1.6 }); k.halo(x - 0.1, 1.7, z, 2.4, CIR, 1, 0.03); } } }
+// ---- flancs ----
+const lieu = (i, plus) => (k, c) => { c.terrain(k, PF[i], { amp: i ? 0 : 0.5, ns: i ? 5 : 8 }); plus(k, c); };
+const ys = (d) => d < 5 ? 0.08 : d < 11 ? (d - 5) * 0.1 : 0.6 + (d - 11) * 0.14;
+const tombes = (k, c, n, d0, d1, top) => semer(k, n, d0, d1, 24, (d, z, i) => P.tombe(k, c.hw + d, ys(d) - 0.05, z, 0.95 + k.rng() * 0.35, i % 7 === 6 ? 3 : i % 3, { ry: -Math.PI / 2 + (k.rng() - 0.5) * 0.5, top }), 1.7);
+const NOIR = { c: '#3a3a42', c2: '#6a6a72' }, CYP = { c: '#23423a', c2: '#577a66' };
+const v0 = [
+  lieu(0, (k, c) => { tombes(k, c, 13, 2, 11); P.arbreMort(k, c.hw + 5, 0, -5, 2, { ...NOIR, prof: 3 }); P.arbreMort(k, c.hw + 11, 0.6, 6, 2.1, NOIR); }),
+  lieu(0, (k, c) => { P.crypte(k, c.hw + 5.4, 0, 1, 1.15, { ry: -Math.PI / 2, lueur: SP }); tombes(k, c, 7, 2.2, 3.4); for (const z of [-6, 7.6]) P.cypres(k, c.hw + 5, 0, z, 1.6, CYP); semer(k, 5, 9, 15, 22, (d, z) => P.cypres(k, c.hw + d, ys(d), z, 1.8, CYP), 2.6); }),
+  lieu(0, (k, c) => { P.ange(k, c.hw + 4, 0, 0, 1.4, { ry: -Math.PI / 2 }); k.cyl(c.hw + 4, -0.1, 0, 2, 0.24, 14, { c: PI1, c2: PI2, m: M.moellon }); tombes(k, c, 9, 2.2, 12); cierges(k, c.hw + 2.7, 0.8, 5); cierges(k, c.hw + 2.7, -0.8, 5); P.arbreMort(k, c.hw + 7, 0.1, 8.4, 2.2, { ...NOIR, prof: 3 }); }),
+];
+const murOs = (k, x, z0, l, h) => { k.boite(x, 0, z0, 1.6, h, l, { c: OSC, c2: OSC2, m: M.os, k: 0.8, sh: [0.6, 1] }); k.add(G.boite(0.15), x, h, z0, { sx: 1.9, sy: 0.35, sz: l + 0.2, c: PI1, c2: PI2, m: M.moellon }); };
+const ogive = (k, x, y, z, s, o) => k.add(G.extrude('grandeogive', [[-1.25, 0], [1.25, 0], [1.25, 2.6], [0.85, 3.5], [0, 4.1], [-0.85, 3.5], [-1.25, 2.6]], 0.6, [[[-0.85, 0], [-0.85, 2.4], [-0.55, 3.05], [0, 3.45], [0.55, 3.05], [0.85, 2.4], [0.85, 0]].reverse()]), x, y, z, { s, ry: Math.PI / 2, c: PI1, c2: PI2, m: M.moellon, ...o });
+const v1 = [
+  lieu(1, (k, c) => { murOs(k, c.hw + 3.6, 0, 23.6, 3.2); for (const z of [-8, 0, 8]) { k.boite(c.hw + 2.9, 0, z, 0.9, 4, 1.1, { c: PI1, c2: PI2, m: M.moellon }); k.cone(c.hw + 2.9, 4, z, 0.6, 1, 4, { c: PI2, plat: 1 }); P.cranegeant(k, c.hw + 2.3, 2.6, z, 0.62, { ry: -1.57, oeil: SP }); k.halo(c.hw + 2, 2.9, z, 2.6, SP, 1, 0.05); } semer(k, 5, 6, 14, 22, (d, z) => P.crypte(k, c.hw + d, 0, z, 0.9, { ry: -1.57 }), 4.4); }),
+  lieu(1, (k, c) => { for (const z of [-8, -2.6, 2.8, 8.2]) ogive(k, c.hw + 3.4, 0, z, 1.05); k.boite(c.hw + 5, 0, 0, 0.6, 3, 23.6, { c: '#4a5060', c2: '#6d7484', m: M.moellon }); for (const z of [-8, -2.6, 2.8, 8.2]) { P.tombe(k, c.hw + 4.1, 0, z, 0.9, 3, { ry: 0 }); k.halo(c.hw + 4, 1.2, z, 2.6, CIR, 1, 0.05); } P.pic(k, c.hw + 9, 0, 3, 2.4, 7, { c: '#5f6674', c2: '#949cab' }); P.pic(k, c.hw + 10, 0, -6, 2, 5.6, { c: '#5f6674', c2: '#949cab' }); }),
+  lieu(1, (k, c) => { P.cranegeant(k, c.hw + 5, 0, 0, 3.2, { ry: -1.35, oeil: SP }); k.halo(c.hw + 3, 2.6, 0.8, 5, SP, 1, 0.05); P.cotes(k, c.hw + 7.6, 0, 6.6, 2.4, { ry: 0.5 }); murOs(k, c.hw + 3.2, -8.6, 5.6, 2.4); murOs(k, c.hw + 3.2, 9, 4.6, 2.4); }),
+];
+const mausolee = (k, x, z, s, o = {}) => { const a = { c: '#959daa', c2: '#c0c7d1' }; k.push(x, 0, z, -Math.PI / 2, s); for (let i = 0; i < 3; i++) k.boite(0, i * 0.28, 0, 6.4 - i * 0.7, 0.3, 5.4 - i * 0.7, a); k.boite(0, 0.84, -0.4, 4, 3, 3, { ...a, m: M.moellon }); for (let i = 0; i < 4; i++) P.colonne(k, (i - 1.5) * 1.25, 0.84, 1.7, 3, 0.24, { c: '#b4bbc6', cc: '#ccd2da' }); k.boite(0, 3.84, 0.2, 5, 0.5, 4.2, a); if (o.dome) { k.cyl(0, 4.3, 0, 1.7, 0.7, 14, { ...a, m: M.moellon }); k.add(G.sphere(14, 5, 0.5), 0, 5, 0, { sx: 1.75, sy: 1.5, sz: 1.75, c: '#4d7a78', c2: '#8fbcb0', m: M.cannelure }); k.cone(0, 6.4, 0, 0.12, 0.8, 5, { c: '#c9b06a' }); } else k.add(G.toit(), 0, 4.34, 0.2, { sx: 5.3, sy: 1.4, sz: 4.4, c: '#5b6776', c2: '#8d98a6', m: M.uni }); k.boite(0, 0.84, 1.12, 1.1, 2, 0.08, { c: SP, g: 0.55 }); k.halo(0, 1.9, 1.6, 4, SP, 1, 0.1); k.pop(); };
+const v2 = [
+  lieu(2, (k, c) => { mausolee(k, c.hw + 6.4, 0, 1.2, { dome: true }); for (const z of [-8, 8]) { P.ange(k, c.hw + 3.6, 0, z, 1.05, { ry: -Math.PI / 2, c: '#9aa2ae', c2: '#ccd2da' }); } }),
+  lieu(2, (k, c) => { mausolee(k, c.hw + 6.8, -5, 1, {}); P.tombe(k, c.hw + 4, 0, 5, 2.4, 2, { ry: 0, c: '#959daa', c2: '#c0c7d1' }); for (const z of [2.4, 7.6]) P.cypres(k, c.hw + 4, 0, z, 1.4, CYP); mausolee(k, c.hw + 13, 6, 1.1, { dome: true }); }),
+  lieu(2, (k, c) => { for (let i = 0; i < 5; i++) P.colonne(k, c.hw + 3.4, 0, -8.8 + i * 4.4, 4.2, 0.4, { c: '#a3abb7', cc: '#c4cad3' }); k.boite(c.hw + 3.4, 4, 0, 1.5, 0.7, 19.6, { c: '#959daa', c2: '#c0c7d1', m: M.moellon }); for (let i = 0; i < 4; i++) P.tombe(k, c.hw + 6.4, 0, -6.6 + i * 4.4, 1.2, 3, { ry: 0, c: '#8a93a0', c2: '#bac2cc' }); mausolee(k, c.hw + 11.5, 0, 1, {}); }),
+];
+const v3 = [
+  lieu(0, (k, c) => { for (const [d, z, s] of [[2.8, 9, 1.4], [2.8, 4.6, 1.6], [2.8, 0.2, 1.5], [2.8, -4.2, 1.7], [2.8, -8.6, 1.4], [8, 6, 2], [9, -2, 2.1]]) P.cypres(k, c.hw + d, 0.05, z, s, CYP); tombes(k, c, 7, 4.4, 8, '#8fa86a'); }),
+  lieu(0, (k, c) => { k.cyl(c.hw + 4.6, 0, 0, 2.1, 0.6, 14, { c: PI1, c2: PI2, m: M.moellon }); k.cyl(c.hw + 4.6, 0.56, 0, 1.8, 0.06, 14, { c: '#4d9a9a', g: 0.12 }); P.ange(k, c.hw + 4.6, 0.5, 0, 1.05, { ry: -Math.PI / 2, c: '#9aa2ae', c2: '#ccd2da' }); for (const [a, b] of [[2.6, 6], [6.6, 6], [2.6, -6], [6.6, -6]]) { k.add(G.boite(0.1), c.hw + a, 0, b, { sx: 2.6, sy: 0.8, sz: 3.4, c: '#33573c', c2: '#6c935a', m: M.feuille }); P.cypres(k, c.hw + a, 0.4, b, 1.1, CYP); } saulePleur(k, c.hw + 9.6, 0.2, 1, 1.7); }),
+  lieu(0, (k, c) => { P.crypte(k, c.hw + 5, 0, -3, 1.05, { ry: -Math.PI / 2, lueur: CIR, top: '#7f9a62' }); saulePleur(k, c.hw + 4.4, 0, 6, 1.35); tombes(k, c, 5, 2.4, 3.4, '#8fa86a'); P.feuillu(k, c.hw + 9, 0.3, 2, 1.8, { c: '#4a5f58', c2: '#8a9f86' }); }),
+];
+function saulePleur(k, x, y, z, s) { k.poutre(x, y, z, x + 0.2 * s, y + 2.4 * s, z, 0.3 * s, 7, { ...NOIR, m: M.ecorce, k2: 0.6 }); k.add(G.roche(2, 1, 0.18, true), x + 0.2 * s, y + 3 * s, z, { sx: 1.5 * s, sy: 0.85 * s, sz: 1.5 * s, c: '#56705a', c2: '#a3b88a', m: M.feuille, sh: [0.5, 1.1] }); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, d = (1.05 + k.rng() * 0.4) * s, l = (1.7 + k.rng() * 0.9) * s; k.add(G.cyl(3, 0), x + 0.2 * s + Math.sin(a) * d, y + 3 * s, z + Math.cos(a) * d, { sx: 0.24 * s, sy: -l, sz: 0.08 * s, ry: a, c: '#93ab7a', c2: '#5f7a5c', ag: 0.16 }); } }
+// ---- lointain ----
+function lointain(k, c) {
+  const r = k.rng, v = c.v; k.voile = 0.68; chaine(k, -200, -9, 7, 95, 25, 24, { c: '#5b6678', c2: '#939eae' });
+  k.voile = 0.5; for (let i = 0; i < 9; i++) { const x = -64 + i * 16 + r() * 5; k.push(x, -6, -172, 0, 2.6 + r()); mausoleeFace(k, i % 2); k.pop(); }
+  k.voile = 0.36; for (let i = 0; i < 24; i++) { const x = (r() - 0.5) * 100; if (Math.abs(x) < 8) continue; if (i % 3) P.cypres(k, x, -4, -144 + r() * 10, 3.2 + r() * 1.4, CYP); else P.arbreMort(k, x, -4, -140 + r() * 10, 4 + r() * 1.5, { ...NOIR, prof: 1 }); }
+  k.voile = 0.24;
+  if (v === 0) { P.tourCarree(k, 0, -5, -142, 6, 17, { c: PI1, cc: PI2, toit: '#454e60', toit2: '#7a8496', ht: 12 }); k.boite(0, -5, -146, 11, 11, 16, { c: PI1, c2: PI2, m: M.moellon, k: 0.6 }); for (const s of [-1, 1]) P.tourCarree(k, s * 7, -5, -140, 2.6, 11, { c: PI1, cc: PI2, toit: '#454e60', toit2: '#7a8496', ht: 6 }); k.add(G.cyl(14, 1), 0, 6.6, -138.8, { sx: 1.7, sy: 0.3, sz: 1.7, rx: Math.PI / 2, c: SP, g: 0.7 }); }
+  if (v === 1) { P.cranegeant(k, 0, -6, -140, 13, { oeil: SP }); k.halo(0, 5, -124, 26, SP, 2); }
+  if (v === 2) { k.push(0, -4, -140, 0, 4); mausoleeFace(k, 1); k.pop(); for (const s of [-1, 1]) P.tombe(k, s * 17, -4, -132, 7, 2, { ry: 0, c: '#959daa', c2: '#c0c7d1' }); }
+  if (v === 3) { P.ange(k, 0, -4, -138, 7.5, { c: '#9aa2ae', c2: '#d6dbe2' }); for (const s of [-1, 1]) { saulePleur(k, s * 13, -4, -132, 4.4); for (let i = 0; i < 3; i++) P.cypres(k, s * (20 + i * 5), -4, -132, 4, CYP); } }
+}
+function mausoleeFace(k, dome) { k.push(0, 0, 0, Math.PI / 2); mausolee(k, 0, 0, 1, { dome }); k.pop(); }
+const DAL = ['#c0c5cb', '#b5bbc3', '#cbd0d4', '#b9bec2'];
+export const necropole = {
+  mur: { c: PI1, cc: PI2 }, rempartToit: '#454e60', tache: 0.5,
+  coin: (k, c) => (c.v === 1 ? P.cranegeant(k, 0.4, 0.2, -0.4, 1.7, { oeil: SP }) : c.v === 2 ? P.tombe(k, 0.6, 0, -0.6, 2.4, 2, { ry: 0 }) : P.ange(k, 0.6, 0, -0.6, 1.2, {})),
+  vallee: { y0: -2, y1: -8, f: 0 }, fluide: { type: 'brume', y: -1.4, rive: false, c: ['#6f8794', '#a9bcc2', '#d3e2e2'] },
+  lointain, ciel: cielNuages({ n: 5, lune: 30, ly: 25, lx: 9, cl: '#e9f6e8', a: 0.8 }),
+  brume: { n: 3, d0: 1.5, d1: 13, y: 0.4, dy: 0.7, t: 8, ap: 0.3, c: '#cfe4e0', a: 0.36 },
+  part: { jour: PART.poussiere(40, ['#dff0e0']), crepuscule: PART.lucioles(40, ['#ffd98a', '#a9ffd8']), nuit: PART.lucioles(80, ['#7ff0d0', '#c4ffe8']), tempete: PART.pluie(270) },
+  variantes: [
+    { bords: [bordCimetiere], flancs: v0, profil: PF[0], sol: { motif: { type: 'dalle', s: 2, sy: 1.333, dec: 2 }, c: DAL, joint: '#6b7680', jl: 0.04, erode: 1.8, relief: 1.2, fissures: 0.8, taches: ['#9aa898', 0.5], plaque: [0.62, 0.74, 0.55, 0.16], plaqueC: '#93a57e' }, decals: [{ cel: DEC.fissure, c: '#4f5866', a: 0.65, s: 2.3 }, { cel: DEC.feuilles, c: '#8f8a72', a: 0.8, s: 1.6 }, { cel: DEC.touffe, c: '#8ea07a', a: 0.9, s: 1, bord: 1 }, { cel: DEC.tache, c: '#6b7680', a: 0.4, s: 2.8 }] },
+    { bords: [bordOs], flancs: v1, profil: PF[1], sol: { motif: { type: 'opus', l0: 0.9, l1: 2, h: [1.1, 1.4, 1.2, 1.5, 1.3, 1.5], coupe: 0.3 }, c: ['#c6c1b5', '#bab5a9', '#d1ccc0'], joint: '#6a665f', jl: 0.04, erode: 1.8, relief: 1.2, fissures: 0.7, taches: ['#a39c8a', 0.5] }, decals: [{ cel: DEC.os, c: '#f1ead4', a: 0.95, s: 1.4 }, { cel: DEC.runes, c: '#8ff0d6', a: 0.55, s: 3, axe: 1, g: 0.5 }, { cel: DEC.fissure, c: '#5a564f', a: 0.6, s: 2.2 }] },
+    { bords: [bordMausolee], flancs: v2, profil: PF[2], sol: { motif: { type: 'dalle', s: 2.6666 }, c: ['#c9ced6', '#aeb5c0', '#d3d7dd', '#b9c0ca'], joint: '#77818f', jl: 0.03, relief: 0.9, grain: 0.7, marbre: '#98a2b0', fissures: 0.4, bande: [0.35, 0.9, 0.85, 0], bandeC: '#6f7f90', filetC: '#8fc4b8' }, decals: [{ cel: DEC.rosace, c: '#7f93a4', a: 0.8, s: 3.6, axe: 1 }, { cel: DEC.fissure, c: '#5a6474', a: 0.5, s: 2 }, { cel: DEC.tache, c: '#6b7686', a: 0.35, s: 2.8 }] },
+    { bords: [bordJardin], flancs: v3, profil: PF[0], sol: { motif: { type: 'cellules', w: 'w8', n: 8, dist: 0.04 }, c: ['#c4c8c4', '#b8bdb8', '#d0d3ce', '#bcbfb6'], joint: '#738a68', jl: 0.08, erode: 2, relief: 1.2, taches: ['#a3b094', 0.4], plaque: [0.6, 0.72, 0.65, 0.2], plaqueC: '#93a878' }, decals: [{ cel: DEC.petales, c: '#e2c4e6', a: 0.95, s: 1.7 }, { cel: DEC.petales, c: '#f4eef4', a: 0.9, s: 1.5 }, { cel: DEC.touffe, c: '#8ea878', a: 0.9, s: 1, bord: 1 }, { cel: DEC.feuilles, c: '#93a070', a: 0.8, s: 1.4 }] },
+  ],
+};

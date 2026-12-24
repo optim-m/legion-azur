@@ -30,9 +30,9 @@ function adversaires(ui, level) {
   const fams = Object.entries(level.intel?.fams || {}).filter(([f, p]) => FAMILLES[f] && p > 0.02).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const tot = Object.values(level.intel?.fams || {}).reduce((a, b) => a + b, 0) || 1, reco = elementsConseilles(level);
   return html`${titre('Adversaires', html`<small>Touchez pour les détails</small>`)}
-    <div class="foes" data-scroll="foes">${types.map((t) => html`<button class="foe ${estBoss(t) ? 'boss' : ''}" data-a="ennemi" data-id="${t}">${ui.vig('ennemi', t)}<small>${ennemi(t).nom}</small></button>`)}</div>
+    <div class="foes defile" data-scroll="foes">${types.map((t) => html`<button class="foe ${estBoss(t) ? 'boss' : ''}" data-a="ennemi" data-id="${t}">${ui.vig('ennemi', t)}<small>${ennemi(t).nom}</small></button>`)}</div>
     <div class="fams">${fams.map(([f, p]) => html`<div class="fam"><span class="fam-n">${ic('fam:' + f)}<b>${FAMILLES[f].nom}</b><i>${nb(Math.round(p / tot * 100))} %</i></span><span class="fam-f">${faibleContre(f).length ? html`<small>Faible contre</small>${faibleContre(f).map((e) => ic('el:' + e, { title: e }))}` : html`<small>Aucun point faible</small>`}</span></div>`)}</div>
-    <div class="reco"><span class="reco-t">${ic('conseil')}<b>Éléments conseillés</b></span><span class="puces">${reco.map((r) => puceEl(r.e, 'forte'))}</span></div>`;
+    <div class="reco"><span class="reco-t">${ic('conseil')}<b>Éléments conseillés</b></span><span class="puces">${reco.map((r) => puceEl(r.e, r.fort ? 'forte' : ''))}</span></div>`;
 }
 
 function puissance(ui, level) {
@@ -49,7 +49,7 @@ export default {
     const sur = id === 'infini' ? 'Mode Infini' : spe ? 'Défi du jour' : `${id}, ${w?.nom || ''}`;
     return html`<div class="mission-haut">${brut(scene(level.world || 1, { armee: false }))}<button class="btn-ic" data-a="retour" data-s="retour" aria-label="Retour">${ic('retour')}</button>
         <div class="mission-t"><p>${sur}</p><h1>${level.nom || m.nom}</h1></div>${spe ? '' : etoiles(s.starsOf(id), 'moy')}</div>
-      <div class="mission-corps" data-scroll="mission">
+      <div class="mission-corps defile" data-scroll="mission">
         <div class="mode-l"><span class="mode-ic">${ic('mode:' + (level.mode || 'assaut'))}</span><span><b>${m.nom}</b>${m.desc}</span>${AMB[level.ambience] ? html`<span class="amb">${ic(AMB_IC[level.ambience])}${AMB[level.ambience]}</span>` : ''}</div>
         ${(level.mutators || []).filter((x) => MUTATORS[x]).map((x) => html`<div class="mut"><span>${ic('mut:' + x)}</span><p><b>${MUTATORS[x].nom}.</b> ${MUTATORS[x].desc}</p></div>`)}
         ${level.boss && BOSSES[level.boss] ? html`<div class="mut boss"><span>${ic('boss:' + level.boss)}</span><p><b>${BOSSES[level.boss].nom}.</b> ${BOSSES[level.boss].tip}</p></div>` : ''}
@@ -66,7 +66,7 @@ export default {
         <div class="segment" role="radiogroup" aria-label="Difficulté">${DIFFS.map(([d, nom]) => html`<button role="radio" aria-checked="${d === diff ? 'true' : 'false'}" class="${d} ${d === diff ? 'actif' : ''}" data-a="diff" data-d="${d}">${nom}</button>`)}</div>
         <p class="note">${DIFFS.find((d) => d[0] === diff)?.[2]} ${!spe && diff !== 'normal' ? (dur >= (diff === 'cauchemar' ? 2 : 1) ? 'Récompense déjà gagnée.' : html`Première victoire : <b>${diff === 'cauchemar' ? 8 : 4} gemmes</b>.`) : ''}</p>
       </div>
-      <div class="mission-pied"><button class="btn or geant" data-a="combattre" data-id="${id}" data-s="ok">${ic('mode:assaut')}<span>Combattre</span></button></div>`;
+      <div class="mission-pied"><button class="btn or geant" data-a="combattre" data-id="${id}" data-s="">${ic('mode:assaut')}<span>Combattre</span></button></div>`;
   },
   actions: {
     combattre(d, b, ui) { ui.app.start(d.id); },

@@ -115,15 +115,16 @@ uniform sampler2D uTex; uniform vec3 uFogC; varying vec2 vUv; varying vec4 vC; v
 void main(){
   vec4 t = texture2D(uTex, vUv); vec3 col; float a = t.r, cover = 1.0 - vAdd;
   if (vTile > 5.5 && vTile < 6.5) {              // feu : rampe de température, vire à la fumée en vieillissant
-    float h = clamp(t.r * 1.35 - vAge * 0.75, 0.0, 1.0); a = smoothstep(vAge * 0.75, vAge * 0.75 + 0.22, t.r);
-    col = mix(vec3(0.16, 0.10, 0.10), vec3(0.85, 0.16, 0.03), smoothstep(0.0, 0.18, h)); col = mix(col, vec3(1.0, 0.52, 0.06), smoothstep(0.12, 0.38, h)); col = mix(col, vec3(1.0, 0.9, 0.42), smoothstep(0.32, 0.62, h)); col = mix(col, vec3(1.0, 1.0, 0.92), smoothstep(0.6, 0.95, h));
-    col *= vC.rgb; cover = mix(0.55, 0.9, vAge);
+    float h = clamp(t.r * 1.12 - vAge * 0.72 + (t.g - 0.5) * 0.35, 0.0, 1.0); a = smoothstep(vAge * 0.7, vAge * 0.7 + 0.34, t.r);
+    col = mix(vec3(0.34, 0.22, 0.19), vec3(0.80, 0.13, 0.02), smoothstep(0.0, 0.16, h)); col = mix(col, vec3(1.0, 0.40, 0.02), smoothstep(0.12, 0.36, h)); col = mix(col, vec3(1.0, 0.72, 0.13), smoothstep(0.34, 0.62, h)); col = mix(col, vec3(1.0, 0.97, 0.70), smoothstep(0.62, 0.95, h));
+    col *= vC.rgb; cover = mix(0.8, 0.95, vAge);
   } else if (vTile > 11.5 && vTile < 12.5) {     // trou noir : disque noir, couronne incandescente
     col = vC.rgb * t.g * 0.5 + mix(vC.rgb, vec3(1.0), 0.75) * t.b;
   } else {
     col = mix(vC.rgb * mix(1.0, 0.45 + 0.75 * t.g, cover), vec3(1.0), t.b * (vAdd > 0.5 ? 0.92 : 0.8));
   }
   a *= vC.a; if (a < 0.004) discard;
+  if (vAdd > 0.5) cover = vTile < 0.5 ? 0.22 : 0.5;              // l'additif masque un peu le fond : sinon il disparaît sur un sol clair
   col = mix(col, uFogC, vFog * cover); if (vAdd > 0.5) a *= 1.0 - vFog * 0.7;
   gl_FragColor = vec4(col * a, a * cover);
 }` });
@@ -188,12 +189,12 @@ void main(){
   else if (kind == 1) { // alerte ronde : bord net, disque qui se remplit
     float R = r - 0.06, in_ = smoothstep(aa, -aa, d - R), rim = smoothstep(aa, -aa, abs(d - R + 0.07) - 0.07), fill = smoothstep(aa, -aa, d - R * k), pulse = 0.5 + 0.5 * sin(t * 9.0 + k * 14.0);
     float an = atan(p.y, p.x), tick = step(0.5, fract(an * 12.0 / 6.2832 + t * 0.25)) * smoothstep(aa, -aa, abs(d - R * 0.84) - 0.05);
-    a = max(in_ * (0.24 + 0.06 * pulse), fill * 0.5); a = max(a, rim * 0.98); a = max(a, tick * 0.6 * in_); col = mix(col, vec3(1.0, 0.86, 0.8), rim * (0.25 + 0.4 * k * pulse) + smoothstep(aa * 2.0, 0.0, abs(d - R * k)) * 0.7 * in_);
+    a = max(in_ * (0.34 + 0.08 * pulse), fill * 0.66); a = max(a, rim * 0.98); a = max(a, tick * 0.7 * in_); col = mix(col, vec3(1.0, 0.86, 0.8), rim * (0.08 + 0.4 * k * k * pulse) + smoothstep(aa * 2.0, 0.0, abs(d - R * k)) * 0.75 * in_);
   }
   else if (kind == 2) { // couloir : bord net, chevrons qui avancent, remplissage
     float e = box(p, h - 0.05), ae = fwidth(e) * 1.2 + 1e-4, in_ = smoothstep(ae, -ae, e), rim = smoothstep(ae, -ae, abs(e + 0.06) - 0.06), y01 = p.y / vB.y + 0.5, fill = step(1.0 - k, y01);
     float ch = fract(p.y * 0.45 + abs(p.x) * 0.45 + t * 1.6), chev = smoothstep(0.0, 0.06, ch) * smoothstep(0.42, 0.36, ch);
-    a = in_ * (0.22 + 0.26 * fill + chev * 0.2); a = max(a, rim * 0.95); col = mix(col, vec3(1.0, 0.85, 0.8), rim * 0.35 + 0.25 * k * (0.5 + 0.5 * sin(t * 18.0)) * in_);
+    a = in_ * (0.3 + 0.28 * fill + chev * 0.22); a = max(a, rim * 0.95); col = mix(col, vec3(1.0, 0.85, 0.8), rim * 0.1 + 0.25 * k * k * (0.5 + 0.5 * sin(t * 18.0)) * in_);
   }
   else if (kind == 3) { // onde de choc à esquiver
     float R = r * 0.94, q = d - R; a = smoothstep(aa, -aa, abs(q) - 0.14) * 0.98 + smoothstep(-1.8, 0.0, q) * step(q, 0.0) * 0.5; col = mix(col, vec3(1.0, 0.9, 0.75), smoothstep(0.2, 0.0, abs(q)) * 0.85); a = min(a, 1.0);
@@ -234,7 +235,7 @@ void main(){
     float n = vn(p * 2.2 + vD.x) * 0.22, e = box(p, h - 0.18) - n + 0.08, ae = fwidth(e) + 1e-4, in_ = smoothstep(ae, -ae, e), wall = smoothstep(h.y - 1.9, h.y - 0.1, p.y - n); a = in_; col = mix(vec3(0.015, 0.02, 0.05), vD.yzw * (0.55 + 0.3 * step(0.5, fract(p.x * 0.9 + 0.5 * floor(p.y * 2.2))) * 0.5), wall * wall); col = mix(col, vec3(0.0), smoothstep(-0.05, -0.5, e) * (1.0 - wall) * 0.6); float lip = smoothstep(ae, -ae, abs(e) - 0.07); a = max(a, lip); col = mix(col, vD.yzw * 1.5, lip * 0.75);
   }
   else if (kind == 17) { float an = atan(p.y, p.x) / 6.2832, q = abs(d - r * 0.88) / r, s = smoothstep(0.35, 0.4, abs(fract(an * 4.0 + t * 0.35) - 0.5) * 1.6); a = smoothstep(0.085, 0.045, q) * (0.35 + 0.65 * s) + smoothstep(1.0, 0.4, d / r) * 0.2; cover = 0.6; col = mix(col, vec3(1.0), smoothstep(0.04, 0.0, q) * 0.35); }
-  else if (kind == 18) { float f = max(0.0, 1.0 - d / r); a = f * f; cover = 0.0; }
+  else if (kind == 18) { float f = max(0.0, 1.0 - length(p / h)); a = f * f * (3.0 - 2.0 * f); cover = 0.12; }
   else if (kind == 19) { // vent : filets qui filent latéralement
     float v = vn(vec2(p.x * 0.35 - t * 5.0 * k, p.y * 2.6 + vD.x)), e = box(p, h - 0.1); a = smoothstep(0.62, 0.8, v) * 0.5 * smoothstep(0.0, -1.0, e); cover = 0.5; }
   a *= vC.a; if (a < 0.004) discard;
@@ -259,10 +260,10 @@ void main(){ vec2 p = position.xy * iB.xy; vec3 w = vec3(iA.x + p.x * cos(iA.w),
 uniform float uTime; uniform vec3 uFogC; varying vec2 vU, vS; varying vec4 vB, vC, vD; varying float vFog;
 ${NOISE}
 void main(){
-  float y = vU.y, x = vU.x, hit = vB.w, t = uTime; vec3 c = vC.rgb, lo = mix(c, vec3(1.0), 0.45), hi = c * vec3(0.62, 0.72, 0.95); float a, cover = 0.92;
+  float y = vU.y, x = vU.x, hit = vB.w, t = uTime; vec3 c = vC.rgb, lo = mix(c * 1.12, vec3(1.0), 0.30), hi = c * vec3(0.55, 0.66, 0.95); float a, cover = 0.92;
   float ex = min(x, 1.0 - x) * vB.x, ey = min(y, 1.0 - y) * vB.y;
   if (vB.z < 0.5) {                                  // porte : lumineuse en bas, plus dense au centre
-    vec3 col = mix(lo, hi, smoothstep(0.0, 0.75, y)); a = mix(0.9, 0.5, smoothstep(0.0, 1.0, y));
+    vec3 col = mix(lo, hi, smoothstep(0.0, 0.75, y)); a = mix(0.96, 0.6, smoothstep(0.0, 1.0, y));
     float sheen = smoothstep(0.10, 0.0, abs(fract((vS.x + vS.y * 0.6) * 0.16 - t * 0.22 + vD.y) - 0.5)) * 0.22; col += sheen; a += sheen * 0.4;
     float edge = smoothstep(0.09, 0.0, ey) + smoothstep(0.10, 0.0, ex) * 0.6; col = mix(col, vec3(1.0), clamp(edge, 0.0, 1.0) * 0.55); a = max(a, edge * 0.9);
     float g = step(x, vD.x) * smoothstep(0.17, 0.15, vS.y); col = mix(col, vec3(1.0, 0.97, 0.7), g); a = max(a, g);   // jauge du prochain +1
@@ -350,21 +351,23 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
   function ring(x, z, s0, s1, c, a = 0.9, dur = 0.4, delay = 0) { splat(D.ONDE, x, z, s0, s1, c, a, dur, delay); }
   function sparks(x, y, z, n, c, sp = 6, size = 0.14) { n = Math.ceil(n * lite()); for (let i = 0; i < n; i++) { const a = R() * 6.28, v = sp * (0.4 + R() * 0.8); part(x, y, z, Math.sin(a) * v, sp * (0.25 + R() * 0.7), Math.cos(a) * v, 0.22 + R() * 0.28, size, size * 0.4, T.TRAIT, c, 1, true, 16, 1.2, 0, 0, 0.055); } }
   function smoke(x, y, z, n, size, c, a = 0.5, dur = 0.8, spread = 0.5) { n = Math.ceil(n * lite()); for (let i = 0; i < n; i++) part(x + rs(spread), y + R() * spread, z + rs(spread), rs(0.8), 0.7 + R() * 1.1, rs(0.8), dur * (0.7 + R() * 0.6), size * 0.5, size * (1.1 + R() * 0.6), T.FUMEE, c, a, false, -0.4, 1.4, R() * 6.28, rs(1)); }
-  const SM_D = rgb('#4a4350'), SM_L = rgb('#d9d2c4'), POUSS = rgb('#d8c7a4'), CREME = rgb('#fff2cf'), FEUB = [1, 1, 1], BOIS = [rgb('#b8762f'), rgb('#8a531d'), rgb('#d99a4c')], FER = rgb('#5b6478'), PIERRE = [rgb('#cfc4ae'), rgb('#a99e89'), rgb('#e6dcc6')];
+  const SM_D = rgb('#8a7f7c'), SM_L = rgb('#d9d2c4'), POUSS = rgb('#d8c7a4'), CREME = rgb('#fff2cf'), FEUB = [1, 1, 1], BOIS = [rgb('#b8762f'), rgb('#8a531d'), rgb('#d99a4c')], FER = rgb('#5b6478'), PIERRE = [rgb('#cfc4ae'), rgb('#a99e89'), rgb('#e6dcc6')];
   const POUDRE = rgb('#cfc3ad');
+  let foule = 0; // explosions récentes : plus il y en a, moins chacune est fournie (lisibilité et surdessin)
   function explosion(x, z, r, el = 'explosif', big = false, y = 0.4) {
+    const dens = lite() / (1 + foule * 0.4); foule += big ? 1.4 : 1;
     const p = palOf(el), S = Math.max(0.7, r), fire = el === 'explosif' || el === 'feu' || el === 'balle';
-    part(x, y + 0.5, z, 0, 0, 0, 0.13, S * 3.4, S * 4.2, T.LUEUR, p[0], 1, true); part(x, y + 0.4, z, 0, 0, 0, 0.11, S * 2.4, S * 3.0, T.ECLAT, p[1], 1, true, 0, 0, R() * 6);
+    part(x, y + 0.5, z, 0, 0, 0, 0.13, S * 3.4, S * 4.2, T.LUEUR, p[0], 1, true); part(x, y + 0.4, z, 0, 0, 0, 0.1, S * 1.7, S * 2.2, T.ECLAT, p[1], 1, true, 0, 0, R() * 6);
     ring(x, z, S * 0.7, S * 2.5, p[1], big ? 1 : 0.85, 0.34); if (big) ring(x, z, S * 0.7, S * 3.6, p[0], 0.7, 0.6, 0.07);
     if (fire) {
-      const n = Math.ceil((big ? 13 : 7) * lite()); for (let i = 0; i < n; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * S * 0.62; part(x + Math.sin(a) * d, y + R() * S * 0.5, z + Math.cos(a) * d, Math.sin(a) * S * 1.3, 1.1 + R() * 2.4, Math.cos(a) * S * 1.3, 0.38 + R() * 0.38, S * 0.65, S * (1.15 + R() * 0.55), T.FEU, FEUB, 1, false, -1, 2.6, R() * 6.28, rs(2.4), 0, R() * 0.05); }
-      smoke(x, y + S * 0.4, z, big ? 6 : 3, S * 1.15, SM_D, 0.42, big ? 1.2 : 0.8, S * 0.55); splat(D.BRULURE, x, z, S * 2.1, S * 2.3, SM_D, 0.8, big ? 5 : 2.6);
+      const n = Math.ceil((big ? 13 : 7) * dens); for (let i = 0; i < n; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * S * 0.62; part(x + Math.sin(a) * d, y + R() * S * 0.5, z + Math.cos(a) * d, Math.sin(a) * S * 1.3, 1.1 + R() * 2.4, Math.cos(a) * S * 1.3, 0.38 + R() * 0.38, S * 0.65, S * (1.15 + R() * 0.55), T.FEU, FEUB, 1, false, -1, 2.6, R() * 6.28, rs(2.4), 0, R() * 0.05); }
+      smoke(x, y + S * 0.5, z, (big ? 5 : 2) * dens, S * 1.05, SM_D, 0.34, big ? 1.0 : 0.7, S * 0.5); if (big || R() < 0.4) splat(D.BRULURE, x, z, S * 1.7, S * 1.9, SM_D, big ? 0.62 : 0.4, big ? 4 : 1.8);
     } else {
-      const n = Math.ceil(8 * lite()); for (let i = 0; i < n; i++) part(x + rs(S * 0.6), y + R() * 0.6, z + rs(S * 0.6), rs(2), 1 + R() * 2.4, rs(2), 0.4 + R() * 0.3, S * 0.4, S * 1.1, T.FUMEE, p[0], 0.7, false, 0, 2, R() * 6);
+      const n = Math.ceil(8 * dens); for (let i = 0; i < n; i++) part(x + rs(S * 0.6), y + R() * 0.6, z + rs(S * 0.6), rs(2), 1 + R() * 2.4, rs(2), 0.4 + R() * 0.3, S * 0.4, S * 1.1, T.FUMEE, p[0], 0.7, false, 0, 2, R() * 6);
       if (el === 'givre') { shards(x, 0.4, z, 10, p[1], 0.85); for (let i = 0; i < 6; i++) part(x + rs(S), 0.5 + R(), z + rs(S), rs(1), 1 + R(), rs(1), 0.8, 0.35, 0.2, T.FLOCON, p[1], 0.95, true, 1.5, 1, R() * 6, rs(3)); }
       if (el === 'acide') splash(x, 0.3, z, 9, p[0]);
     }
-    sparks(x, y + 0.3, z, big ? 16 : 8, p[1], 7 + S * 1.6, 0.17); const m = Math.ceil((big ? 12 : 5) * lite());
+    sparks(x, y + 0.3, z, (big ? 16 : 8) * dens, p[1], 7 + S * 1.6, 0.17); const m = Math.ceil((big ? 12 : 5) * dens);
     if (fire) for (let i = 0; i < m; i++) debris(x, 0.4, z, rs(5 + S), 4 + R() * 6, rs(5 + S), 0.09 + R() * 0.12, 1 + R(), i % 2 ? SM_D : PIERRE[i % 3]);
   }
   function shards(x, y, z, n, c, emis = 0.6) { n = Math.ceil(n * lite()); for (let i = 0; i < n; i++) debris(x + rs(0.25), y + R() * 0.4, z + rs(0.25), rs(4.5), 2.5 + R() * 4.5, rs(4.5), 0.08 + R() * 0.12, 1.5 + R() * 1.6, c, emis, 0.8); }
@@ -378,11 +381,11 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
     get budget() { return budget; }, get count() { return pn; },
     begin() { spr.begin(); dec.begin(); pan.begin(); for (const m of domes) m.visible = false; },
     end(dt, time) {
-      shared.uTime.value = time % 1000; stepParts(dt); drawBolts(dt); writeParts(0); writeParts(1); spr.end();
+      shared.uTime.value = time % 1000; foule *= Math.exp(-3.5 * dt); stepParts(dt); drawBolts(dt); writeParts(0); writeParts(1); spr.end();
       for (const s of SP) { if (!s.on) continue; s.t += dt; if (s.t < 0) continue; const k = s.t / s.dur; if (k >= 1) { s.on = false; continue; } const e = 1 - (1 - k) * (1 - k), w = (s.s0 + (s.s1 - s.s0) * e); decal(s.kind, s.x, s.z, w, w, 0, s.c, s.a * (s.kind === D.BRULURE ? Math.min(1, (1 - k) * 2) : 1 - k), k, s.seed); }
       dec.end(); pan.end(); stepDebris(dt);
     },
-    clear() { pn = 0; bn = 0; for (const s of SP) s.on = false; for (const b of BOLTS) b.on = false; },
+    clear() { pn = 0; bn = 0; foule = 0; for (const s of SP) s.on = false; for (const b of BOLTS) b.on = false; },
     dispose() { for (const b of [spr, dec, pan, deb]) { b.geo.dispose(); b.mesh.material.dispose(); scene.remove(b.mesh); } for (const m of domes) { m.material.dispose(); scene.remove(m); } domeGeo.dispose(); atlas.dispose(); },
   };
 }

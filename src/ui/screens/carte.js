@@ -1,6 +1,6 @@
 // Carte : carrousel des 10 mondes et chemin sinueux des 12 niveaux.
-import { html, brut, ic } from '../util.js';
-import { etoiles, jauge, victoires } from '../parts.js';
+import { html, brut, ic, conseille } from '../util.js';
+import { etoiles, victoires } from '../parts.js';
 import { scene, decor, TEINTES } from '../scenes.js';
 import { WORLDS, MODES, MODE_ORDER, LEVELS_PER_WORLD, levelId } from '../../data/worlds.js';
 
@@ -11,6 +11,10 @@ const COURBES = PTS.slice(0, -1).map((b, i) => { const a = PTS[i - 1] || b, c = 
 const trace = (n) => `M${PTS[0]}` + COURBES.slice(0, n).map(([, p, q, c]) => `C${p.map((v) => v.toFixed(1))} ${q.map((v) => v.toFixed(1))} ${c}`).join('');
 const DECO = [[34, 22, 0], [67, 23, 1], [4, 22, 1], [96, 47, 0], [33, 48, 1], [68, 49, 0], [4, 73, 0], [34, 74, 1], [67, 75, 0], [97, 73, 1], [36, 97, 0], [96, 99, 1]];
 
+// Le mode réel vient du niveau généré (mis en cache) ; MODE_ORDER ne sert que de repli.
+const modes = new Map();
+function modeDe(ui, id, k) { if (!modes.has(id)) { let m; try { m = ui.app.getLevel(id)?.mode; } catch { m = null; } modes.set(id, MODES[m] ? m : MODE_ORDER[k]); } return modes.get(id); }
+
 function monde(ui, w, actif) {
   const s = ui.save, ouvert = s.worldOpen(w.id), n = s.worldStars(w.id);
   return html`<button class="monde ${ouvert ? '' : 'ferme'} ${actif ? 'actif' : ''}" data-a="monde" data-w="${w.id}" aria-label="Monde ${w.id}, ${w.nom}">${brut(scene(w.id))}
@@ -18,7 +22,7 @@ function monde(ui, w, actif) {
     ${ouvert ? html`<span class="monde-num">${w.id}</span>` : html`<span class="monde-verrou">${ic('cadenas')}<b>${victoires(s.worldNeed(w.id))}</b></span>`}</button>`;
 }
 function chemin(ui, w) {
-  const s = ui.save, t = TEINTES[w.id], conseil = s.suggested(); let faits = 0;
+  const s = ui.save, t = TEINTES[w.id], conseil = conseille(s); let faits = 0;
   for (let i = 1; i <= LEVELS_PER_WORLD; i++) if (s.s.levels[levelId(w.id, i)]?.st & 1) faits = i;
   return html`<div class="regle">${ic(w.rule ? 'alerte' : 'info')}<span>${w.ruleTxt}</span></div>
     <div class="chemin" style="background:${t.sol};--route:${t.route};--bord:${t.bord}">
@@ -26,18 +30,18 @@ function chemin(ui, w) {
         <path class="rt bord" d="${trace(11)}"/><path class="rt" d="${trace(11)}"/>${faits > 1 ? `<path class="rt fait" d="${trace(faits - 1)}"/>` : ''}<path class="rt tirets" d="${trace(11)}"/>`)}</svg>
       ${DECO.map(([x, y, k]) => brut(`<svg class="deco" viewBox="-20 -40 40 44" style="left:${x}%;top:${y}%" aria-hidden="true">${decor(w.id, k)}</svg>`))}
       ${PTS.map(([x, y], k) => {
-    const i = k + 1, id = levelId(w.id, i), n = s.starsOf(id), ouvert = s.levelOpen(w.id, i), boss = i === LEVELS_PER_WORLD, m = MODE_ORDER[k], ici = id === conseil, dur = s.s.hard[id];
+    const i = k + 1, id = levelId(w.id, i), n = s.starsOf(id), ouvert = s.levelOpen(w.id, i), boss = i === LEVELS_PER_WORLD, m = modeDe(ui, id, k), ici = id === conseil, dur = s.s.hard[id];
     return html`<button class="etape ${ouvert ? (n ? 'faite' : 'ouverte') : 'fermee'} ${boss ? 'boss' : ''} ${ici ? 'ici' : ''}" style="left:${x}%;top:${y}%;--i:${k}" data-a="${ouvert ? 'mission' : 'verrou'}" data-id="${id}" data-s="${ouvert ? 'tap' : 'erreur'}" aria-label="${id}, ${w.noms[k]}, ${MODES[m].nom}">
-        ${ici ? html`<span class="ici-fl">À jouer</span>` : ''}<span class="etape-rond">${ouvert ? ic(boss ? 'boss:' + w.boss : 'mode:' + m) : ic('cadenas')}</span><span class="etape-n">${i}</span>
-        ${n ? etoiles(n) : html`<span class="etape-mode">${MODES[m].nom}</span>`}${dur ? html`<i class="etape-dur ${dur > 1 ? 'c' : ''}">${ic('difficulte')}</i>` : ''}</button>`;
+        <span class="etape-rond">${ouvert ? ic(boss ? 'boss:' + w.boss : 'mode:' + m) : ic('cadenas')}</span><span class="etape-n">${i}</span>
+        ${n ? etoiles(n) : html`<span class="etape-mode">${ici ? 'À jouer' : MODES[m].nom}</span>`}${dur ? html`<i class="etape-dur ${dur > 1 ? 'c' : ''}">${ic('difficulte')}</i>` : ''}</button>`;
   })}</div>`;
 }
 
 export default {
   nav: 'carte', haut: true, racine: true,
   rendre(ui, p) {
-    p.world = Math.min(WORLDS.length, Math.max(1, +p.world || +ui.save.suggested().split('-')[0] || 1));
-    return html`<div class="mondes" data-scroll="mondes">${WORLDS.map((w) => monde(ui, w, w.id === p.world))}</div><div class="carte-bas" data-scroll="chemin">${chemin(ui, WORLDS[p.world - 1])}</div>`;
+    p.world = Math.min(WORLDS.length, Math.max(1, +p.world || +conseille(ui.save).split('-')[0] || 1));
+    return html`<div class="mondes defile" data-scroll="mondes">${WORLDS.map((w) => monde(ui, w, w.id === p.world))}</div><div class="carte-bas defile" data-scroll="chemin">${chemin(ui, WORLDS[p.world - 1])}</div>`;
   },
   apres(ui, el, p, premier) {
     const car = el.querySelector('.mondes'), bas = el.querySelector('.carte-bas'); let minuterie = 0;

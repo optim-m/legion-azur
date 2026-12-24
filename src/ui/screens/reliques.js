@@ -14,14 +14,14 @@ const COFFRE = (a, b, f) => `<svg class="cof" viewBox="0 0 240 210" aria-hidden=
   <g class="cof-couvercle"><path d="M22 98V74C22 40 44 22 72 22H168C196 22 218 40 218 74V98Z" fill="${a}"/><path d="M34 82V74C34 48 50 34 72 34H168C190 34 206 48 206 74V82Z" fill="${b}" stroke="none"/><path d="M50 25H76V98H50ZM164 25H190V98H164Z" fill="#f2b63c"/><path d="M56 30H64V95H56ZM170 30H178V95H170Z" fill="#ffe08f" stroke="none"/></g>
   <g class="cof-corps"><path d="M20 98H220V192H20Z" fill="${a}"/><path d="M23 170H217V189H23Z" fill="${f}" stroke="none"/><path d="M23 101H217V112H23Z" fill="${b}" stroke="none"/><path d="M50 98H76V192H50ZM164 98H190V192H164Z" fill="#f2b63c"/><path d="M56 101H64V189H56ZM170 101H178V189H170Z" fill="#ffe08f" stroke="none"/>
   <path d="M98 86H142V136C142 142 138 146 132 146H108C102 146 98 142 98 136Z" fill="#f2b63c"/><circle cx="120" cy="112" r="8" fill="#141a33" stroke="none"/><path d="M116 114H124V132H116Z" fill="#141a33" stroke="none"/></g></g></svg>`;
-const RAYONS = brut(`<svg class="cof-rayons" viewBox="-200 -200 400 400" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<path d="M0 0L-17 -200H17Z" transform="rotate(${i * 360 / 14})"/>`).join('')}</svg>`);
+export const rayons = (cls) => brut(`<svg class="${cls}" viewBox="-200 -200 400 400" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<path d="M0 0L-17 -200H17Z" transform="rotate(${i * 360 / 14})"/>`).join('')}</svg>`);
 
 // Révèle une relique déjà attribuée : g = { id, lvl, isNew } ou { id:null, or }.
 export function ouvrirCoffre(ui, g, { etoile, suite } = {}) {
   if (!g) return;
   const r = g.id ? parId(g.id) : null, rar = r?.r || 'l', boite = ui.elCoffre, jeton = ui.jeton, red = ui.reduit();
   boite.style.setProperty('--rar', RARETES[rar].color); boite.hidden = false; boite.className = 'la-coffre rar-' + rar;
-  boite.innerHTML = String(html`<div class="cof-scene">${RAYONS}<div class="cof-boite">${brut(etoile ? COFFRE('#0b3fbf', '#2f7bff', '#08297a') : COFFRE('#a8642f', '#d39752', '#73421c'))}</div>
+  boite.innerHTML = String(html`<div class="cof-scene">${rayons('cof-rayons')}<div class="cof-boite">${brut(etoile ? COFFRE('#0b3fbf', '#2f7bff', '#08297a') : COFFRE('#a8642f', '#d39752', '#73421c'))}</div>
     <div class="cof-eclats">${Array.from({ length: 14 }, (_, i) => html`<i style="--a:${i * 360 / 14 + (i % 3) * 9}deg;--d:${120 + (i * 37) % 90}px"></i>`)}</div>
     <div class="cof-carte" style="opacity:0"><span class="cof-rar">${r ? RUBAN[rar] : 'Trésor'}</span><span class="cof-ic">${ic(r ? 'relique:' + r.id : 'or')}</span><b>${r ? r.nom : `${nb(g.or || 0)} or`}</b>
       <p>${r ? relicDesc(r, g.lvl) : 'Toutes vos reliques sont au maximum.'}</p>${r ? html`<span class="cof-niv">${g.isNew ? 'Nouvelle relique' : `Niveau ${g.lvl}`}${pepites(g.lvl, RELIC_MAX)}</span>` : ''}</div></div>
@@ -30,8 +30,8 @@ export function ouvrirCoffre(ui, g, { etoile, suite } = {}) {
   const fin = () => { minuteries.forEach(clearTimeout); boite.hidden = true; boite.replaceChildren(); boite.onclick = null; suite?.(); };
   const reveler = (vite) => {
     if (revele || ui.jeton !== jeton) return; revele = true; minuteries.forEach(clearTimeout);
-    ui.son('deverrouille'); boite.classList.add('ouvert'); $('.cof-carte').style.opacity = 1; ok.style.visibility = 'visible'; ok.focus?.({ preventScroll: true });
-    if (red) return; const d = vite ? 0.6 : 1;
+    ui.son('deverrouille'); boite.classList.add('ouvert'); $('.cof-carte').style.opacity = 1; ok.style.visibility = 'visible';
+    if (red) { $('.cof-couvercle').style.transform = 'translateY(-46px) rotate(-13deg)'; return; } const d = vite ? 0.6 : 1;
     $('.cof-couvercle').animate([{ transform: 'none' }, { transform: 'translateY(-46px) rotate(-13deg)' }], { duration: 260 * d, easing: 'cubic-bezier(.2,.9,.3,1.3)', fill: 'forwards' });
     $('.cof-carte').animate([{ opacity: 0, transform: 'translateY(120px) scale(.2)' }, { opacity: 1, transform: 'translateY(-14px) scale(1.06)', offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 460 * d, easing: 'cubic-bezier(.2,.8,.3,1)' });
     ok.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: 620 * d });
@@ -62,7 +62,7 @@ export default {
   nav: 'reliques', haut: true, racine: true,
   rendre(ui) {
     const s = ui.save, eq = s.s.equip.relics, pret = Math.max(0, s.starChestReady()), et = s.stars() % 10, n = Object.keys(s.s.relics).length, assez = s.s.gemmes >= CHEST_COST;
-    return html`<div class="page" data-scroll="reliques">
+    return html`<div class="page defile" data-scroll="reliques">
       ${titre('Reliques portées')}
       <div class="portees">${eq.map((id, i) => { const r = id && parId(id); return html`<button class="portee ${r ? 'rar-' + r.r : 'creux'}" data-a="slot" data-slot="${i}">${ic(r ? 'relique:' + id : 'plus')}<b>${r ? r.nom : 'Emplacement libre'}</b>${r ? html`<small>${relicDesc(r, s.s.relics[id].lvl)}</small>` : ''}</button>`; })}</div>
       ${titre('Coffres')}

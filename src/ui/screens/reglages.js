@@ -18,7 +18,7 @@ async function copier(ui, code) {
 export default {
   rendre(ui) {
     const g = ui.save.s.settings, st = ui.save.s.stats, h = Math.floor((st.time || 0) / 3600), m = Math.floor((st.time || 0) % 3600 / 60);
-    return html`${enTete('Réglages')}<div class="page" data-scroll="reglages">
+    return html`${enTete('Réglages')}<div class="page defile" data-scroll="reglages">
       ${titre('Sons')}<div class="bloc">${glissiere('Effets', 'son', 'sfx', g.sfx, 0, 1, 0.05, pct)}${glissiere('Musique', 'musique', 'music', g.music, 0, 1, 0.05, pct)}</div>
       ${titre('Jeu')}<div class="bloc">${choix('Difficulté', 'difficulte', 'diff', g.diff, [['normal', 'Normal'], ['difficile', 'Difficile'], ['cauchemar', 'Cauchemar']])}${glissiere('Sensibilité', 'sensibilite', 'sens', g.sens, 0.6, 2, 0.05, fois)}${bascule('Nombres de dégâts', 'nombres', 'numbers', g.numbers)}${bascule('Secousses d’écran', 'secousse', 'shake', g.shake)}</div>
       ${titre('Image')}<div class="bloc">${choix('Qualité', 'qualite', 'quality', g.quality, [['auto', 'Auto'], ['basse', 'Basse'], ['moyenne', 'Moyenne'], ['haute', 'Haute']])}</div>

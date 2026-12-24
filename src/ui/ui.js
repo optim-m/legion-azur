@@ -1,5 +1,5 @@
 // Interface complète : menus, feuilles, messages et HUD. DOM au-dessus du canvas (voir CONTRACT.md, section UI).
-import { html, brut, ic, court, creerVignettes, mouvementReduit, dateLocale } from './util.js';
+import { html, brut, ic, court, creerVignettes, conseille, mouvementReduit, dateLocale } from './util.js';
 import { creerHud } from './hud.js';
 import { WEAPONS, WEAPON_IDS } from '../data/weapons.js';
 import { TECH } from '../data/tech.js';
@@ -25,7 +25,7 @@ export function createUI(root, app) {
   root.classList.add('la-ui');
   root.innerHTML = `<div class="la-hud" hidden></div>
     <div class="la-ecran" hidden><div class="la-haut"></div><main class="la-corps"></main><nav class="la-bas" aria-label="Menus"></nav></div>
-    <div class="la-voile" hidden><section class="la-feuille" role="dialog" aria-modal="true"></section></div>
+    <div class="la-voile" hidden><section class="la-feuille" role="dialog" aria-modal="true" tabindex="-1"></section></div>
     <div class="la-coffre" hidden></div><div class="la-toasts" aria-live="polite"></div>`;
   const $ = (s) => root.querySelector(s);
   const elHud = $('.la-hud'), elEcran = $('.la-ecran'), elHaut = $('.la-haut'), elCorps = $('.la-corps'), elBas = $('.la-bas'), elVoile = $('.la-voile'), elFeuille = $('.la-feuille'), elToasts = $('.la-toasts');
@@ -40,7 +40,7 @@ export function createUI(root, app) {
     reduit: mouvementReduit,
     show, refresh, toast, feuille: ouvrirFeuille, fermerFeuille, confirmer, secouer, bondir,
     scene(p) { try { app.menuScene?.(p); } catch { /* diorama facultatif */ } },
-    sceneEquipe(world) { const e = app.save.s.equip; ui.scene({ world: world || +String(app.save.suggested()).split('-')[0] || 1, heroId: e.hero, weaponId: e.weapons[0], count: app.save.stats().start }); },
+    sceneEquipe(world) { const e = app.save.s.equip; ui.scene({ world: world || +conseille(app.save).split('-')[0] || 1, heroId: e.hero, weaponId: e.weapons[0], count: app.save.stats().start }); },
   };
   const hud = creerHud(elHud, ui);
 
@@ -103,14 +103,14 @@ export function createUI(root, app) {
     feuille = f; elVoile.hidden = false; elEcran.inert = true; elFeuille.setAttribute('aria-label', f.titre || 'Détail');
     dessinerFeuille(true);
     if (!ui.reduit()) { elVoile.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140 }); elFeuille.animate([{ transform: f.centre ? 'scale(.92)' : 'translateY(60px)' }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.9,.3,1.15)' }); }
-    elFeuille.querySelector('.fermer')?.focus?.({ preventScroll: true });
+    elFeuille.focus({ preventScroll: true });
   }
   function dessinerFeuille(premier) {
     const m = premier ? null : elFeuille.querySelector('.feuille-corps')?.scrollTop;
     elVoile.classList.toggle('centre', !!feuille.centre);
     elFeuille.className = 'la-feuille ' + (feuille.cls || '');
     elFeuille.innerHTML = String(html`<div class="feuille-tete"><h2>${feuille.titre || ''}</h2>${feuille.sansFermer ? '' : html`<button class="btn-ic fermer" data-a="fermerFeuille" data-s="retour" aria-label="Fermer">${ic('fermer')}</button>`}</div>
-      <div class="feuille-corps">${feuille.rendre()}</div>${feuille.pied ? html`<div class="feuille-pied">${feuille.pied()}</div>` : ''}`);
+      <div class="feuille-corps defile">${feuille.rendre()}</div>${feuille.pied ? html`<div class="feuille-pied">${feuille.pied()}</div>` : ''}`);
     if (m) elFeuille.querySelector('.feuille-corps').scrollTop = m;
     vignettes.remplir(elFeuille); feuille.apres?.(elFeuille, premier);
   }
@@ -128,14 +128,14 @@ export function createUI(root, app) {
   }
 
   // --- messages brefs
-  const ICT = { ok: 'coche', erreur: 'alerte', info: 'info', or: 'or', gemme: 'gemme', etoile: 'etoile' };
+  const ICT = { ok: 'coche', erreur: 'alerte', info: 'info', or: 'or', gemme: 'gemme', etoile: 'etoile', conseil: 'conseil' };
   function toast(txt, kind = 'info') {
     while (elToasts.children.length > 1) elToasts.firstChild.remove();
     const d = document.createElement('div'); d.className = 'toast ' + (ICT[kind] ? kind : 'info');
     d.innerHTML = String(html`${ic(ICT[kind] || 'info')}<span>${txt}</span>`); elToasts.append(d);
-    const fin = () => d.remove();
-    if (ui.reduit()) { setTimeout(fin, 2600); return; }
-    d.animate([{ opacity: 0, transform: 'translateY(-14px) scale(.95)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.92 }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: 2600, easing: 'ease-out' }).onfinish = fin;
+    const fin = () => d.remove(), ms = 1700 + String(txt).length * 38; // le temps de lire
+    if (ui.reduit()) { setTimeout(fin, ms); return; }
+    d.animate([{ opacity: 0, transform: 'translateY(-14px) scale(.95)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, transform: 'none', offset: 0.92 }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: ms, easing: 'ease-out' }).onfinish = fin;
   }
   function secouer(n) { if (n && !ui.reduit()) n.animate([0, -7, 6, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 280 }); }
   function bondir(sel, cadre = root) { if (ui.reduit()) return; for (const n of cadre.querySelectorAll(sel)) n.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.09)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); }

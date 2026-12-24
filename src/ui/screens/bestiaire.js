@@ -24,7 +24,7 @@ export default {
   rendre(ui, p) {
     const v = p.vue || 'ennemis';
     return html`${enTete('Bestiaire', 'Famille, puis éléments efficaces')}<div class="segment vues">${[['ennemis', 'Ennemis'], ['boss', 'Boss']].map(([k, n]) => html`<button class="${v === k ? 'actif' : ''}" data-a="vue" data-v="${k}">${n}</button>`)}</div>
-      <div class="page" data-scroll="bestiaire-${v}"><div class="grille3">${Object.keys(v === 'boss' ? BOSSES : ENEMIES).map((id) => tuile(ui, id))}</div></div>`;
+      <div class="page defile" data-scroll="bestiaire-${v}"><div class="grille3">${Object.keys(v === 'boss' ? BOSSES : ENEMIES).map((id) => tuile(ui, id))}</div></div>`;
   },
   actions: { vue(d, b, ui) { ui.params.vue = d.v; ui.refresh(); }, bete(d, b, ui) { ficheEnnemi(ui, d.id); } },
 };

@@ -1,6 +1,6 @@
 // Armée : améliorations permanentes, choix du héros et du pouvoir tactique.
 import { html, ic, nb } from '../util.js';
-import { titre, listeHeros, listePouvoirs, boutonAchat } from '../parts.js';
+import { listeHeros, listePouvoirs, boutonAchat } from '../parts.js';
 import { acheter, essaiHeros, essaiPouvoir } from './mission.js';
 import { TECH } from '../../data/tech.js';
 import { HEROES, POWERS } from '../../data/heroes.js';
@@ -22,7 +22,7 @@ export default {
     return html`<div class="armee-haut" style="--h:${h.color}"><span class="armee-heros">${ui.vig('heros', e.hero)}</span><div><b>${h.nom}</b><small>${h.passif}</small>
         <span class="armee-stats"><span>${ic('soldat')}<b>${S.start}</b></span><span>${ic('pouvoir:' + e.power)}<b>${POWERS[e.power].nom}</b></span></span></div></div>
       <div class="segment vues" role="tablist">${VUES.map(([k, n]) => html`<button role="tab" aria-selected="${v === k ? 'true' : 'false'}" class="${v === k ? 'actif' : ''}" data-a="vue" data-v="${k}">${n}</button>`)}</div>
-      <div class="page" data-scroll="armee-${v}">${v === 'tech' ? html`<div class="liste">${TECH.map((t) => ligneTech(ui, t))}</div>` : v === 'heros' ? listeHeros(ui) : listePouvoirs(ui)}</div>`;
+      <div class="page defile" data-scroll="armee-${v}">${v === 'tech' ? html`<div class="liste">${TECH.map((t) => ligneTech(ui, t))}</div>` : v === 'heros' ? listeHeros(ui) : listePouvoirs(ui)}</div>`;
   },
   actions: {
     vue(d, b, ui) { ui.params.vue = d.v; ui.refresh(); },

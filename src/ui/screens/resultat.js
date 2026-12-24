@@ -1,7 +1,6 @@
 // Résultat : étoiles qui claquent une à une, compteur d'or, déblocages, coffre ; ou défaite avec un conseil utile.
 import { html, ic, nb, duree } from '../util.js';
-import { titre, prix } from '../parts.js';
-import { ouvrirCoffre } from './reliques.js';
+import { ouvrirCoffre, rayons } from './reliques.js';
 import { TEINTES } from '../scenes.js';
 
 const special = (id) => id === 'infini' || String(id).startsWith('defi-');
@@ -18,25 +17,24 @@ export default {
     const inf = level.id === 'infini', spe = special(level.id), et = r.stars || [], gagne = r.win || inf;
     const suivant = !spe && r.win && level.world ? ui.save.nextLevel(level.world, level.index) : null, moral = ui.save.morale(level.id);
     const gains = html`<div class="gains"><span class="gain">${ic('or')}<b data-compte="${Math.round(w.gold ?? r.gold ?? 0)}">0</b></span>${w.gems ? html`<span class="gain">${ic('gemme')}<b data-compte="${w.gems}">0</b></span>` : ''}</div>`;
-    const plus = html`${w.chest ? html`<button class="butin" data-a="coffre" data-s="ok">${ic('coffre')}<span><small>${level.index === 12 ? 'Butin du boss' : 'Butin du niveau'}</small><b>Ouvrir le coffre</b></span>${ic('avant')}</button>` : ''}${(w.unlocks || []).map((u) => deblocage(ui, u))}`;
-    return html`<div class="res ${gagne ? 'gagne' : 'perdu'}"><div class="res-corps" data-scroll="res">
-      <div class="res-ruban"><h1>${inf ? 'Fin de la vague' : r.win ? 'Victoire' : 'Défaite'}</h1><p>${level.nom || ''}</p></div>
-      ${gagne && !inf ? html`<div class="res-etoiles" role="img" aria-label="${et.filter(Boolean).length} étoiles sur 3">${[0, 1, 2].map((i) => html`<span class="res-et e${i}">${ic('etoilevide')}${et[i] ? html`<span class="res-pleine">${ic('etoile')}</span>` : ''}</span>`)}</div>
+    const plus = html`${w.chest ? html`<button class="butin" data-a="coffre" data-s="ok">${ic('coffre')}<span><small>${level.index === 12 ? 'Butin du boss' : 'Butin du niveau'}</small><b>Ouvrir le coffre</b></span>${ic('avant')}</button>` : ''}${w.unlocks?.length ? html`<div class="debloques n${Math.min(2, w.unlocks.length)}">${w.unlocks.map((u) => deblocage(ui, u))}</div>` : ''}`;
+    return html`<div class="res ${gagne ? 'gagne' : 'perdu'}"><div class="res-corps defile" data-scroll="res">
+      <div class="res-ruban"><h1>${inf ? 'Fin du combat' : r.win ? 'Victoire' : 'Défaite'}</h1><p>${level.nom || ''}</p></div>
+      ${gagne && !inf ? html`<div class="res-etoiles" role="img" aria-label="${et.filter(Boolean).length} étoiles sur 3">${rayons('res-rayons')}${[0, 1, 2].map((i) => html`<span class="res-et e${i}">${ic('etoilevide')}${et[i] ? html`<span class="res-pleine">${ic('etoile')}</span>` : ''}</span>`)}</div>
         <ul class="objectifs">${(level.objectives || []).map((o, i) => html`<li class="${et[i] ? 'fait' : ''}">${ic(et[i] ? 'coche' : 'moins')}<span>${o.txt}</span>${w.newStars?.[i] ? html`<em>${ic('gemme')}3</em>` : ''}</li>`)}</ul>` : ''}
       ${inf ? html`<div class="res-score"><small>Vague ${nb(r.wave)}</small><b data-compte="${r.score || 0}">0</b>${w.record ? html`<em>Nouveau record</em>` : ''}</div>` : ''}
       ${gagne ? '' : html`<div class="res-cause">${ic('pertes')}<p><b>${r.cause || 'L’escouade est tombée.'}</b></p></div>
         <div class="res-tip">${ic('conseil')}<p>${r.tip || 'Essayez une arme mieux adaptée aux ennemis de ce niveau.'}</p></div>${moral > 0 ? html`<div class="mut moral"><span>${ic('morale')}</span><p><b>Moral renforcé : +${nb(Math.round(moral * 100))} %</b> au prochain essai.</p></div>` : ''}`}
       ${gains}${plus}${chiffres(r)}</div>
       <div class="res-pied">${gagne && !inf ? html`${suivant ? html`<button class="btn or geant" data-a="suivant" data-s="ok"><span>Niveau suivant</span>${ic('suivant')}</button>` : html`<button class="btn or geant" data-a="carte" data-s="ok">${ic('carte')}<span>${spe ? 'Terminer' : 'Retour à la carte'}</span></button>`}
-          <div class="duo"><button class="btn bleu" data-a="rejouer">${ic('rejouer')}<span>Rejouer</span></button>${suivant ? html`<button class="btn bleu" data-a="carte">${ic('carte')}<span>Carte</span></button>` : html`<button class="btn bleu" data-a="equipement">${ic('arsenal')}<span>Équipement</span></button>`}</div>`
-        : html`<button class="btn or geant" data-a="rejouer" data-s="ok">${ic('rejouer')}<span>${inf ? 'Rejouer' : 'Réessayer'}</span></button><div class="duo"><button class="btn bleu" data-a="equipement">${ic('arsenal')}<span>Équipement</span></button><button class="btn bleu" data-a="carte">${ic('carte')}<span>Carte</span></button></div>`}</div></div>`;
+          <div class="duo"><button class="btn bleu" data-a="rejouer" data-s="">${ic('rejouer')}<span>Rejouer</span></button>${suivant ? html`<button class="btn bleu" data-a="carte">${ic('carte')}<span>Carte</span></button>` : html`<button class="btn bleu" data-a="equipement">${ic('arsenal')}<span>Équipement</span></button>`}</div>`
+        : html`<button class="btn or geant" data-a="rejouer" data-s="">${ic('rejouer')}<span>${inf ? 'Rejouer' : 'Réessayer'}</span></button><div class="duo"><button class="btn bleu" data-a="equipement">${ic('arsenal')}<span>Équipement</span></button><button class="btn bleu" data-a="carte">${ic('carte')}<span>Carte</span></button></div>`}</div></div>`;
   },
   apres(ui, el, p, premier) {
     const comptes = [...el.querySelectorAll('[data-compte]')], poser = (n, k) => { n.textContent = nb(Math.round(+n.dataset.compte * k)); };
     const pleines = [...el.querySelectorAll('.res-pleine')];
     if (!premier || ui.reduit()) { comptes.forEach((n) => poser(n, 1)); return null; }
     const min = []; let raf = 0; const apresMs = (f, ms) => min.push(setTimeout(f, ms));
-    ui.son(p.result?.win ? 'gagne' : p.level?.id === 'infini' ? 'ok' : 'perdu');
     // Étoiles : chacune tombe et claque, le panneau encaisse le choc.
     const base = 420, pas = 380; let ordre = 0;
     for (const n of pleines) {
@@ -57,7 +55,7 @@ export default {
     suivant(d, b, ui) { const j = ui.jeton; ui.app.next(); if (ui.jeton === j) ui.show(null); },
     rejouer(d, b, ui) { const j = ui.jeton; ui.app.retry(); if (ui.jeton === j) ui.show(null); },
     carte(d, b, ui) { const j = ui.jeton, l = ui.params.level; ui.app.quit(); if (ui.jeton === j) ui.show(special(l?.id) ? 'defis' : 'carte', { world: l?.world }); },
-    equipement(d, b, ui) { const id = ui.params.level?.id; ui.app.quit(); ui.show('carte', { world: ui.params.level?.world }); ui.show('mission', { id }); },
+    equipement(d, b, ui) { const { id, world } = ui.params.level || {}, j = ui.jeton; ui.app.quit(); if (ui.jeton === j) ui.show('carte', { world }); ui.show('mission', { id }); },
     coffre(d, b, ui) { const g = ui.params.reward?.chest; if (!g) return; ui.params.reward = { ...ui.params.reward, chest: null }; ouvrirCoffre(ui, g, { suite: () => ui.refresh() }); },
   },
 };

@@ -27,24 +27,28 @@ export function createAudio(options = {}) {
   // ---------- Graphe : effets et musique → limiteur → arrondi final ----------
   function construire(c) {
     ctx = c; fab.ctx = c; const G = (v = 1) => { const g = c.createGain(); g.gain.value = v; return g; };
-    N = { maitre: G(1.0), sfx: G(0), sfxH: G(1), sfxEnvoi: G(0.3), mus: G(0), musRev: G(0), rev: null, retour: G(0.55), voile: c.createBiquadFilter(), lim: c.createDynamicsCompressor(), doux: c.createWaveShaper() };
+    N = { maitre: G(1.0), sfx: G(0), sfxH: G(1), sfxEnvoi: G(0.3), mus: G(0), musRev: G(0), rev: null, retour: G(0.55), voile: c.createBiquadFilter(), air: c.createBiquadFilter(), lim: c.createDynamicsCompressor(), doux: c.createWaveShaper() };
     N.voile.type = 'lowpass'; N.voile.frequency.value = 18000; N.voile.Q.value = 0.3;
+    N.air.type = 'highshelf'; N.air.frequency.value = 2600; N.air.gain.value = 3.5; // présence sur petit haut-parleur
     const L = N.lim; L.threshold.value = -9; L.knee.value = 8; L.ratio.value = 8; L.attack.value = 0.003; L.release.value = 0.16;
     const n = 1025, T = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * 1.0, a = Math.abs(x); T[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27)); } N.doux.curve = T;
-    N.sfxH.connect(N.sfx); N.sfxH.connect(N.sfxEnvoi); N.sfx.connect(N.maitre); N.mus.connect(N.voile); N.voile.connect(N.maitre);
+    N.sfxH.connect(N.sfx); N.sfxH.connect(N.sfxEnvoi); N.sfx.connect(N.maitre); N.mus.connect(N.air); N.air.connect(N.voile); N.voile.connect(N.maitre);
     N.maitre.connect(L); L.connect(N.doux); N.doux.connect(c.destination);
-    try { // réverbération commune, calculée une fois
-      const R = c.createConvolver(), ir = reponseSalle(c.sampleRate, 1.9), b = c.createBuffer(2, ir[0].length, c.sampleRate); R.normalize = false;
-      for (let i = 0; i < 2; i++) b.getChannelData(i).set(ir[i]); R.buffer = b; N.rev = R; N.sfxEnvoi.connect(R); N.musRev.connect(R); R.connect(N.retour); N.retour.connect(N.maitre);
-    } catch { /* sans réverbération */ }
+    fab.demander('salle' + c.sampleRate, () => ({ ch: reponseSalle(c.sampleRate, 1.9), sr: c.sampleRate }), 2); salle();
     voix = new Voix(c, N.sfx, N.sfxH); continus = { flammes: new Continu(c, N.sfx), laser: new Continu(c, N.sfx) }; mus.brancher(c, N.mus, N.musRev);
+    dernier.clear(); for (const g in jetons) jetons[g].t = 0; esqFin = 0; tMort = tTesla = tics.t = suite.etoile.t = suite.compteur.t = -9; // l'horloge repart de zéro
     volumes(0); demanderPiste();
   }
-  const gMus = () => courbe(vMus) * 0.92 * (enPause ? 0.45 : 1);
+  /** Réverbération commune : branchée dès que sa réponse est calculée. */
+  function salle() {
+    const S = !N.rev && fab.prendre('salle' + ctx.sampleRate); if (!S) return;
+    try { const R = ctx.createConvolver(); R.normalize = false; R.buffer = S.buf; N.sfxEnvoi.connect(R); N.musRev.connect(R); R.connect(N.retour); N.retour.connect(N.maitre); N.rev = R; } catch { N.rev = N.retour; /* sans réverbération */ }
+  }
+  const gMus = () => courbe(vMus) * 0.82 * (enPause ? 0.45 : 1);
   function volumes(tau = 0.05) {
     if (!ctx) return; const t = maintenant();
-    const regler = (p, v) => { p.cancelScheduledValues(t); if (tau) p.setTargetAtTime(v, t, tau); else p.setValueAtTime(v, t); };
-    regler(N.sfx.gain, courbe(vSfx) * 1.25); N.sfxEnvoi.gain.value = 0.3 * courbe(vSfx) * 1.25; regler(N.mus.gain, gMus()); regler(N.musRev.gain, gMus()); regler(N.voile.frequency, enPause ? 750 : 18000);
+    const poser = (p, v) => { p.cancelScheduledValues(t); if (tau) p.setTargetAtTime(v, t, tau); else p.setValueAtTime(v, t); };
+    poser(N.sfx.gain, courbe(vSfx) * 1.55); N.sfxEnvoi.gain.value = 0.3 * courbe(vSfx) * 1.55; poser(N.mus.gain, gMus()); poser(N.musRev.gain, gMus()); poser(N.voile.frequency, enPause ? 750 : 18000);
   }
   /** Baisse la musique à k pendant « tenue » secondes pour laisser passer un grand moment. */
   let esqFin = 0, esqK = 1;
@@ -54,7 +58,7 @@ export function createAudio(options = {}) {
   }
 
   // ---------- Lecture d'un effet ----------
-  const son = (k, prio) => { if (!fab.pret('e:' + k)) { if (EFFETS[k]) fab.demander('e:' + k, EFFETS[k], prio); return null; } return fab.prendre('e:' + k); };
+  const son = (k, prio) => { const c = 'e:' + k; if (!fab.pret(c) && EFFETS[k]) fab.demander(c, EFFETS[k], prio); return fab.prendre(c); }; // null si pas encore rendu
   const audible = () => ctx && vSfx > 0 && !cachee && (test || ctx.state === 'running' || performance.now() - ouvertLe < 400);
   /** nom : entrée de MIX ; cle : échantillon (par défaut le même nom). Rend true si le son part vraiment. */
   function jouer(nom, { vol = 1, taux = 1, pan = 0, cle = nom, retard = 0 } = {}) {
@@ -81,7 +85,7 @@ export function createAudio(options = {}) {
     switch (e.e) {
       case 'tir': {
         const n = Math.max(1, e.n || 1), force = 0.62 + 0.38 * Math.min(1, Math.log2(n) / 3.6), w = e.w;
-        if (continus[w]) { const S = son('boucle_' + w, 1); if (S && audible()) continus[w].tenir(S, t, MIX['boucle_' + w].v * force, w === 'laser' ? degre(0) * (degre(0) > 1.2 ? 0.5 : 1) : 0.94 + force * 0.1); break; }
+        if (continus[w]) { const S = son('boucle_' + w, 1); if (S && audible()) continus[w].tenir(S, t, MIX['boucle_' + w].v * force, w === 'laser' ? Math.pow(2, ((((mus.tonalite?.tonique ?? 0) + 15) % 12) - 6) / 12) : 0.94 + force * 0.1); break; }
         if (w === 'tesla') tTesla = t;
         if (MIX['tir_' + w]) jouer('tir_' + w, { cle: `tir_${w}_${n >= 6 ? 1 : 0}`, vol: force, pan: pan(e.x) * 0.5 }); break; }
       case 'rail': jouer('tir_rail', { cle: 'tir_rail_1', pan: pan(e.x) * 0.5 }); break;
@@ -93,14 +97,14 @@ export function createAudio(options = {}) {
         if (e.boss) break; const l = loin(e.z), p = pan(e.x);
         if (e.elite) { jouer('mort_elite', { vol: l, pan: p }); const m = MATIERE[e.type]; if (m && m !== 'mort_chair') jouer(m, { vol: l, pan: p, retard: 0.03 }); break; }
         comboLocal = t - tMort < 1.6 ? comboLocal + 1 : 0; tMort = t; const c = sim?.stats?.combo ?? comboLocal; // la gamme monte avec le combo, puis scintille en haut
-        const i = c < 40 ? Math.floor(c / 4) : 7 + ((c * 3) % 4); if (jouer('pop', { cle: c & 1 ? 'pop_1' : 'pop_0', taux: degre(i + (alea() < 0.3 ? 1 : 0), -1) * (i < 3 ? 1.0 : 1), vol: l * (0.86 + alea() * 0.14), pan: p })) { const m = MATIERE[e.type] || 'mort_chair'; jouer(m, { vol: l * 0.9, pan: p }); } break; }
+        const i = c < 40 ? Math.floor(c / 4) : 7 + ((c * 3) % 4); if (jouer('pop', { cle: c & 1 ? 'pop_1' : 'pop_0', taux: degre(i + (alea() < 0.3 ? 1 : 0), -1), vol: l * (0.86 + alea() * 0.14), pan: p })) { const m = MATIERE[e.type] || 'mort_chair'; jouer(m, { vol: l * 0.9, pan: p }); } break; }
       case 'eclair': if (t - tTesla > 0.35) jouer('eclair', { vol: 0.8 }); break;
       case 'explosion': {
         const l = loin(e.z), p = pan(e.x); if (e.el === 'givre') { jouer('gelbrise', { vol: l, pan: p }); break; }
         if (e.big) jouer('explosion_g', { vol: Math.max(0.7, l), pan: p * 0.6 }); else if ((e.r || 1) > 1.5) jouer('explosion', { vol: l, pan: p, taux: borne(2.1 / (e.r + 0.4), 0.8, 1.1) }); else jouer('explosion_p', { vol: l * borne(0.55 + (e.r || 1) * 0.3, 0.6, 1), pan: p }); break; }
       case 'gelbrise': jouer('gelbrise', { vol: loin(e.z), pan: pan(e.x) }); break;
       case 'perte': { const n = e.n || 1, p = pan(e.x); if (e.cause === 'vide') jouer('chute', { pan: p }); if (n >= 12) jouer('perte_g', { pan: p, vol: borne(0.8 + n / 200, 0.8, 1.1) }); else if (e.cause === 'piege') jouer('perte_piege', { pan: p, vol: 0.65 + Math.min(0.35, n * 0.05) }); else if (e.cause !== 'porte') jouer('perte', { pan: p, vol: 0.55 + Math.min(0.45, n * 0.06), taux: 1.06 - Math.min(0.2, n * 0.018) }); break; }
-      case 'gain': { const n = e.n || 1; if (n < 3) { jouer('gain', { cle: 'gain_1', vol: 0.5, taux: voisinMajeur() * 1.0, pan: pan(e.x) }); break; } jouer('gain', { cle: n < 10 ? 'gain_1' : n < 30 ? 'gain_2' : n < 100 ? 'gain_3' : 'gain_4', taux: voisinMajeur(), vol: 0.85 + Math.min(0.25, n / 600), pan: pan(e.x) * 0.5, retard: e.cause === 'porte' ? 0.09 : 0 }); break; }
+      case 'gain': { const n = e.n || 1; if (n < 3) { jouer('gain', { cle: 'gain_1', vol: 0.5, taux: voisinMajeur(), pan: pan(e.x) }); break; } jouer('gain', { cle: n < 10 ? 'gain_1' : n < 30 ? 'gain_2' : n < 100 ? 'gain_3' : 'gain_4', taux: voisinMajeur(), vol: 0.85 + Math.min(0.25, n / 600), pan: pan(e.x) * 0.5, retard: e.cause === 'porte' ? 0.09 : 0 }); break; }
       case 'porte': jouer(!e.good ? 'porte_mauvaise' : e.op === 'x' || e.op === 'buff' ? 'porte_multi' : 'porte_bonne', { taux: e.good ? voisinMajeur() : 1, pan: pan(e.x) * 0.5 }); break;
       case 'portegrandit': { if (tics.id !== e.id || t - tics.t > 1.5) { tics.id = e.id; tics.n = 0; } if (jouer('porte_tic', { taux: degre(Math.min(12, tics.n), -1), vol: 0.75 + Math.min(0.25, tics.n * 0.03), pan: pan(e.x) })) tics.n++; tics.t = t; break; }
       case 'barilcasse': { jouer('baril', { vol: Math.max(0.75, loin(e.z)), pan: pan(e.x) }); const c = e.content && e.content.t; if (c === 'or') jouer('tresor', { retard: 0.1, pan: pan(e.x) }); else if (c === 'soin') jouer('coeur', { retard: 0.12 }); else if (c === 'pouvoir') jouer('coeur', { retard: 0.12, taux: 1.2 }); break; }
@@ -151,6 +155,7 @@ export function createAudio(options = {}) {
   // ---------- Battement : musique d'avance, armes continues, santé du contexte ----------
   function battre(horizon = HORIZON) {
     if (!ctx) return; const t = maintenant(); if (!test && ctx.state !== 'running') return;
+    if (!N.rev) salle();
     mus.battre(t, horizon); continus.flammes.veiller(t); continus.laser.veiller(t);
     if (test) return;
     const p = performance.now(); if (ctx.currentTime !== ctPrec) { ctPrec = ctx.currentTime; tFige = p; malade = 0; }

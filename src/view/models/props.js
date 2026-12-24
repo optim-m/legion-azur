@@ -161,6 +161,8 @@ export class Atelier extends Kit {
     for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * e, p.getY(i) + n.getY(i) * e, p.getZ(i) + n.getZ(i) * e);
     const pb = o.paintB || o.paint; return this.add(g, { shade: [1, 1], ...o, c: o.cb || o.c, paint: pb && ((c, i) => { i.u = 1 - i.u; pb(c, i); }) });
   }
+  // Lame ou volume fermé donné par ses sections (anneaux de points)
+  drapLame(rows, o = {}) { return this.add(grille(rows.map((r) => r.map(v3)), { cos: o.cos ?? 0.9 }), { shade: [1, 1], ...o }); }
   // Plaque découpée à bords biseautés, centrée en z
   plaque(pts, ep, bis, o = {}) {
     const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: ep - 2 * bis, bevelEnabled: bis > 0, bevelThickness: bis, bevelSize: bis, bevelOffset: -bis, bevelSegments: 1, curveSegments: 6 });
@@ -168,8 +170,8 @@ export class Atelier extends Kit {
   }
   // Rivet (tête bombée) dont l'axe est y local
   rivet(r, o) { return this.tour([[r, 0], [r * 0.72, r * 0.55], [0, r * 0.75]], 5, { c: P.acier, ...o }); }
-  // Occlusion ambiante cuite : grille de voxels + rayons courts. o : {res, force, sol}
-  ao({ res = 40, force = 0.75, sol = true } = {}) {
+  // Occlusion ambiante cuite : grille de voxels + rayons courts. o : {res, force, sol, mini}
+  ao({ res = 40, force = 0.75, sol = true, mini = 0 } = {}) {
     const p = this.pos, n = this.nor, mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
     for (let i = 0; i < p.length; i++) { const k = i % 3; if (p[i] < mn[k]) mn[k] = p[i]; if (p[i] > mx[k]) mx[k] = p[i]; }
     const cell = Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) / res, D = [0, 1, 2].map((k) => Math.ceil((mx[k] - mn[k]) / cell) + 2), G = new Uint8Array(D[0] * D[1] * D[2]);
@@ -185,7 +187,7 @@ export class Atelier extends Kit {
       let occ = 0, tot = 0;
       for (const d of DIRS) { const c = d[0] * n[i] + d[1] * n[i + 1] + d[2] * n[i + 2]; if (c < 0.34) continue; tot += c;
         for (let k = 0; k < L.length; k++) { const r = L[k] * cell, y = p[i + 1] + d[1] * r; const q = id(p[i] + d[0] * r, y, p[i + 2] + d[2] * r); if ((q >= 0 && G[q]) || (sol && y < -0.01)) { occ += c * (1 - k * 0.17); break; } } }
-      const f = 1 - force * (tot ? occ / tot : 0); this.col[i] *= f * (0.5 + 0.5 * f); this.col[i + 1] *= f * (0.45 + 0.55 * f); this.col[i + 2] *= f * (0.45 + 0.55 * f); // ombre un peu chaude
+      const f = Math.max(mini, 1 - force * (tot ? occ / tot : 0)); this.col[i] *= f * (0.5 + 0.5 * f); this.col[i + 1] *= f * (0.45 + 0.55 * f); this.col[i + 2] *= f * (0.45 + 0.55 * f); // ombre un peu chaude
     }
     return this;
   }
@@ -248,7 +250,7 @@ const ARMES = {
   },
   roquette(a) {
     a.tourz([[0.12, 0], [0.09, 0.1], [0.086, 0.62], [0.104, 0.64], [0.104, 0.7], [0.08, 0.7]], 10, { y: 0.06, z: 0.42, c: P.azur, paint: (c, i) => { if (i.t < 0.3 || i.t > 0.5) lerpTo(c, P.fer, 0.92); } });
-    a.tourz([[0.115, 0], [0.04, 0.1], [0, 0.1]].map(([r, d]) => [r, d]), 10, { y: 0.06, z: 0.418, c: '#101218', sy: 0.2, rx: 0 });
+    a.tourz([[0, 0.0], [0.116, 0.0]], 10, { y: 0.06, z: 0.418, c: '#101218' }); // culasse sombre
     bague(a, 0.1, 0.045, 0.24, 0.06, 10); bague(a, 0.098, 0.045, -0.1, 0.06, 10);
     a.tourz([[0.05, 0], [0.062, 0.05], [0.092, 0.1], [0.092, 0.15], [0.06, 0.25], [0.018, 0.32], [0, 0.325]], 10, { y: 0.06, z: -0.24, c: P.carmin, paint: (c, i) => { if (i.t > 0.8) lerpTo(c, '#ffe7c0', 0.9); else if (i.t < 0.3) lerpTo(c, '#7c1019', 0.7); } });
     a.box(0.07, 0.07, 0.22, { y: -0.045, z: 0.06, c: P.fer }); poignee(a, 0.13, -0.06); poignee(a, -0.05, -0.05); a.box(0.06, 0.1, 0.12, { y: -0.05, z: 0.3, c: P.cuir });
@@ -274,7 +276,7 @@ const ARMES = {
   tesla(a) {
     const pr = []; for (let i = 0; i < 5; i++) { const r = 0.125 - i * 0.013, z = i * 0.07; pr.push([r * 0.55, z], [r, z + 0.035]); } pr.push([0.03, 0.35], [0.03, 0.42]);
     a.tourz(pr, 8, { y: 0.05, z: 0.05, c: '#ff9a55', cos: 0.55, paint: (c, i) => { if (Math.round(i.t * 11) % 2 === 0) lerpTo(c, '#5a2412', 0.85); } });
-    a.sph(0.092, 8, 6, { y: 0.05, z: -0.42, c: '#a9bcff', ...vif(1.55) }); bague(a, 0.115, 0.04, -0.31, 0.05);
+    a.sph(0.092, 8, 5, { y: 0.05, z: -0.42, c: '#a9bcff', ...vif(1.55) }); bague(a, 0.115, 0.04, -0.31, 0.05);
     a.tourz([[0, 0], [0.09, 0], [0.125, 0.03], [0.125, 0.18], [0.09, 0.21], [0.07, 0.21]], 9, { y: 0.05, z: 0.27, c: P.azur, paint: (c, i) => { if (i.t > 0.7) lerpTo(c, P.laiton, 0.9); } });
     a.box(0.08, 0.1, 0.16, { y: -0.01, z: 0.35, c: P.fer }); poignee(a, 0.24, -0.06);
     a.deux(() => { a.tube([[0.1, 0.05, 0.2], [0.185, 0.05, 0.0], [0.13, 0.05, -0.36]], [0.022, 0.02, 0.006], 4, { seg: 4, c: P.laiton, capA: false, capB: false }); a.add(new THREE.OctahedronGeometry(0.03), { flat: true, x: 0.13, y: 0.05, z: -0.37, c: '#dfe6ff', ...LUM }); });
@@ -373,7 +375,9 @@ function roue(a, n, R, r0, ep, r1, o = {}) {
 
 /* ------------------------------------------------------------------ Accessoires */
 
-const LARG = 10; // les barricades sont dessinées pour une piste de 10 de large puis ramenées à une largeur de 1
+const LARG = 10; // barricades et arche : dessinées pour une piste de 10 de large, ramenées à une largeur de 1
+const facade = (a) => { a.scaled(1 / LARG, 1, 1); a.push(0, 0, 0, 0, Math.PI, 0); }; // dessinées face à -z, retournées : le joueur les voit du côté +z
+const finFacade = (a, res) => { a.pop(); a.pop(); a.resAo = res; };
 
 const PROPS = {
   // Gros tonneau couché : axe x, rayon 1 au ventre, longueur 2
@@ -381,7 +385,7 @@ const PROPS = {
     const R = (x) => 0.8 + 0.2 * Math.cos(x * 1.45) ** 1.1 - 0.024, N = 14, X = [-1, -0.7, -0.36, 0, 0.36, 0.7, 1];
     a.push(0, 0, 0, 0, 0, -Math.PI / 2);
     for (let i = 0; i < N; i++) { const a0 = i / N * TAU, w = TAU / N, d = 0.065, tint = h1(i * 7.7), rows = X.map((x) => [[0, -0.04], [d, 0], [1 - d, 0], [1, -0.04]].map(([f, e]) => { const t = a0 + w * f, r = R(x) + e; return V(Math.cos(t) * r, x, Math.sin(t) * r); }));
-      a.add(grille(rows, { ferme: false, cos: 0.35 }), { shade: [1, 1], c: mix('#b06d24', '#dba34c', 0.2 + tint * 0.65), paint: (c, k) => { const j = Math.round(k.t * 6); c.multiplyScalar(0.95 + 0.1 * h1(i * 13.1 + j * 3.7) + 0.12 * (h1(i * 5.3 + Math.round(k.u * 3) * 9.1) - 0.5)); if (k.t < 0.01 || k.t > 0.99) c.multiplyScalar(0.8); if (k.u < 0.01 || k.u > 0.99) lerpTo(c, '#3a1a08', 0.78); } }); }
+      a.add(grille(rows, { ferme: false, cos: 0.35 }), { shade: [1, 1], c: mix('#c07f30', '#f0bb5e', 0.2 + tint * 0.7), paint: (c, k) => { const j = Math.round(k.t * 6); c.multiplyScalar(0.95 + 0.1 * h1(i * 13.1 + j * 3.7) + 0.12 * (h1(i * 5.3 + Math.round(k.u * 3) * 9.1) - 0.5)); if (k.t < 0.01 || k.t > 0.99) c.multiplyScalar(0.8); if (k.u < 0.01 || k.u > 0.99) lerpTo(c, '#4a230c', 0.76); } }); }
     // cerclages
     for (const [x, w] of [[-0.88, 0.17], [-0.36, 0.15], [0.36, 0.15], [0.88, 0.17]]) { const r0 = R(x - w / 2), r1 = R(x + w / 2);
       a.tour([[r0 - 0.03, x - w / 2], [r0 + 0.042, x - w / 2 + 0.012], [r1 + 0.042, x + w / 2 - 0.012], [r1 - 0.03, x + w / 2]], 20, { c: '#6b7483', cos: 0.8, paint: (c, k) => { if (k.t < 0.01 || k.t > 0.99) lerpTo(c, P.noir, 0.6); else c.multiplyScalar(0.85 + 0.3 * h1(Math.round(k.u * 20) * 1.7 + x)); } });
@@ -390,7 +394,7 @@ const PROPS = {
     for (const s of [-1, 1]) { a.push(0, 0, 0, s > 0 ? 0 : Math.PI, 0, 0);
       a.tour([[R(1) - 0.004, 1], [R(1) - 0.13, 1.0], [R(1) - 0.15, 0.88], [0, 0.875]], N, { off: 0, c: '#a5682a', paint: (c, k) => { if (k.t > 0.5) c.multiplyScalar(0.3); } });
       const r = R(1) - 0.145, M = 5; for (let j = 0; j < M; j++) { const y0 = -r + 2 * r * j / M, y1 = -r + 2 * r * (j + 1) / M, B = new Brut(), pts = [], n = V(0, 1, 0), g = 0.008; for (let q = 0; q <= 2; q++) { const y = y0 + g + (y1 - y0 - 2 * g) * q / 2; pts.push(V(Math.sqrt(Math.max(0, r * r - y * y)), 0.885, y)); } for (let q = 2; q >= 0; q--) { const y = y0 + g + (y1 - y0 - 2 * g) * q / 2; pts.push(V(-Math.sqrt(Math.max(0, r * r - y * y)), 0.885, y)); }
-        for (let q = 1; q < 5; q++) B.tri(pts[0], n, pts[q], n, pts[q + 1], n); a.add(B.geo(), { shade: [1, 1], c: mix('#9a5b22', '#c98a3e', h1(j * 3.3 + s)) }); }
+        for (let q = 1; q < 5; q++) B.tri(pts[0], n, pts[q], n, pts[q + 1], n); a.add(B.geo(), { shade: [1, 1], c: mix('#b0702e', '#dba04e', h1(j * 3.3 + s)) }); }
       a.rbox(0.13, 0.05, 1.12, 0.015, { y: 0.9, c: '#7a4719' }); a.pop(); }
     a.pop(); a.sansAo = true;
   },
@@ -461,7 +465,7 @@ const PROPS = {
   },
   // Bloc de muret 1×1×1 : pierres appareillées, à répéter selon z (ou x)
   muret(a) {
-    const st = (w, h, d, x, y, z, c, g) => { const b = 0.05, X = w / 2, Z = d / 2; a.loft([[-h / 2, X - b, Z - b, 0, 0, 14], [-h / 2 + b, X, Z, 0, 0, 14], [h / 2 - b, X, Z, 0, 0, 14], [h / 2, X - b * 1.2, Z - b * 1.2, 0, 0, 14]], 12, { x, y, z, c, flat: true, bosse: 0.03, graine: g, paint: (k, i) => { k.multiplyScalar(0.93 + 0.12 * h3(i.nx, i.ny, i.nz + g)); if (i.y < 0.05) k.multiplyScalar(0.75); if (i.ny > 0.7) lerpTo(k, '#fff3da', 0.3); } }); };
+    const st = (w, h, d, x, y, z, c, g) => { const b = 0.05, X = w / 2, Z = d / 2; a.loft([[-h / 2, X - b, Z - b, 0, 0, 14], [-h / 2 + b, X, Z, 0, 0, 14], [h / 2 - b, X, Z, 0, 0, 14], [h / 2, X - b * 1.2, Z - b * 1.2, 0, 0, 14]], 8, { x, y, z, c, flat: true, bosse: 0.03, graine: g, paint: (k, i) => { k.multiplyScalar(0.93 + 0.12 * h3(i.nx, i.ny, i.nz + g)); if (i.y < 0.05) k.multiplyScalar(0.75); if (i.ny > 0.7) lerpTo(k, '#fff3da', 0.3); } }); };
     st(0.96, 0.5, 0.62, 0, 0.25, -0.19, '#d0c2a4', 1); st(0.95, 0.5, 0.37, 0, 0.25, 0.315, '#bfae8d', 2); // assise
     st(0.97, 0.34, 0.4, 0.0, 0.66, -0.3, '#c6b796', 3); st(0.96, 0.34, 0.59, 0, 0.66, 0.205, '#d9cbae', 4);
     st(1.0, 0.2, 0.52, 0, 0.9, -0.24, '#e3d7bd', 5); st(1.0, 0.19, 0.48, 0, 0.895, 0.26, '#d6c8a9', 6); // couverte
@@ -469,18 +473,18 @@ const PROPS = {
   },
   // Palissade ferrée : dessinée pour 10 de large, ramenée à 1 ; 2.3 de haut
   barricade(a) {
-    a.scaled(1 / LARG, 1, 1); const n = 20;
-    for (let i = 0; i < n; i++) { const x = -4.75 + i * 0.5, porte = i >= 6 && i < 14, h = (porte ? 1.95 : 1.7) + h1(i * 4.1) * 0.26, r = 0.25, c = mix('#7d4a20', '#b97c3a', h1(i * 9.7));
+    facade(a); const n = 20;
+    for (let i = 0; i < n; i++) { const x = -4.75 + i * 0.5, porte = i >= 6 && i < 14, h = (porte ? 1.95 : 1.7) + h1(i * 4.1) * 0.26, r = 0.25, c = mix('#a2672f', '#d9a055', h1(i * 9.7));
       a.tour([[r * 0.97, 0], [r, 0.5], [r * 0.96, h - 0.3], [r * 0.7, h - 0.22], [0, h + 0.1]], 7, { x, z: (h1(i * 2.2) - 0.5) * 0.07, ry: h1(i) * 3, c, cos: 0.8, paint: (k, q) => { k.multiplyScalar(0.8 + 0.4 * h1(Math.round(q.u * 7) % 7 * 3.1 + i)); if (q.y > h - 0.25) lerpTo(k, '#e9c48c', 0.75); if (q.y < 0.1) k.multiplyScalar(0.55); } }); }
     for (const z of [-0.29, 0.29]) { for (const y of [0.5, 1.35]) { a.rbox(10, 0.2, 0.09, 0.025, { y, z, c: '#59616f', paint: metalVieux }); if (z < 0) for (let i = 0; i < 10; i++) { a.push(-4.5 + i, y, z - 0.045, -Math.PI / 2); a.rivet(0.07, { c: '#c0cad6' }); a.pop(); } } }
     a.deux(() => { a.rbox(0.42, 2.45, 0.42, 0.07, { x: 4.75, y: 1.22, z: -0.12, c: P.boisF }); a.loft([[2.4, 0.3, 0.3, 4.75, -0.12], [2.75, 0, 0, 4.75, -0.12]], 4, { off: 0.5, c: '#aab4c2', cos: 0.95 }); a.rbox(0.48, 0.14, 0.48, 0.03, { x: 4.75, y: 2.1, z: -0.12, c: P.fer });
       a.rbox(0.24, 2.2, 0.12, 0.03, { x: 2.05, y: 0.98, z: -0.36, rz: 0, c: P.boisF }); a.rbox(2.45, 0.2, 0.1, 0.03, { x: 1.05, y: 0.94, z: -0.37, rz: 0.36, c: P.bois });
       for (const x of [2.9, 3.9]) { a.push(x, 0.92, -0.3, -Math.PI / 2 - 0.25); a.loft([[0, 0.1, 0.1], [0.62, 0, 0]], 5, { c: '#d6dde6', cos: 0.9 }); a.pop(); a.rbox(0.3, 0.3, 0.09, 0.03, { x, y: 0.92, z: -0.29, c: P.fer }); } });
-    a.push(0, 1.0, -0.44); ecusson(a, 0.52); a.pop(); a.pop(); a.resAo = 74;
+    a.push(0, 1.0, -0.44); ecusson(a, 0.52); a.pop(); finFacade(a, 74); a.forceAo = 0.55;
   },
   // Grande porte de forteresse : deux battants rouge et noir, piliers de pierre, pointes ; 3.6 de haut
   barricadefinale(a) {
-    a.scaled(1 / LARG, 1, 1); const top = (x) => 2.45 + 0.5 * Math.exp(-(x * x) / 1.6) , pr = '#59606b';
+    facade(a); const top = (x) => 2.45 + 0.5 * Math.exp(-(x * x) / 1.6) , pr = '#59606b';
     a.deux((s) => {
       // pilier appareillé et créneau pointu
       for (let j = 0; j < 5; j++) for (let k = 0; k < 2; k++) { const w = (j + k) % 2 ? 0.78 : 0.5; a.rbox(w, 0.56, 1.0, 0.05, { x: 4.36 + (k ? 0.32 + (0.64 - w / 2) - 0.32 : -0.64 + w / 2) + 0.0, y: 0.3 + j * 0.57, z: 0.05, c: mix('#5d646f', '#7b828d', h1(j * 3 + k * 7 + 1)), rough: 0.02 }); }
@@ -489,18 +493,18 @@ const PROPS = {
       a.rbox(0.2, 0.7, 0.05, 0.03, { x: 4.36, y: 1.95, z: -0.49, c: P.noir }); a.rbox(0.5, 0.24, 0.12, 0.03, { x: 4.36, y: 2.35, z: -0.5, c: P.laiton });
       // battant : fond noir + cadre + lattes rouges
       const pts = [[0.03, 0.06]]; pts.push([3.62, 0.06]); for (let i = 0; i <= 6; i++) { const x = 3.62 - (3.59 * i) / 6; pts.push([x, top(x)]); }
-      a.plaque(pts, 0.26, 0.03, { z: 0.02, c: '#23262f' });
+      a.plaque(pts, 0.26, 0.03, { z: 0.02, c: '#343947' });
       for (let j = 0; j < 6; j++) { const y = 0.48 + j * 0.335; a.rbox(2.7, 0.2, 0.12, 0.035, { x: 1.9, y, z: -0.14, c: P.carmin, paint: (c, i) => { c.multiplyScalar(0.86 + 0.2 * h1(j * 3.1 + Math.round(i.x * 9))); } }); }
-      a.rbox(0.42, 2.72, 0.2, 0.05, { x: 0.24, y: 1.44, z: -0.13, c: '#2d313c' }); a.rbox(0.42, 2.38, 0.2, 0.05, { x: 3.4, y: 1.26, z: -0.13, c: '#2d313c' }); a.rbox(3.5, 0.26, 0.2, 0.05, { x: 1.82, y: 0.2, z: -0.13, c: '#2d313c' });
+      a.rbox(0.42, 2.72, 0.2, 0.05, { x: 0.24, y: 1.44, z: -0.13, c: '#474e5e' }); a.rbox(0.42, 2.38, 0.2, 0.05, { x: 3.4, y: 1.26, z: -0.13, c: '#474e5e' }); a.rbox(3.5, 0.26, 0.2, 0.05, { x: 1.82, y: 0.2, z: -0.13, c: '#474e5e' });
       // traverse haute qui suit l'arc
-      for (let i = 0; i < 4; i++) { const x0 = 0.05 + i * 0.9, x1 = x0 + 0.92, y0 = top(x0), y1 = top(x1); a.rbox(Math.hypot(x1 - x0, y1 - y0) + 0.04, 0.24, 0.24, 0.05, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 0.06, z: -0.12, rz: Math.atan2(y1 - y0, x1 - x0), c: '#343946' });
+      for (let i = 0; i < 4; i++) { const x0 = 0.05 + i * 0.9, x1 = x0 + 0.92, y0 = top(x0), y1 = top(x1); a.rbox(Math.hypot(x1 - x0, y1 - y0) + 0.04, 0.24, 0.24, 0.05, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 0.06, z: -0.12, rz: Math.atan2(y1 - y0, x1 - x0), c: '#4d5566' });
         const xs = x0 + 0.45; a.loft([[0, 0.14, 0.13], [0.09, 0.15, 0.14], [0.5, 0, 0]], 4, { off: 0.5, x: xs, y: top(xs) + 0.03, z: -0.05, c: '#8a94a3', cos: 0.95, paint: (c, q) => { if (q.t > 0.8) lerpTo(c, '#ffffff', 0.5); } }); }
       for (const y of [0.55, 1.95]) { a.rbox(1.2, 0.16, 0.08, 0.03, { x: 2.95, y, z: -0.25, c: '#6a7280' }); for (const x of [2.6, 3.3]) { a.push(x, y, -0.29, -Math.PI / 2); a.rivet(0.07, { c: P.laiton }); a.pop(); } }
       for (const y of [0.35, 0.8, 1.85, 2.3]) { a.push(0.24, y, -0.23, -Math.PI / 2); a.rivet(0.075, { c: P.laiton }); a.pop(); }
     });
     // barre de verrou et tête de bélier
     a.rbox(3.0, 0.3, 0.2, 0.07, { y: 1.32, z: -0.32, c: '#454c5a' }); a.deux(() => a.rbox(0.24, 0.5, 0.3, 0.05, { x: 1.2, y: 1.32, z: -0.3, c: P.laitonF }));
-    a.push(0, 1.36, -0.46); ecusson(a, 0.62); a.pop(); a.pop(); a.resAo = 80;
+    a.push(0, 1.36, -0.46); ecusson(a, 0.62); a.pop(); finFacade(a, 80);
   },
   // Pioche de mineur, 1 de haut, centrée
   pioche(a) {
@@ -550,7 +554,7 @@ const PROPS = {
   },
   // Autel : arche dorée sur toute la largeur (dessinée pour 10, ramenée à 1) ; 4.4 de haut
   arche(a) {
-    a.scaled(1 / LARG, 1, 1); const or = (c, i) => { c.multiplyScalar(0.92 + 0.14 * h3(i.x, i.y, i.z)); };
+    facade(a); const or = (c, i) => { c.multiplyScalar(0.92 + 0.14 * h3(i.x, i.y, i.z)); };
     a.deux(() => { a.push(4.45, 0, 0);
       a.rbox(1.0, 0.24, 1.0, 0.06, { y: 0.12, c: '#efe5d0' }); a.rbox(0.82, 0.22, 0.82, 0.05, { y: 0.34, c: '#e2d5ba' }); a.tour([[0.36, 0.44], [0.4, 0.5], [0.36, 0.58], [0.3, 0.62]], 12, { c: P.laiton, cos: 0.4 });
       const R = []; for (let i = 0; i < 20; i++) R.push(i % 2 ? 1 : 0.86); const rows = [[0.6, 0.27], [1.5, 0.285], [2.6, 0.24]].map(([y, r]) => R.map((k, i) => V(Math.cos(i / 20 * TAU) * r * k, y, Math.sin(i / 20 * TAU) * r * k))); a.add(grille(rows, { cos: 0.9 }), { shade: [1, 1], c: '#fbf3e2', paint: (c, i) => { if (Math.round(i.u * 20) % 2 === 0) lerpTo(c, '#d8a24a', 0.55); } });
@@ -561,9 +565,9 @@ const PROPS = {
     sec(4.25, 4.62, 0.26, { c: '#fbf3e2', paint: or }); sec(4.6, 4.76, 0.34, { c: P.laiton, paint: or }); sec(4.16, 4.27, 0.32, { c: P.laiton, paint: or });
     for (let i = 1; i < 12; i++) { if (i === 6) continue; const t = Math.PI * i / 12; a.push(-Math.cos(t) * 4.44, 3.05 + Math.sin(t) * 1.19, -0.27, -Math.PI / 2); a.tour([[0.09, 0], [0.09, 0.02], [0, 0.09]], 6, { c: i % 2 ? '#ffd75a' : '#5fd0ff', ...vif(1.4) }); a.pop(); }
     // soleil en clef de voûte
-    a.push(0, 4.42, -0.18); a.push(0, 0, 0, -Math.PI / 2); a.tour([[0.44, -0.12], [0.5, 0], [0.42, 0.1], [0.36, 0.08], [0.3, 0.14], [0, 0.22]], 16, { c: P.laiton, paint: (c, i) => { if (i.t > 0.7) c.set('#fff0a8').multiplyScalar(1.7); }, capA: true }); a.pop();
+    a.push(0, 4.42, -0.34); a.push(0, 0, 0, -Math.PI / 2); a.tour([[0.44, -0.12], [0.5, 0], [0.42, 0.1], [0.36, 0.08], [0.3, 0.14], [0, 0.22]], 16, { c: P.laiton, paint: (c, i) => { if (i.t > 0.7) c.set('#fff0a8').multiplyScalar(1.7); }, capA: true }); a.pop();
     for (let i = 0; i < 12; i++) { const t = i / 12 * TAU; a.push(Math.cos(t) * 0.46, Math.sin(t) * 0.46, 0, 0, 0, t - Math.PI / 2); a.loft([[0, 0.1, 0.06], [i % 2 ? 0.28 : 0.5, 0, 0]], 4, { c: i % 2 ? P.laitonF : '#ffd15a', cos: 0.95, shade: [1.15, 1.15] }); a.pop(); }
-    a.pop(); a.pop(); a.resAo = 80;
+    a.pop(); finFacade(a, 80);
   },
   // Pavois azur : 1 de haut, centré, bombé vers -z
   bouclier(a) {
@@ -574,13 +578,13 @@ const PROPS = {
     a.rbox(0.06, 0.8, 0.03, 0.01, { y: -0.0, z: -0.145, c: P.laiton }); a.rbox(0.62, 0.06, 0.03, 0.01, { y: 0.06, z: -0.1, c: P.laiton }); a.sansAo = true;
   },
   /* Projectiles : pointe vers -z, centrés */
-  fleche(a) { a.tourz([[0.014, 0], [0.014, 0.62]], 4, { z: 0.36, c: '#d9b77e' }); a.loft([[0, 0.012, 0.012], [0.02, 0.045, 0.022], [0.16, 0, 0]], 4, { rx: -Math.PI / 2, z: -0.26, c: '#e6edf5', cos: 0.95 }); for (let i = 0; i < 3; i++) { a.push(0, 0, 0.3, 0, 0, i / 3 * TAU + Math.PI / 2); a.rbox(0.075, 0.006, 0.15, 0.002, { x: 0.036, c: P.carmin }); a.pop(); } a.sansAo = true; },
-  carreau(a) { a.tourz([[0.02, 0], [0.024, 0.44]], 5, { z: 0.28, c: '#8a5a2c', capA: true }); a.loft([[0, 0.022, 0.022], [0.03, 0.06, 0.035], [0.2, 0, 0]], 4, { rx: -Math.PI / 2, z: -0.16, c: '#eef4fb', cos: 0.95, shade: [1.1, 1.3] }); a.tourz([[0.032, 0], [0.032, 0.04]], 6, { z: -0.12, c: P.laiton }); for (let i = 0; i < 3; i++) { a.push(0, 0, 0.22, 0, 0, i / 3 * TAU + Math.PI / 2); a.rbox(0.07, 0.01, 0.13, 0.003, { x: 0.045, c: P.azur }); a.pop(); } a.sansAo = true; },
+  fleche(a) { a.tourz([[0.014, 0], [0.014, 0.62]], 4, { z: 0.36, c: '#d9b77e' }); a.loft([[0, 0.012, 0.012], [0.02, 0.045, 0.022], [0.16, 0, 0]], 4, { rx: -Math.PI / 2, z: -0.26, c: '#e6edf5', cos: 0.95 }); for (let i = 0; i < 3; i++) { a.push(0, 0, 0.3, 0, 0, i / 3 * TAU + Math.PI / 2); a.box(0.075, 0.008, 0.15, { x: 0.036, c: P.carmin }); a.pop(); } a.sansAo = true; },
+  carreau(a) { a.tourz([[0.02, 0], [0.024, 0.44]], 5, { z: 0.28, c: '#8a5a2c', capA: true }); a.loft([[0, 0.022, 0.022], [0.03, 0.06, 0.035], [0.2, 0, 0]], 4, { rx: -Math.PI / 2, z: -0.16, c: '#eef4fb', cos: 0.95, shade: [1.1, 1.3] }); a.tourz([[0.032, 0], [0.032, 0.04]], 6, { z: -0.12, c: P.laiton }); for (let i = 0; i < 3; i++) { a.push(0, 0, 0.22, 0, 0, i / 3 * TAU + Math.PI / 2); a.box(0.07, 0.012, 0.13, { x: 0.045, c: P.azur }); a.pop(); } a.sansAo = true; },
   roquette(a) {
-    a.tourz([[0.06, 0], [0.1, 0.03], [0.1, 0.34], [0.115, 0.37], [0.115, 0.42], [0.075, 0.54], [0.025, 0.61], [0, 0.615]], 10, { z: 0.27, c: '#eef1f5', capA: true, paint: (c, i) => { if (i.t > 0.45) lerpTo(c, P.carmin, 0.95); else if (i.t < 0.2) lerpTo(c, P.fer, 0.8); } }); a.tourz([[0.103, 0], [0.103, 0.04]], 10, { z: 0.12, c: P.azur });
-    for (let i = 0; i < 4; i++) { a.push(0, 0, 0.21, 0, 0, i / 4 * TAU + Math.PI / 4); a.rbox(0.1, 0.016, 0.16, 0.006, { x: 0.13, c: P.carmin }); a.pop(); } a.tourz([[0.06, 0], [0.045, -0.06], [0, -0.16]].reverse(), 8, { z: 0.27, c: '#ffb02e', ...LUM }); a.sansAo = true;
+    a.tourz([[0.06, 0], [0.1, 0.03], [0.1, 0.34], [0.115, 0.345], [0.115, 0.42], [0.075, 0.54], [0.0, 0.62]], 10, { z: 0.27, c: '#eef1f5', capA: true, paint: (c, i) => { if (i.t > 0.45) lerpTo(c, P.carmin, 0.95); else if (i.t < 0.2) lerpTo(c, P.fer, 0.8); } }); a.tourz([[0.103, 0], [0.103, 0.04]], 10, { z: 0.12, c: P.azur });
+    for (let i = 0; i < 4; i++) { a.push(0, 0, 0.21, 0, 0, i / 4 * TAU + Math.PI / 4); a.box(0.1, 0.018, 0.16, { x: 0.13, c: P.carmin }); a.pop(); } a.tourz([[0.06, 0], [0.045, -0.06], [0, -0.16]].reverse(), 8, { z: 0.27, c: '#ffb02e', ...LUM }); a.sansAo = true;
   },
-  missile(a) { a.tourz([[0.035, 0], [0.055, 0.02], [0.055, 0.24], [0.03, 0.35], [0, 0.39]], 8, { z: 0.18, c: P.azur, capA: true, paint: (c, i) => { if (i.t > 0.45) lerpTo(c, '#ffc04a', 0.95); } }); for (let i = 0; i < 3; i++) { a.push(0, 0, 0.13, 0, 0, i / 3 * TAU + Math.PI / 2); a.rbox(0.07, 0.012, 0.1, 0.004, { x: 0.075, c: P.fer }); a.pop(); } a.tourz([[0, -0.12], [0.034, -0.02], [0.03, 0]], 6, { z: 0.18, c: '#ffd27a', ...LUM }); a.sansAo = true; },
+  missile(a) { a.tourz([[0.035, 0], [0.055, 0.02], [0.055, 0.2], [0.055, 0.21], [0.03, 0.35], [0, 0.39]], 7, { z: 0.18, c: P.azur, capA: true, paint: (c, i) => { if (i.t > 0.55) lerpTo(c, '#ffc04a', 0.95); } }); for (let i = 0; i < 3; i++) { a.push(0, 0, 0.13, 0, 0, i / 3 * TAU + Math.PI / 2); a.box(0.07, 0.014, 0.1, { x: 0.075, c: P.fer }); a.pop(); } a.tourz([[0, -0.12], [0.034, -0.02], [0.03, 0]], 6, { z: 0.18, c: '#ffd27a', ...LUM }); a.sansAo = true; },
   // Boulet : rayon 0.5
   boulet(a) { a.sph(0.48, 14, 10, { c: '#3a4150', shade: [0.75, 1.15] }); a.tour([[0.475, -0.06], [0.5, -0.045], [0.5, 0.045], [0.475, 0.06]], 14, { rz: 0.5, c: P.laiton }); for (let i = 0; i < 4; i++) { const t = i / 4 * TAU; a.push(0, 0, 0, 0, 0, 0.5); a.push(Math.cos(t) * 0.49, 0, Math.sin(t) * 0.49, 0, -t, -Math.PI / 2); a.rivet(0.06, { c: '#ffe39a' }); a.pop(); a.pop(); } a.sansAo = true; },
   // Lame boomerang : rayon 0.5, à plat (axe y)
@@ -594,18 +598,18 @@ const PROPS = {
 };
 
 // Écusson à tête de bélier (portes, boss) : centré, face vers -z, rayon s
-export function ecusson(a, s) {
-  a.push(0, 0, 0, 0, 0, 0, s);
-  a.push(0, 0, 0, -Math.PI / 2); a.tour([[1, 0], [1, 0.08], [0.9, 0.16], [0.82, 0.12], [0, 0.16]], 16, { c: P.laiton, paint: (c, i) => { if (i.t > 0.7) lerpTo(c, P.carminF, 0.95); } }); a.pop();
-  a.loft([[-0.55, 0.16, 0.14, 0, -0.32], [-0.3, 0.2, 0.2, 0, -0.32], [0.1, 0.3, 0.22, 0, -0.26], [0.42, 0.24, 0.16, 0, -0.22]], 8, { c: P.laiton });
-  a.deux(() => { a.tube([[0.18, 0.34, -0.24], [0.5, 0.52, -0.22], [0.76, 0.2, -0.24], [0.6, -0.16, -0.32], [0.38, -0.02, -0.36]], [0.16, 0.15, 0.12, 0.08, 0.02], 6, { seg: 9, c: '#ffd777', cos: 0.5 }); a.rbox(0.12, 0.07, 0.05, 0.02, { x: 0.16, y: 0.1, z: -0.47, rz: 0.3, c: P.noir }); });
+export function ecusson(a, s, leger = false) {
+  a.push(0, 0, 0, 0, 0, 0, s); const n = leger ? 12 : 16;
+  a.push(0, 0, 0, -Math.PI / 2); a.tour(leger ? [[1, 0], [0.96, 0.15], [0.8, 0.12], [0, 0.16]] : [[1, 0], [1, 0.08], [0.9, 0.16], [0.82, 0.12], [0, 0.16]], n, { c: P.laiton, paint: (c, i) => { if (i.t > (leger ? 0.6 : 0.7)) lerpTo(c, P.carminF, 0.95); } }); a.pop();
+  a.loft([[-0.55, 0.16, 0.14, 0, -0.32], ...(leger ? [] : [[-0.3, 0.2, 0.2, 0, -0.32]]), [0.1, 0.3, 0.22, 0, -0.26], [0.42, 0.24, 0.16, 0, -0.22]], leger ? 6 : 8, { c: P.laiton });
+  a.deux(() => { a.tube([[0.18, 0.34, -0.24], [0.5, 0.52, -0.22], [0.76, 0.2, -0.24], [0.6, -0.16, -0.32], [0.38, -0.02, -0.36]], [0.16, 0.15, 0.12, 0.08, 0.02], leger ? 4 : 6, { seg: leger ? 6 : 9, c: '#ffd777', cos: 0.4, capA: false, capB: false }); a.box(0.14, 0.07, 0.05, { x: 0.16, y: 0.1, z: -0.47, rz: 0.3, c: P.noir }); });
   a.pop();
 }
 
 /* ------------------------------------------------------------------ API */
 
 const finir = (a, ao) => {
-  if (!a.sansAo) a.ao({ res: a.resAo || 40, sol: a.solAo !== false, force: 0.8, ...ao }); return a.build();
+  if (!a.sansAo) a.ao({ res: a.resAo || 40, sol: a.solAo !== false, force: a.forceAo || 0.8, ...ao }); return a.build();
 };
 export function buildWeapon(id) {
   const a = new Atelier(); (ARMES[id] || ARMES.mousquet)(a);

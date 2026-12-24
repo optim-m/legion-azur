@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 const PAS = 14, VIDE = {};
 // Couches de matière (voir textures.js)
-export const MAT = { uni: 0, moellon: 1, planche: 2, tuile: 3, feuille: 4, roche: 5, metal: 6, herbe: 7, neige: 8, fenetre: 9, ecorce: 10, pave: 11, os: 12, cannelure: 13 };
+export const MAT = { uni: 0, moellon: 1, planche: 2, tuile: 3, feuille: 4, roche: 5, metal: 6, herbe: 7, neige: 8, fenetre: 9, ecorce: 10, pave: 11, os: 12, cannelure: 13, lave: 14 };
 
 const cacheCouleur = new Map(), _c = new THREE.Color();
 export function rvb(hex) {
@@ -219,7 +219,7 @@ export function terrain(k, x0, len, prof, o = {}) {
     const p = prof[i], s = (j / ns - 0.5) * len, w = Math.sin(j / ns * Math.PI), a = (p.a ?? 1) * amp * w, f = i === 0 && !o.libre ? 0 : 1;
     const nx = Math.sin(s * 0.9 + p.d * 1.3 + ph) * 0.6 + Math.sin(s * 1.9 - p.d * 0.7 + ph * 2) * 0.4, ny = Math.sin(s * 0.7 + p.d * 0.9 + ph * 1.7) * 0.6 + Math.sin(s * 1.6 + p.d * 1.7 + ph * 0.6) * 0.4;
     const x = x0 + p.d + nx * a * f, y = p.y + ny * a * 0.6 * f;
-    P.push([x, y, s, p.d + Math.abs(p.y) * 0.8, s]); const c = rvb(p.c), q = 1 + (Math.sin(s * 2.3 + i * 5 + ph) * 0.05) * w; C.push([c[0] * q, c[1] * q, c[2] * q]);
+    P.push([x, y, s, s, p.d + Math.abs(p.y)]); const c = rvb(p.c), q = 1 + (Math.sin(s * 2.3 + i * 5 + ph) * 0.05) * w; C.push([c[0] * q, c[1] * q, c[2] * q]);
   }
   const at = (i, j) => j * nc + i;
   for (let j = 0; j <= ns; j++) for (let i = 0; i < nc; i++) {
@@ -237,7 +237,7 @@ export function terrainAnneau(k, rayon, prof, o = {}) {
   const n = o.n || 40, nc = prof.length, amp = o.amp ?? 0.5, P = [], C = [], N = [];
   for (let j = 0; j <= n; j++) for (let i = 0; i < nc; i++) {
     const p = prof[i], th = (j % n) / n * Math.PI * 2, r = rayon(th) + p.d + (i ? (Math.sin(th * 7 + p.d) * 0.6 + Math.sin(th * 13 - p.d) * 0.4) * amp * (p.a ?? 1) : 0), y = p.y + (i ? Math.sin(th * 9 + p.d * 0.9) * amp * 0.5 * (p.a ?? 1) : 0);
-    P.push([Math.sin(th) * r, y, Math.cos(th) * r, p.d + Math.abs(p.y) * 0.8, j / n * 6.283 * 18]); C.push(rvb(p.c));
+    P.push([Math.sin(th) * r, y, Math.cos(th) * r, j / n * 6.283 * 18, p.d + Math.abs(p.y)]); C.push(rvb(p.c));
   }
   const at = (i, j) => j * nc + i;
   for (let j = 0; j <= n; j++) for (let i = 0; i < nc; i++) {

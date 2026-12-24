@@ -1,5 +1,5 @@
 // Arsenal : les 16 armes, leur fiche détaillée, améliorations et évolutions.
-import { html, ic, nb, KIND_TXT } from '../util.js';
+import { html, ic, nb, mul, KIND_TXT } from '../util.js';
 import { puceEl, niveau, titre, jauge, boutonAchat, prix, victoires } from '../parts.js';
 import { acheter } from './mission.js';
 import { WEAPONS, WEAPON_IDS, WEAPON_MAX, weaponPower } from '../../data/weapons.js';
@@ -27,7 +27,7 @@ export function ficheArme(ui, id) {
       return html`<div class="fiche-t el-b-${w.el}">${ui.vig('arme', id)}<div><div class="puces">${puceEl(w.el)}<span class="puce">${KIND_TXT[w.kind]}</span></div><p>${w.desc}</p></div></div>
         <div class="stats3">${[['Dégâts', force(w, l), w.dps / MAXI.dps, !max && a ? force(w, l + 1) : null], ['Cadence', nb(w.rof), Math.sqrt(w.rof / MAXI.rof), null], ['Portée', nb(w.range), w.range / MAXI.range, null]].map(([n, v, p, apres]) => html`<div><small>${n}</small><b>${v}${apres ? html`<i>${ic('avant')}${apres}</i>` : ''}</b>${jauge(p * 100)}</div>`)}</div>
         ${titre('Dégâts selon la famille')}
-        <div class="contre">${Object.keys(FAMILLES).map((f) => { const m = mult(w.el, f), cl = m >= 1.15 ? 'bon' : m >= 0.92 ? 'moyen' : 'faible'; return html`<div class="${cl}">${ic('fam:' + f)}<span>${FAMILLES[f].nom}</span><b>×${nb(m)}</b></div>`; })}</div>
+        <div class="contre">${Object.keys(FAMILLES).map((f) => { const m = mult(w.el, f), cl = m >= 1.15 ? 'bon' : m > 0.85 ? 'moyen' : 'faible'; return html`<div class="${cl}">${ic('fam:' + f)}<span>${FAMILLES[f].nom}</span><b>${mul(m)}</b></div>`; })}</div>
         ${titre('Évolution', html`<small>${a?.evo ? `Changer coûte ${nb(RESPEC_COST)} or` : `Au niveau ${EVO_LEVEL}`}</small>`)}
         <div class="evos">${['A', 'B'].map((k) => { const v = w.evo[k], pris = a?.evo === k, possible = s.canEvolve(id); return html`<button class="evo ${pris ? 'prise' : ''} ${possible ? '' : 'ferme'}" data-a="evoluer" data-k="${k}" data-s="">${pris ? ic('coche') : possible ? ic('niveau') : ic('cadenas')}<b>${v.nom}</b><span>${v.desc}</span>${possible && a?.evo && !pris ? prix(RESPEC_COST) : possible && !pris ? html`<em>Choisir</em>` : pris ? html`<em>Active</em>` : ''}</button>`; })}</div>
         ${a ? html`${titre('Équiper')}<div class="duo">${[0, 1].map((i) => html`<button class="btn ${eq[i] === id ? 'vert' : 'bleu'}" data-a="equiper" data-slot="${i}" data-s="ok">${eq[i] === id ? ic('coche') : ''}<span>${i ? 'Réserve' : 'Principale'}</span></button>`)}</div>` : ''}`;
@@ -55,7 +55,7 @@ export default {
   nav: 'arsenal', haut: true, racine: true,
   rendre(ui) {
     const n = WEAPON_IDS.filter((i) => ui.save.weaponOpen(i)).length;
-    return html`<div class="page" data-scroll="arsenal">${titre('Arsenal', html`<small>${n} armes sur ${WEAPON_IDS.length}</small>`)}<div class="grille3">${WEAPON_IDS.map((id) => tuile(ui, id))}</div></div>`;
+    return html`<div class="page defile" data-scroll="arsenal">${titre('Arsenal', html`<small>${n} armes sur ${WEAPON_IDS.length}</small>`)}<div class="grille3">${WEAPON_IDS.map((id) => tuile(ui, id))}</div></div>`;
   },
   apres(ui, el, p, premier) { if (premier && p.weapon) ficheArme(ui, p.weapon); },
   actions: { fiche(d, b, ui) { ficheArme(ui, d.id); } },

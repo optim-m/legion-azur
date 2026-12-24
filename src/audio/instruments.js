@@ -9,14 +9,14 @@ const mono = (d, sr = SR) => ({ ch: [d], sr });
 
 // ---------- Spectres ----------
 const S = {
-  cordesDoux: (n, f) => Math.pow(n, -1.25) * (0.5 + pic(f, 290, 0.5, 0.9) + pic(f, 560, 0.4, 0.6) + pic(f, 1150, 0.5, 0.5)) * pente(f, 2400, 2.2),
-  cordesVif: (n, f) => Math.pow(n, -0.95) * (0.45 + pic(f, 300, 0.5, 0.7) + pic(f, 1100, 0.5, 0.7) + pic(f, 2700, 0.45, 1.1)) * pente(f, 5200, 2.6),
-  cuivreDoux: (n, f) => Math.pow(n, -0.7) * (0.6 + pic(f, 520, 0.7, 0.8)) * pente(f, 950, 2.6),
-  cuivreVif: (n, f) => Math.pow(n, -0.35) * (0.5 + pic(f, 900, 0.8, 0.5) + pic(f, 1700, 0.6, 0.5)) * pente(f, 3300, 3.2),
-  tromboneVif: (n, f) => Math.pow(n, -0.35) * (0.5 + pic(f, 520, 0.7, 0.6) + pic(f, 1300, 0.7, 0.5)) * pente(f, 2300, 3),
+  cordesDoux: (n, f) => Math.pow(n, -1.25) * (0.5 + pic(f, 290, 0.5, 0.9) + pic(f, 560, 0.4, 0.6) + pic(f, 1150, 0.5, 0.6) + pic(f, 2600, 0.5, 0.4)) * pente(f, 3600, 2.2),
+  cordesVif: (n, f) => Math.pow(n, -0.95) * (0.45 + pic(f, 300, 0.5, 0.7) + pic(f, 1100, 0.5, 0.8) + pic(f, 2900, 0.6, 1.9)) * pente(f, 7200, 2.8),
+  cuivreDoux: (n, f) => Math.pow(n, -0.7) * (0.6 + pic(f, 620, 0.7, 0.8)) * pente(f, 1250, 2.4),
+  cuivreVif: (n, f) => Math.pow(n, -0.35) * (0.5 + pic(f, 900, 0.8, 0.5) + pic(f, 1900, 0.7, 0.8)) * pente(f, 5000, 3),
+  tromboneVif: (n, f) => Math.pow(n, -0.35) * (0.5 + pic(f, 520, 0.7, 0.6) + pic(f, 1500, 0.8, 0.9)) * pente(f, 3900, 2.8),
   corDoux: (n, f) => Math.pow(n, -1.1) * (0.7 + pic(f, 420, 0.6, 0.6)) * pente(f, 700, 2.8),
-  corVif: (n, f) => Math.pow(n, -0.75) * (0.6 + pic(f, 480, 0.7, 0.7)) * pente(f, 1700, 3),
-  voixA: (n, f) => Math.pow(n, -0.9) * (0.10 + pic(f, 760, 0.28, 1.5) + pic(f, 1180, 0.2, 1.0) + pic(f, 2850, 0.16, 0.38) + pic(f, 3800, 0.16, 0.22) + pic(f, 260, 0.8, 0.5)) * pente(f, 5200, 4),
+  corVif: (n, f) => Math.pow(n, -0.75) * (0.6 + pic(f, 480, 0.7, 0.7) + pic(f, 1300, 0.6, 0.35)) * pente(f, 2500, 2.8),
+  voixA: (n, f) => Math.pow(n, -0.9) * (0.10 + pic(f, 760, 0.28, 1.5) + pic(f, 1180, 0.2, 1.0) + pic(f, 2850, 0.18, 0.7) + pic(f, 3900, 0.2, 0.45) + pic(f, 260, 0.8, 0.45)) * pente(f, 7000, 4),
   voixO: (n, f) => Math.pow(n, -1.0) * (0.08 + pic(f, 430, 0.32, 1.5) + pic(f, 820, 0.22, 0.7) + pic(f, 2700, 0.15, 0.10) + pic(f, 240, 0.8, 0.6)) * pente(f, 3600, 4),
   flute: (n) => [0, 1, 0.42, 0.2, 0.07, 0.035, 0.015][n] || 0,
   fluteVif: (n) => [0, 1, 0.6, 0.34, 0.14, 0.08, 0.04, 0.02][n] || 0,
@@ -26,7 +26,7 @@ const S = {
   orgue: (n) => ({ 1: 1, 2: 0.8, 3: 0.45, 4: 0.55, 6: 0.28, 8: 0.32, 12: 0.12, 16: 0.12 })[n] || 0,
   synthDoux: (n, f) => Math.pow(n, -1) * pente(f, 800, 3),
   synthVif: (n, f) => Math.pow(n, -0.9) * (1 + pic(f, 1500, 0.5, 1.2)) * pente(f, 4200, 3),
-  basseVif: (n, f) => Math.pow(n, -0.8) * (1 + pic(f, 700, 0.6, 0.8)) * pente(f, 1900, 3),
+  basseVif: (n, f) => Math.pow(n, -0.8) * (1 + pic(f, 800, 0.7, 1.1)) * pente(f, 3000, 2.8),
   basseDoux: (n, f) => Math.pow(n, -1.1) * pente(f, 420, 2.5),
 };
 // Enveloppes de brillance : attaque franche puis tenue
@@ -57,9 +57,9 @@ export const INSTRUMENTS = {
   // --- Voix et cuivres mélodiques ---
   trompette: { pas: 4, rel: 0.07, v: 1, rendre: (m) => tenu(GR, hz(m), { voix: 2, cents: 5, vibA: 0.14, vibR: 0.45, att: 0.022, doux: S.cuivreDoux, vif: S.cuivreVif, eclat: cuivre, phase: 0.15, ls: 0.6, le: 1.7, fondu: 0.3 }) },
   cor: { pas: 5, rel: 0.12, v: 1, rendre: (m) => tenu(GR, hz(m), { voix: 3, cents: 7, vibA: 0.08, att: 0.045, doux: S.corDoux, vif: S.corVif, eclat: (t) => 0.8 * cuivre(t * 0.7), phase: 0.2, ls: 0.6, le: 1.9, fondu: 0.35 }) },
-  trombones: { pas: 5, rel: 0.09, v: 1, rendre: (m) => tenu(GR, hz(m), { voix: 3, cents: 8, vibA: 0.05, att: 0.03, doux: S.corDoux, vif: S.tromboneVif, eclat: cuivre, phase: 0.12, ls: 0.6, le: 1.8, fondu: 0.35 }) },
-  violons: { pas: 4, rel: 0.12, v: 1, rendre: (m) => tenu(GR, hz(m), { voix: 5, cents: 12, vibF: 5.6, vibA: 0.24, vibR: 0.3, att: 0.07, doux: S.cordesDoux, vif: S.cordesVif, eclat: lent(0.85, 0.09), ls: 0.6, le: 1.9, fondu: 0.35 }) },
-  soprano: { pas: 4, rel: 0.2, v: 1, rendre: (m) => tenu(GR, hz(m), { voix: 3, cents: 9, vibF: 5.3, vibA: 0.38, vibR: 0.35, att: 0.09, doux: S.voixO, vif: S.voixA, eclat: lent(0.95, 0.15), ls: 0.7, le: 2.1, fondu: 0.35, souffle: { a: 0.03, f: 3000, q: 0.7 } }) },
+  trombones: { pas: 5, rel: 0.09, v: 0.86, rendre: (m) => tenu(GR, hz(m), { voix: 3, cents: 8, vibA: 0.05, att: 0.03, doux: S.corDoux, vif: S.tromboneVif, eclat: cuivre, phase: 0.12, ls: 0.6, le: 1.8, fondu: 0.35 }) },
+  violons: { pas: 4, rel: 0.12, v: 1, rendre: (m) => tenu(GR, hz(m), { voix: 5, cents: 10, vibF: 5.6, vibA: 0.2, vibR: 0.3, att: 0.07, doux: S.cordesDoux, vif: S.cordesVif, eclat: lent(0.85, 0.09), ls: 0.6, le: 1.9, fondu: 0.35 }) },
+  soprano: { pas: 4, rel: 0.2, v: 1, rendre: (m) => tenu(GR, hz(m), { voix: 3, cents: 7, vibF: 5.3, vibA: 0.32, vibR: 0.35, att: 0.09, doux: S.voixO, vif: S.voixA, eclat: lent(0.95, 0.15), ls: 0.7, le: 2.1, fondu: 0.35, souffle: { a: 0.03, f: 3000, q: 0.7 } }) },
   flute: { pas: 4, rel: 0.07, v: 1, rendre: (m) => tenu(SR, hz(m), { voix: 1, vibF: 5.1, vibA: 0.16, vibR: 0.4, att: 0.035, doux: S.flute, vif: S.fluteVif, eclat: chute(0.9, 0.12, 0.35), ls: 0.6, le: 1.6, fondu: 0.1, souffle: { a: 0.11, f: hz(m) * 2, q: 0.9, pic: 0.35, fpic: hz(m) * 2.2 } }) },
   hautbois: { pas: 4, rel: 0.06, v: 1, rendre: (m) => tenu(GR, hz(m), { voix: 1, vibF: 5.4, vibA: 0.18, vibR: 0.35, att: 0.025, doux: S.hautbois, vif: S.hautbois, phase: 0.4, ls: 0.6, le: 1.6, fondu: 0.1, souffle: { a: 0.02, f: 2400 } }) },
   basson: { pas: 4, rel: 0.05, v: 1, rendre: (m) => tenu(GR, hz(m), { voix: 1, vibA: 0.1, vibR: 0.35, att: 0.018, doux: S.basson, phase: 0.4, ls: 0.5, le: 1.4, fondu: 0.1, souffle: { a: 0.02, f: 900, pic: 0.15, fpic: 1100 } }) },
@@ -67,20 +67,20 @@ export const INSTRUMENTS = {
   acier: { pas: 5, rel: 0.06, v: 0.9, rendre: (m) => tenu(GR, hz(m), { voix: 5, cents: 16, vibA: 0.1, vibR: 0.3, att: 0.006, doux: S.synthDoux, vif: S.synthVif, eclat: chute(1, 0.16, 0.45), ls: 0.6, le: 1.8, fondu: 0.35 }) },
   // --- Attaques courtes ---
   spiccato: { pas: 4, rel: 0.05, v: 1, rendre: (m) => mono(new Toile(0.36, GR, m).colle(court(GR, hz(m), { voix: 5, cents: 14, vibA: 0, att: 0.012, doux: S.cordesDoux, vif: S.cordesVif, eclat: chute(1, 0.09, 0.3), tenue: 0.05 }, 0.34, 0.075)).bruit({ d: 0.05, a: 0.4, dec: 0.012, f: 1900, q: 0.6 }).fin(0.2), GR) },
-  chant: { pas: 4, rel: 0.05, v: 1, rendre: (m) => mono(new Toile(0.42, GR, m).colle(court(GR, hz(m), { voix: 6, cents: 22, vibA: 0.08, att: 0.018, doux: S.voixO, vif: S.voixA, eclat: chute(1, 0.2, 0.5), tenue: 0.11 }, 0.4, 0.07)).bruit({ d: 0.05, a: 0.35, dec: 0.014, f: 1500, q: 0.6 }).fin(0.2), GR) },
-  eclat: { pas: 4, rel: 0.06, v: 1, rendre: (m) => { // accord de cuivres (quinte + octave) en un seul échantillon
+  chant: { pas: 4, rel: 0.05, v: 1, rendre: (m) => mono(new Toile(0.42, GR, m).colle(court(GR, hz(m), { voix: 5, cents: 16, vibA: 0.08, att: 0.018, doux: S.voixO, vif: S.voixA, eclat: chute(1, 0.2, 0.5), tenue: 0.11 }, 0.4, 0.07)).bruit({ d: 0.05, a: 0.35, dec: 0.014, f: 1500, q: 0.6 }).fin(0.2), GR) },
+  eclat: { pas: 4, rel: 0.06, v: 0.8, rendre: (m) => { // accord de cuivres (quinte + octave) en un seul échantillon
     const T = new Toile(0.62, GR, m), o = { voix: 3, cents: 9, vibA: 0, att: 0.014, doux: S.corDoux, vif: S.tromboneVif, eclat: cuivre, phase: 0.12, tenue: 0.12 };
     T.colle(court(GR, hz(m), o, 0.6, 0.12)).colle(court(GR, hz(m + 7), o, 0.6, 0.11), 0, 0.7).colle(court(GR, hz(m + 12), o, 0.6, 0.1), 0, 0.6);
     return mono(T.fin(0.2), GR); } },
-  basse: { pas: 5, rel: 0.05, v: 1, rendre: (m) => mono(new Toile(1.3, GR, m).corde({ f: hz(m), d: 1.6, brill: 0.42, pos: 0.18, dur: 1.28 }).osc({ d: 1.0, f: hz(m), a: 0.5, dec: 0.32, att: 0.006 }).bruit({ d: 0.03, a: 0.5, dec: 0.006, f: 1300 }).sature(1.7).fin(0.2, 0.08), GR) },
-  violoncelles: { pas: 5, rel: 0.09, v: 1, rendre: (m) => tenu(GR, hz(m), { voix: 4, cents: 9, vibA: 0.08, att: 0.03, doux: S.cordesDoux, vif: S.cordesVif, eclat: chute(0.95, 0.12, 0.4), ls: 0.6, le: 1.9, fondu: 0.35 }) },
-  machine: { pas: 5, rel: 0.04, v: 0.95, rendre: (m) => mono(new Toile(0.5, GR, m).colle(court(GR, hz(m), { voix: 3, cents: 11, vibA: 0, att: 0.003, doux: S.basseDoux, vif: S.basseVif, eclat: chute(1, 0.06, 0.12), tenue: 0.05 }, 0.48, 0.14)).osc({ d: 0.4, f: hz(m), a: 0.5, dec: 0.12 }).sature(1.5).fin(0.2), GR) },
+  basse: { pas: 5, rel: 0.05, v: 0.74, rendre: (m) => mono(new Toile(1.3, GR, m).corde({ f: hz(m), d: 1.6, brill: 0.42, pos: 0.18, dur: 1.28 }).osc({ d: 1.0, f: hz(m), a: 0.5, dec: 0.32, att: 0.006 }).bruit({ d: 0.03, a: 0.5, dec: 0.006, f: 1300 }).sature(1.7).fin(0.2, 0.08), GR) },
+  violoncelles: { pas: 5, rel: 0.09, v: 0.72, rendre: (m) => tenu(GR, hz(m), { voix: 4, cents: 9, vibA: 0.08, att: 0.03, doux: S.cordesDoux, vif: S.cordesVif, eclat: chute(0.95, 0.12, 0.4), ls: 0.6, le: 1.9, fondu: 0.35 }) },
+  machine: { pas: 5, rel: 0.04, v: 0.62, rendre: (m) => mono(new Toile(0.5, GR, m).colle(court(GR, hz(m), { voix: 3, cents: 11, vibA: 0, att: 0.003, doux: S.basseDoux, vif: S.basseVif, eclat: chute(1, 0.06, 0.12), tenue: 0.05 }, 0.48, 0.14)).osc({ d: 0.4, f: hz(m), a: 0.5, dec: 0.12 }).sature(1.5).fin(0.2), GR) },
   // --- Cordes pincées ---
   harpe: { pas: 4, rel: 0.12, v: 1, rendre: (m) => mono(new Toile(1.5, GR, m).corde({ f: hz(m), d: 1.5 * Math.pow(2, (60 - m) / 30), brill: 0.62, pos: 0.4, dur: 1.45 }).modes({ f: hz(m), g: [0.25], d: [0.3] }).fin(0.2, 0.12), GR) },
   luth: { pas: 4, rel: 0.06, v: 1, rendre: (m) => mono(new Toile(1.1, GR, m).corde({ f: hz(m), d: 0.9, brill: 0.7, pos: 0.16 }).corde({ t: 0.004, f: hz(m) * 1.0022, a: 0.6, d: 0.8, brill: 0.6, pos: 0.16 }).modes({ f: 210, r: [1, 1.9], g: [0.12, 0.08], d: [0.04, 0.03] }).fin(0.2, 0.1), GR) },
   oud: { pas: 4, rel: 0.05, v: 1, rendre: (m) => mono(new Toile(0.95, GR, m).corde({ f: hz(m), d: 0.7, brill: 0.85, pos: 0.1 }).corde({ t: 0.006, f: hz(m) * 1.004, a: 0.8, d: 0.62, brill: 0.8, pos: 0.12 }).corde({ f: hz(m - 12), a: 0.25, d: 0.5, brill: 0.5, pos: 0.12 }).bruit({ d: 0.03, a: 0.5, dec: 0.005, f: 2100 }).bosse(620, 1, 1.7).fin(0.2, 0.08), GR) },
   clavecin: { pas: 4, rel: 0.05, v: 1, rendre: (m) => mono(new Toile(1.2, SR, m).corde({ f: hz(m), d: 1.0, brill: 0.97, pos: 0.09 }).corde({ t: 0.003, f: hz(m + 12) * 1.0008, a: 0.55, d: 0.7, brill: 0.95, pos: 0.12 }).bruit({ d: 0.02, a: 0.35, dec: 0.003, f: 3400 }).filtre('ph', 160).fin(0.2, 0.1)) },
-  pizz: { pas: 4, rel: 0.05, v: 1, rendre: (m) => mono(new Toile(0.55, GR, m).corde({ f: hz(m), d: 0.34, brill: 0.4, pos: 0.25 }).corde({ t: 0.005, f: hz(m) * 0.997, a: 0.7, d: 0.3, brill: 0.35, pos: 0.3 }).modes({ f: 260, r: [1, 1.7], g: [0.2, 0.12], d: [0.035, 0.02] }).fin(0.2, 0.05), GR) },
+  pizz: { pas: 4, rel: 0.05, v: 0.86, rendre: (m) => mono(new Toile(0.55, GR, m).corde({ f: hz(m), d: 0.34, brill: 0.4, pos: 0.25 }).corde({ t: 0.005, f: hz(m) * 0.997, a: 0.7, d: 0.3, brill: 0.35, pos: 0.3 }).modes({ f: 260, r: [1, 1.7], g: [0.2, 0.12], d: [0.035, 0.02] }).fin(0.2, 0.05), GR) },
   // --- Lames et cloches ---
   marimba: { pas: 5, rel: 0.1, v: 1, rendre: (m) => lame(m, GR, 0.8, [1, 3.95, 9.4], [1, 0.32, 0.1], [0.2, 0.05, 0.02], { choc: 700, chocA: 0.35 }) },
   xylo: { pas: 5, rel: 0.1, v: 1, rendre: (m) => lame(m, SR, 0.5, [1, 3.0, 6.1, 9.8], [1, 0.55, 0.25, 0.1], [0.085, 0.04, 0.02, 0.01], { choc: 1900, chocA: 0.5 }) },
@@ -88,14 +88,16 @@ export const INSTRUMENTS = {
   celesta: { pas: 5, rel: 0.2, v: 1, rendre: (m) => lame(m, SR, 1.5, [1, 2.003, 4.02, 9.1], [1, 0.22, 0.28, 0.07], [0.42, 0.3, 0.14, 0.03], { choc: 2400, chocA: 0.12 }) },
   carillon: { pas: 6, rel: 0.3, v: 1, rendre: (m) => lame(m, SR, 1.8, [1, 2.757, 5.404, 8.93], [1, 0.42, 0.2, 0.06], [0.55, 0.22, 0.09, 0.03], { choc: 4200, chocA: 0.12 }) },
   cloche: { pas: 6, rel: 0.5, v: 1, rendre: (m) => lame(m, GR, 2.8, [0.5, 1, 1.193, 1.5, 2, 2.51, 2.66, 3.01, 4.17], [0.4, 0.8, 0.5, 0.35, 0.7, 0.3, 0.25, 0.2, 0.15], [1.2, 0.9, 0.7, 0.55, 0.5, 0.3, 0.28, 0.2, 0.12], { choc: 1500, chocA: 0.3 }) },
-  timbale: { pas: 4, rel: 0.2, v: 1, rendre: (m) => mono(new Toile(1.1, GR, m).modes({ f: hz(m), r: [1, 1.504, 1.742, 2.0, 2.44, 3.0], g: [1, 0.7, 0.3, 0.45, 0.3, 0.18], d: [0.42, 0.3, 0.14, 0.22, 0.13, 0.08] }).osc({ d: 0.12, f: hz(m) * 1.5, f2: hz(m), tf: 0.02, a: 0.7, dec: 0.05 }).bruit({ d: 0.06, a: 0.7, dec: 0.012, mode: 'pb', f: 900 }).sature(1.6).fin(0.2, 0.15), GR) },
+  timbale: { pas: 4, rel: 0.2, v: 0.62, rendre: (m) => mono(new Toile(1.1, GR, m).modes({ f: hz(m), r: [1, 1.504, 1.742, 2.0, 2.44, 3.0], g: [1, 0.7, 0.3, 0.45, 0.3, 0.18], d: [0.42, 0.3, 0.14, 0.22, 0.13, 0.08] }).osc({ d: 0.12, f: hz(m) * 1.5, f2: hz(m), tf: 0.02, a: 0.7, dec: 0.05 }).bruit({ d: 0.06, a: 0.7, dec: 0.012, mode: 'pb', f: 900 }).sature(1.6).fin(0.2, 0.15), GR) },
 };
 
+/** Niveau propre des percussions : les graves sont tenus, les brillantes percent un peu plus. */
+export const PV = { grosse: 0.62, taiko: 0.74, tom: 0.85, doum: 0.72, pieds: 0.8, cymbale: 1.25, montee: 1.1, charley: 1.35, charleyo: 1.3, maracas: 1.25, tambourin: 1.2, caisse: 1.1, enclume: 1.1 };
 // ---------- Percussions (une prise par nom) ----------
 const P = (sec, sr, graine) => new Toile(sec, sr, graine);
 export const PERCUS = {
-  grosse: () => mono(P(0.75, GR, 11).osc({ d: 0.7, f: 150, f2: 58, tf: 0.03, dec: 0.17, a: 1 }).modes({ f: 98, r: [1.59, 2.14, 2.65, 3.6], g: [0.35, 0.25, 0.18, 0.12], d: [0.12, 0.09, 0.06, 0.04] }).bruit({ d: 0.05, a: 0.9, dec: 0.012, mode: 'pb', f: 1400 }).sature(2.4).fin(0.25, 0.1), GR),
-  taiko: () => mono(P(0.7, GR, 12).osc({ d: 0.6, f: 190, f2: 92, tf: 0.025, dec: 0.13, a: 1 }).modes({ f: 118, r: [1.5, 1.98, 2.3, 2.9, 4.1], g: [0.4, 0.3, 0.2, 0.18, 0.1], d: [0.11, 0.08, 0.07, 0.05, 0.03] }).bruit({ d: 0.05, a: 0.8, dec: 0.01, f: 1300, q: 0.5 }).sature(2.2).fin(0.25, 0.08), GR),
+  grosse: () => mono(P(0.75, GR, 11).osc({ d: 0.55, f: 190, f2: 66, tf: 0.028, dec: 0.12, a: 1 }).modes({ f: 104, r: [1.59, 2.14, 2.65, 3.6, 5.1], g: [0.5, 0.4, 0.3, 0.22, 0.14], d: [0.1, 0.08, 0.055, 0.04, 0.02] }).bruit({ d: 0.05, a: 1.1, dec: 0.011, mode: 'pb', f: 3200 }).sature(2.6).fin(0.25, 0.1), GR),
+  taiko: () => mono(P(0.7, GR, 12).osc({ d: 0.6, f: 190, f2: 92, tf: 0.025, dec: 0.13, a: 1 }).modes({ f: 122, r: [1.5, 1.98, 2.3, 2.9, 4.1], g: [0.5, 0.42, 0.32, 0.26, 0.18], d: [0.11, 0.08, 0.07, 0.05, 0.03] }).bruit({ d: 0.05, a: 1.1, dec: 0.01, f: 2100, q: 0.45 }).sature(2.3).fin(0.25, 0.08), GR),
   tom: () => mono(P(0.45, GR, 13).osc({ d: 0.42, f: 300, f2: 165, tf: 0.025, dec: 0.09 }).modes({ f: 175, r: [1.59, 2.14, 2.9], g: [0.35, 0.25, 0.15], d: [0.07, 0.05, 0.03] }).bruit({ d: 0.04, a: 0.6, dec: 0.008, f: 1900, q: 0.5 }).sature(1.8).fin(0.25, 0.05), GR),
   caisse: () => mono(P(0.32, SR, 14).osc({ d: 0.12, f: 290, f2: 192, tf: 0.012, dec: 0.035, a: 0.8 }).modes({ f: 333, r: [1, 1.7], g: [0.25, 0.15], d: [0.04, 0.03] }).bruit({ d: 0.3, a: 1.1, dec: 0.055, mode: 'ph', f: 1500, q: 0.6 }).bruit({ d: 0.2, a: 0.5, dec: 0.035, f: 3800, q: 0.6 }).sature(1.5).fin(0.2, 0.04)),
   balai: () => mono(P(0.2, SR, 15).bruit({ d: 0.19, a: 1, att: 0.004, dec: 0.03, mode: 'ph', f: 2600, q: 0.6 }).modes({ f: 230, g: [0.2], d: [0.03] }).fin(0.2, 0.03)),

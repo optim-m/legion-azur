@@ -18,7 +18,7 @@ export default {
   apres(ui, el, p, premier) { if (premier) ui.son('carte'); },
   actions: {
     prendre(d, b, ui) {
-      if (pris || ui.age() < 260) return; pris = true; ui.son('ok'); // courte garde contre un appui involontaire en pleine course
+      if (pris || ui.age() < 260) return; pris = true; ui.son('tap'); // courte garde contre un appui involontaire en pleine course
       const jeton = ui.jeton, suite = () => { ui.app.cmd.pick(+d.i); if (ui.jeton === jeton) ui.show(null); };
       if (ui.reduit()) return suite();
       for (const c of b.parentNode.children) c.animate(c === b ? [{ transform: 'none' }, { transform: 'scale(1.06)' }, { transform: 'scale(1.02)' }] : [{ opacity: 1 }, { opacity: 0, transform: 'scale(.94)' }], { duration: 190, fill: 'forwards', easing: 'ease-out' });

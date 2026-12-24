@@ -8,7 +8,7 @@ const EM_BIG = 118, EM_SMALL = 58; // corps de police : chiffres et signes en gr
 const BIG = '0123456789+−×÷?%!kM.,>=';
 const SMALL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÀÂÇÉÈÊÎÔÛàâçéèêëîïôöùûœ’\'-:/()"';
 const STRIDE = 16;
-const MAX_GLYPHS = 900, MAX_Q = 160, MAX_FLOAT = 24, MAX_NOTE = 14;
+const MAX_GLYPHS = 1400, MAX_Q = 160, MAX_FLOAT = 24, MAX_NOTE = 14;
 
 const hex = (h) => parseInt(h.slice(1), 16);
 // Styles : intérieur, contour, halo (couleur + force)
@@ -42,7 +42,7 @@ const VERT = /* glsl */`
 precision highp float;
 attribute vec4 iA, iB, iC, iD;
 uniform vec2 uView; uniform float uFocal, uSplit, uEmBig, uEmSmall;
-varying vec2 vUv; varying vec3 vFill, vLine, vHalo; varying float vA, vGlow, vTop;
+varying vec2 vUv; varying vec3 vFill, vLine, vHalo; varying float vA, vGlow, vTop, vMode;
 ${BEND_GLSL}
 vec3 unpack(float c){ return vec3(floor(c / 65536.0), mod(floor(c / 256.0), 256.0), mod(c, 256.0)) / 255.0; }
 void main(){
@@ -51,7 +51,7 @@ void main(){
   float d = max(0.5, -mv.z);
   float px = min(iB.z * uFocal / d, iB.w);
   vec4 clip = projectionMatrix * mv;
-  vec4 near = projectionMatrix * vec4(mv.xy, mv.z + min(iA.w, d - 0.6), 1.0);
+  vec4 near = projectionMatrix * vec4(mv.xy, mv.z + min(iA.w, d * 0.85), 1.0);
   float em = iC.y > uSplit ? uEmSmall : uEmBig;
   vec2 q = (iC.zw - iC.xy) * ${AT}.0 / em;
   vec2 off = iB.xy + position.xy * q;
@@ -61,16 +61,19 @@ void main(){
   vec2 t = position.xy + 0.5;
   vUv = vec2(mix(iC.x, iC.z, t.x), mix(iC.w, iC.y, t.y));
   vTop = t.y;
-  vFill = unpack(iD.x); vLine = unpack(iD.y); vHalo = unpack(iD.w); vA = floor(iD.z) / 250.0; vGlow = fract(iD.z);
+  vFill = unpack(iD.x); vLine = unpack(iD.y); vHalo = unpack(iD.w); vMode = floor(iD.z / 1024.0); float z = iD.z - vMode * 1024.0; vA = floor(z) / 250.0; vGlow = fract(z);
 }`;
 const FRAG = /* glsl */`
 precision highp float;
 uniform sampler2D uTex;
-varying vec2 vUv; varying vec3 vFill, vLine, vHalo; varying float vA, vGlow, vTop;
+varying vec2 vUv; varying vec3 vFill, vLine, vHalo; varying float vA, vGlow, vTop, vMode;
 void main(){
   vec4 t = texture2D(uTex, vUv);
-  vec3 fill = vFill * mix(0.84, 1.08, smoothstep(0.25, 0.7, vTop));
-  vec3 c = mix(vLine, fill, t.r);
+  if (vMode > 0.5) {                        // second passage : l'intérieur, par-dessus tous les contours de l'étiquette
+    if (t.r < 0.01) discard;
+    gl_FragColor = vec4(vFill * mix(0.84, 1.08, smoothstep(0.25, 0.7, vTop)), 1.0) * t.r * vA; return;
+  }
+  vec3 c = vLine;
   float halo = t.b * vGlow * (1.0 - t.g);
   float a = t.g + halo;
   if (a < 0.01) discard;
@@ -145,19 +148,19 @@ export function createLabels(scene) {
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 50; scene.add(mesh);
   let n = 0;
 
-  function glyph(code, ax, ay, az, pull, ox, oy, size, maxPx, st, alpha) {
+  function glyph(code, ax, ay, az, pull, ox, oy, size, maxPx, st, alpha, mode) {
     if (n >= MAX_GLYPHS) return;
     const g = code * 5, o = n * STRIDE;
     data[o] = ax; data[o + 1] = ay; data[o + 2] = az; data[o + 3] = pull;
     data[o + 4] = ox; data[o + 5] = oy; data[o + 6] = size; data[o + 7] = maxPx;
     data[o + 8] = G[g]; data[o + 9] = G[g + 1]; data[o + 10] = G[g + 2]; data[o + 11] = G[g + 3];
-    data[o + 12] = st.fill; data[o + 13] = st.line; data[o + 14] = Math.round(Math.min(1, alpha) * 250) + Math.min(0.98, st.glow); data[o + 15] = st.halo;
+    data[o + 12] = st.fill; data[o + 13] = st.line; data[o + 14] = mode * 1024 + Math.round(Math.min(1, alpha) * 250) + Math.min(0.98, st.glow); data[o + 15] = st.halo;
     n++;
   }
 
   // --- file d'attente : chaque étiquette est triée de la plus lointaine à la plus proche avant écriture
   const Q = { x: new Float32Array(MAX_Q), y: new Float32Array(MAX_Q), z: new Float32Array(MAX_Q), v: new Float64Array(MAX_Q), size: new Float32Array(MAX_Q), a: new Float32Array(MAX_Q), pull: new Float32Array(MAX_Q), max: new Float32Array(MAX_Q), key: new Float32Array(MAX_Q), pre: new Uint16Array(MAX_Q), txt: new Array(MAX_Q).fill(null), st: new Array(MAX_Q).fill(null) };
-  const order = new Uint16Array(MAX_Q); let q = 0, camZ = 0, sign = 1;
+  const order = new Uint16Array(MAX_Q); let q = 0, refZ = 0, sign = 1;
   const digits = new Uint16Array(24);
   // Convertit un nombre en codes de glyphes sans allocation. Au-delà de 9 999 : « 12,4k ».
   function toDigits(v, pre) {
@@ -182,13 +185,12 @@ export function createLabels(scene) {
     const st = Q.st[i], size = Q.size[i], txt = Q.txt[i], x = Q.x[i], y = Q.y[i], z = Q.z[i], a = Q.a[i], pull = Q.pull[i], mx = Q.max[i];
     const track = -0.012; let w = 0, len;
     if (txt !== null) { len = txt.length; for (let k = 0; k < len; k++) w += G[txt.charCodeAt(k) * 5 + 4] + track; } else { len = toDigits(Q.v[i], Q.pre[i]); for (let k = 0; k < len; k++) w += G[digits[k] * 5 + 4] + track; }
-    let ox = -w / 2;
-    for (let k = 0; k < len; k++) { const c = txt !== null ? txt.charCodeAt(k) : digits[k]; if (c >= 9000) continue; const adv = G[c * 5 + 4]; if (G[c * 5 + 2] > 0) glyph(c, x, y, z, pull, ox + adv / 2, 0, size, mx, st, a); ox += adv + track; }
+    for (let mode = 0; mode < 2; mode++) for (let k = 0, ox = -w / 2; k < len; k++) { const c = txt !== null ? txt.charCodeAt(k) : digits[k]; if (c >= 9000) continue; const adv = G[c * 5 + 4]; if (G[c * 5 + 2] > 0) glyph(c, x, y, z, pull, ox + adv / 2, 0, size, mx, st, a, mode); ox += adv + track; }
   }
 
   // --- nombres flottants (dégâts) et notes (+12, −3, textes)
   const F = Array.from({ length: MAX_FLOAT }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, t: 0, v: 0, crit: false }));
-  const N = Array.from({ length: MAX_NOTE }, () => ({ on: false, x: 0, y: 0, z: 0, t: 0, dur: 1, v: 0, pre: 0, txt: null, size: 1, st: STYLES.texte }));
+  const N = Array.from({ length: MAX_NOTE }, () => ({ on: false, x: 0, y: 0, z: 0, t: 0, dur: 1, v: 0, pre: 0, txt: null, size: 1, st: STYLES.texte, suit: false }));
   let numbers = true, fi = 0, ni = 0;
 
   // barres de vie d'élites, écrites à la fin
@@ -197,7 +199,7 @@ export function createLabels(scene) {
 
   return {
     mesh, STYLES, styleFor,
-    begin(cameraZ, dirSign) { q = 0; n = 0; nb = 0; camZ = cameraZ; sign = dirSign; void camZ; },
+    begin(zRef, dirSign) { q = 0; n = 0; nb = 0; refZ = zRef; sign = dirSign; },
     // Toutes les positions sont en coordonnées sim (z vers l'avant). Nombre : prefix = code du signe (0 = aucun)
     num(x, y, z, v, prefix, size, st, alpha = 1, pull = 0.8, maxPx = 200) { push(x, y, z, v, prefix, null, size, st, alpha, pull, maxPx); },
     text(x, y, z, txt, size, st, alpha = 1, pull = 0.8, maxPx = 200) { push(x, y, z, 0, 0, txt, size, st, alpha, pull, maxPx); },
@@ -207,21 +209,23 @@ export function createLabels(scene) {
       if (!numbers || !(v > 0)) return;
       // dégâts groupés : si un nombre voisin vient d'apparaître, on l'additionne
       for (let i = 0; i < MAX_FLOAT; i++) { const f = F[i]; if (f.on && f.t < 0.12 && f.crit === crit && Math.abs(f.x - x) < 0.7 && Math.abs(f.z - z) < 0.7) { f.v += v; return; } }
-      const f = F[fi]; fi = (fi + 1) % MAX_FLOAT; if (f.on && f.t < 0.25 && !crit) return;
+      const f = F[fi]; if (!crit && f.on && Math.random() < 0.6) return; // mêlée dense : on éclaircit, les critiques passent toujours
+      fi = (fi + 1) % MAX_FLOAT; if (f.on && f.t < 0.25 && !crit) return;
       f.on = true; f.x = x + (Math.random() - 0.5) * 0.5; f.y = y; f.z = z; f.vx = (Math.random() - 0.5) * 1.6; f.t = 0; f.v = v; f.crit = crit;
     },
-    note(x, y, z, v, prefix, txt, size, st, dur = 1.1) { const f = N[ni]; ni = (ni + 1) % MAX_NOTE; f.on = true; f.x = x; f.y = y; f.z = z; f.v = v; f.pre = prefix; f.txt = txt; f.size = size; f.st = st; f.t = 0; f.dur = dur; },
+    // suit : la note reste accrochée à l'escouade (z relatif à refZ, fourni à begin)
+    note(x, y, z, v, prefix, txt, size, st, dur = 1.1, suit = false) { const f = N[ni]; ni = (ni + 1) % MAX_NOTE; f.on = true; f.x = x; f.y = y; f.suit = suit; f.z = suit ? z - refZ : z; f.v = v; f.pre = prefix; f.txt = txt; f.size = size; f.st = st; f.t = 0; f.dur = dur; },
     clear() { for (const f of F) f.on = false; for (const f of N) f.on = false; },
     end(dt, cssW, cssH, focal) {
       for (let i = 0; i < MAX_FLOAT; i++) {
         const f = F[i]; if (!f.on) continue; f.t += dt; const dur = f.crit ? 0.8 : 0.55, k = f.t / dur; if (k >= 1) { f.on = false; continue; }
         const pop = f.t < 0.08 ? 0.6 + f.t / 0.08 * 0.6 : Math.max(1, 1.2 - (f.t - 0.08) * 2.5);
-        push(f.x + f.vx * f.t, f.y + 1.9 * f.t - 1.4 * f.t * f.t, f.z, f.v, 0, null, (f.crit ? 1.0 : 0.62) * pop, f.crit ? STYLES.crit : STYLES.degat, k > 0.65 ? (1 - k) / 0.35 : 1, 40, f.crit ? 44 : 26);
+        push(f.x + f.vx * f.t, f.y + 1.9 * f.t - 1.4 * f.t * f.t, f.z, f.v, 0, null, (f.crit ? 1.0 : 0.62) * pop, f.crit ? STYLES.crit : STYLES.degat, k > 0.65 ? (1 - k) / 0.35 : 1, 40, f.crit ? 38 : 24); if (q) Q.key[q - 1] = -1e6; // toujours derrière les effectifs
       }
       for (let i = 0; i < MAX_NOTE; i++) {
         const f = N[i]; if (!f.on) continue; f.t += dt; const k = f.t / f.dur; if (k >= 1) { f.on = false; continue; }
         const pop = f.t < 0.14 ? 0.3 + 1.0 * (f.t / 0.14) : 1 + 0.3 * Math.exp(-(f.t - 0.14) * 9);
-        push(f.x, f.y + 1.6 * (1 - Math.pow(1 - k, 2)), f.z, f.v, f.pre, f.txt, f.size * pop, f.st, k > 0.7 ? (1 - k) / 0.3 : 1, 60, 90);
+        push(f.x, f.y + 1.6 * (1 - Math.pow(1 - k, 2)), f.suit ? f.z + refZ : f.z, f.v, f.pre, f.txt, f.size * pop, f.st, k > 0.7 ? (1 - k) / 0.3 : 1, 60, 90);
       }
       // tri par insertion (presque trié d'une image à l'autre)
       for (let i = 1; i < q; i++) { const v = order[i], kv = Q.key[v]; let j = i - 1; while (j >= 0 && Q.key[order[j]] > kv) { order[j + 1] = order[j]; j--; } order[j + 1] = v; }
@@ -242,6 +246,6 @@ export function createLabels(scene) {
   function tile(x, y, z, w, h, dx, st, a) {
     const cell = 4 / EM_SMALL, m = Math.max(1, Math.ceil(w / h)); if (w <= 0.001) return;
     const size = h / cell; // un em-tuile donne un carré de côté h
-    for (let i = 0; i < m; i++) { const u = m === 1 ? 0 : -w / 2 + h / 2 + (w - h) * (i / (m - 1)); glyph(1, x, y, z, 1.2, (u + dx) / size, 0, size, 4000, st, a); }
+    for (let i = 0; i < m; i++) { const u = m === 1 ? 0 : -w / 2 + h / 2 + (w - h) * (i / (m - 1)); glyph(1, x, y, z, 1.2, (u + dx) / size, 0, size, 4000, st, a, 1); }
   }
 }

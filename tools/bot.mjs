@@ -55,7 +55,7 @@ export function play(level, opts, skill = 'moyen', seed = 1, maxT = 420) {
   if (sim.phase !== 'gagne' && sim.phase !== 'perdu') return { win: false, timeout: true, time: t, survivors: sim.squad.count, sim, trace }; return { ...sim.result, sim, trace };
 }
 export { getLevel, endless };
-if (process.argv[1] && process.argv[1].endsWith('bot.mjs')) {
+if (typeof process !== "undefined" && process.argv[1] && process.argv[1].endsWith('bot.mjs')) {
   const ids = process.argv[2] ? process.argv[2].split(',') : ['1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7'];
   for (const id of ids) for (const sk of ['faible', 'moyen', 'fort']) { const L = getLevel(id); let w = 0, sv = 0, tt = 0, mx = 0, out = []; const t0 = performance.now(); for (let i = 1; i <= 6; i++) { const r = play(L, { trace: process.argv[3] === 't' && i === 1, equip: { weapons: ['mousquet', 'roquette'], hero: 'azur', power: 'grenade' } }, sk, i); w += r.win ? 1 : 0; sv += r.survivors; tt += r.time; mx = Math.max(mx, r.maxCount || 0); if (r.timeout) out.push('TIMEOUT'); if (r.trace.length) console.log(r.trace.join(' | ')); if (!r.win) out.push(`${r.cause}@${Math.round(r.time)}s m${r.sim.stats.meleeLosses} t${r.sim.stats.trapLosses} s${r.sim.stats.shotLosses} b${r.sim.stats.bossLosses}`); } console.log(id, L.mode, sk, `victoires ${w}/6 survivants~${Math.round(sv / 6)} temps~${Math.round(tt / 6)}s max ${mx} (${Math.round((performance.now() - t0) / 6)} ms/partie)`, out.slice(0, 3).join(' ; ')); }
 }

@@ -3,14 +3,14 @@
 const TRANCHE = 5, REPOS = 14;
 
 export class Fabrique {
-  constructor({ synchrone = false } = {}) { this.sync = synchrone; this.cache = new Map(); this.file = []; this.attente = new Map(); this.minuteur = 0; this.ctx = null; this.ms = 0; }
+  constructor({ synchrone = false } = {}) { this.sync = synchrone; this.cache = new Map(); this.file = []; this.attente = new Map(); this.minuteur = 0; this.ctx = null; this.ms = 0; this.rang = 0; }
 
   /** Demande un rendu. prio basse = servi d'abord. fn() rend { ch, sr, ls?, le? }. */
   demander(cle, fn, prio = 5) {
     if (this.cache.has(cle)) return;
     const deja = this.attente.get(cle);
     if (deja) { if (prio < deja.prio) { deja.prio = prio; this.trie = false; } return; }
-    const t = { cle, fn, prio }; this.attente.set(cle, t);
+    const t = { cle, fn, prio, rang: this.rang++ }; this.attente.set(cle, t);
     if (this.sync) { this._faire(t); return; }
     this.file.push(t); this.trie = false; this._programmer();
   }
@@ -37,7 +37,7 @@ export class Fabrique {
   _programmer() { if (!this.minuteur && this.file.length) this.minuteur = setTimeout(() => this._tranche(), REPOS); }
   _tranche() {
     this.minuteur = 0;
-    if (!this.trie) { this.file.sort((a, b) => b.prio - a.prio); this.trie = true; } // le plus urgent est en fin de liste
+    if (!this.trie) { this.file.sort((a, b) => b.prio - a.prio || b.rang - a.rang); this.trie = true; } // le plus urgent est en fin de liste
     const t0 = performance.now(); let dt = 0;
     do { const t = this.file.pop(); if (!t) break; this._faire(t); dt = performance.now() - t0; } while (dt < TRANCHE);
     this.ms += dt; this._programmer();

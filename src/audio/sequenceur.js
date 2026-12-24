@@ -1,6 +1,6 @@
 // Séquenceur : compile les partitions en événements, puis les programme à l'avance (lookahead) sur deux platines à fondu enchaîné.
 // L'intensité 0..1 ouvre les couches une à une ; les mélodies n'entrent qu'en début de phrase.
-import { INSTRUMENTS, PERCUS } from './instruments.js';
+import { INSTRUMENTS, PERCUS, PV } from './instruments.js';
 import { PISTES } from './partitions.js';
 
 const PC = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
@@ -35,7 +35,7 @@ export function compiler(id, transpo = 0) {
     m += transpo; const z = zone(ins, m), k = 'i:' + ins + ':' + z; besoins.set(k, [ins, z]);
     ev.push({ t: swing(t) * spas + (c === 4 ? 0 : alea() * 0.006), c, k, r: Math.pow(2, (m - z) / 12), v: v * INSTRUMENTS[ins].v * (0.94 + alea() * 0.12), d: d * spas, rel: INSTRUMENTS[ins].rel, s: seuil, l: LIEUX[lieu], g: c >= 5 });
   };
-  const frappe = (ev, p, t, v, seuil, lieu, retard = 0) => { const k = 'p:' + p; besoins.set(k, [p]); ev.push({ t: swing(t) * spas + retard, c: 4, k, r: 0.985 + alea() * 0.03, v, d: 0, rel: 0.05, s: seuil, l: LIEUX[lieu], g: false }); };
+  const frappe = (ev, p, t, v, seuil, lieu, retard = 0) => { const k = 'p:' + p; besoins.set(k, [p]); ev.push({ t: swing(t) * spas + retard, c: 4, k, r: 0.985 + alea() * 0.03, v: v * (PV[p] ?? 1), d: 0, rel: 0.05, s: seuil, l: LIEUX[lieu], g: false }); };
   const acc = (s) => s.split(',').map(accord);
   let voixNappe = null, nappeTenue = []; // conduite des voix de la nappe
 
@@ -124,19 +124,19 @@ class Platine {
     for (const n of [devant, centre, g, d, fond]) n.connect(this.sortie);
     const mi = ctx.createGain(); mi.gain.value = 0.22; g.connect(mi); d.connect(mi); centre.connect(mi); mi.connect(this.humide); envoi(fond, 0.45);
     this.lieux = [devant, centre, g, d, fond];
-    this.voix = VOIX.map((n) => Array.from({ length: n }, () => { const v = { g: ctx.createGain(), s: null, fin: 0, l: -1 }; v.g.gain.value = 0; return v; }));
+    this.voix = VOIX.map((n) => Array.from({ length: n }, () => { const v = { g: ctx.createGain(), s: null, fin: 0, l: -1, t0: 0, n: 0 }; v.g.gain.value = 0; return v; }));
   }
   brancher() { if (!this.branchee) { this.sortie.connect(this.cibles[0]); this.humide.connect(this.cibles[1]); this.branchee = true; } }
   debrancher() { if (this.branchee) { try { this.sortie.disconnect(); this.humide.disconnect(); } catch { /* déjà fait */ } this.branchee = false; } }
-  charger(piste, t0, fondu) {
-    this.couper(t0); this.piste = piste; this.im = 0; this.ie = 0; this.tm = t0; this.mel = false; this.arret = 0; this.brancher();
-    for (const p of [this.sortie.gain, this.humide.gain]) { p.cancelScheduledValues(0); p.setValueAtTime(0.0001, Math.max(0, t0 - 0.01)); p.linearRampToValueAtTime(piste.gain, t0 + Math.max(0.02, fondu)); }
+  charger(piste, now, t0, fondu) {
+    this.couper(t0 - 0.004); this.piste = piste; this.im = 0; this.ie = 0; this.tm = t0; this.mel = false; this.arret = 0; this.brancher();
+    for (const p of [this.sortie.gain, this.humide.gain]) { p.cancelScheduledValues(now); p.setTargetAtTime(0, now, 0.01); p.setTargetAtTime(piste.gain, t0, Math.max(0.01, fondu / 3)); } // que des setTarget : jamais de saut
   }
   eteindre(t, fondu) {
     if (!this.piste || this.arret) return; this.arret = t + fondu * 1.3;
     for (const p of [this.sortie.gain, this.humide.gain]) { p.cancelScheduledValues(t); p.setTargetAtTime(0, t, fondu / 4); }
   }
-  couper(t) { for (const L of this.voix) for (const v of L) { if (v.s) { try { v.s.stop(t); } catch { /* finie */ } v.s = null; } v.fin = 0; v.g.gain.cancelScheduledValues(0); } this.piste = null; }
+  couper(t) { for (const L of this.voix) for (const v of L) { if (v.s) { try { v.s.stop(t); } catch { /* finie */ } v.s = null; } v.fin = 0; } this.piste = null; }
 
   /** Programme tout ce qui tombe avant « jusqua ». I : intensité lissée. */
   avancer(now, jusqua, I, fabrique) {
@@ -157,18 +157,19 @@ class Platine {
   _note(e, t, vol, fabrique) {
     const S = fabrique.prendre(e.k); if (!S) return;
     const L = this.voix[e.c]; let v = L[0]; for (let i = 1; i < L.length; i++) if (L[i].fin < v.fin) v = L[i];
+    if (++v.n > 90 && v.fin < this.ctx.currentTime) { v.n = 0; v.g.disconnect(); v.g = this.ctx.createGain(); v.g.gain.value = 0; v.l = -1; } // automatisations bornées (Safari)
     const g = v.g.gain;
     if (v.s) { if (v.fin > t - 0.02) { const c = t - 0.022; g.cancelScheduledValues(c); g.setTargetAtTime(0, c, 0.005); } try { v.s.stop(t); } catch { /* déjà finie */ } }
     if (v.l !== e.l) { if (v.l >= 0) v.g.disconnect(); v.g.connect(this.lieux[e.l]); v.l = e.l; }
     const s = this.ctx.createBufferSource(); s.buffer = S.buf; s.playbackRate.value = e.r; s.connect(v.g);
-    g.setValueAtTime(vol, t); s.start(t); v.s = s;
+    g.setValueAtTime(vol, t); s.start(t); v.s = s; v.t0 = t;
     let fin = t + S.dur / e.r;
     if (S.le) { s.loop = true; s.loopStart = S.ls; s.loopEnd = S.le; fin = Infinity; }
     if (e.d) { const o = t + e.d; if (o < fin) { g.setTargetAtTime(0, o, e.rel / 3); fin = o + e.rel * 2.2; } }
     if (S.le) s.stop(fin);
     v.fin = fin;
   }
-  actifs(now) { let n = 0; for (const L of this.voix) for (const v of L) if (v.fin > now && v.s) n++; return n; }
+  actifs(now) { let n = 0; for (const L of this.voix) for (const v of L) if (v.fin > now && v.s && v.t0 <= now) n++; return n; }
 }
 
 /** Chef d'orchestre : deux platines, fondus, intensité, préparation des échantillons. */
@@ -198,7 +199,7 @@ export class Musique {
       if (!this.voulu) { this.pl[this.k].eteindre(now, 1.4); this.enCours = null; }
       else if (this.complete(this.voulu)) {
         const a = this.pl[this.k], enchaine = a.piste && !a.arret; if (enchaine) a.eteindre(now, 1.1);
-        this.k ^= 1; this.I = this.cible; this.pl[this.k].charger(this.voulu, now + (enchaine ? 0.35 : 0.06), enchaine ? 0.7 : 0.25); this.enCours = this.voulu;
+        this.k ^= 1; this.I = this.cible; this.pl[this.k].charger(this.voulu, now, now + (enchaine ? 0.35 : 0.08), enchaine ? 0.7 : 0.12); this.enCours = this.voulu;
       }
     }
     for (const p of this.pl) p.avancer(now, now + horizon, this.I, this.f);

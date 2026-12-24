@@ -20,7 +20,7 @@ export function creerHud(el, ui) {
       <div class="h-haut"><button class="btn-ic" data-h="pause" aria-label="Pause">${ic('pause')}</button>
         <div class="h-prog"><div class="h-rail"><i class="h-plein"></i></div><div class="h-jalons"></div><div class="h-tete"><span>${ic('armee')}</span></div><span class="h-fin">${ic(boss ? 'boss:' + lv.boss : 'arrivee')}</span></div>
         <div class="h-or">${ic('or')}<b>0</b></div></div>
-      <div class="h-boss" hidden><span class="h-boss-ic"></span><div><b class="h-boss-n"></b><div class="h-boss-b"><i class="h-boss-r"></i><i class="h-boss-p"></i><em style="left:50%"></em><em style="left:25%"></em><span class="h-boss-v"></span></div></div></div>
+      <div class="h-boss" hidden><span class="h-boss-ic"></span><div><b class="h-boss-n"></b><div class="h-boss-b"><i class="h-boss-r"></i><i class="h-boss-p"></i><em style="left:55%"></em><em style="left:25%"></em><span class="h-boss-v"></span></div></div></div>
       <div class="h-rang"><div class="h-infos"><span class="h-info vague" hidden>${ic('vague')}<b></b></span><span class="h-info chasse" hidden>${ic('fam:leger')}<b></b></span><span class="h-info ecu" hidden>${ic('bouclier')}<b></b></span></div>
         <div class="h-combo" hidden><b></b><small>d’affilée</small><span class="h-combo-b"><i></i></span></div></div>
       <div class="h-notes"></div><div class="h-msg" aria-live="polite"><b></b><small></small></div>
@@ -82,7 +82,8 @@ export function creerHud(el, ui) {
   function hide() { el.hidden = true; el.replaceChildren(); N = null; S = null; R = null; }
 
   function update(sim, dt) {
-    if (sim !== S || !N) { if (sim !== S && sim) { show(sim); } return; }
+    if (!N || !sim) return; // masqué : main.js peut continuer d'appeler update derrière l'écran de résultat
+    if (sim !== S) { show(sim); return; }
     // progression
     const p = Math.round(borne(sim.progress || 0, 0, 1) * 500) / 500; if (R.prog !== p) { R.prog = p; N.plein.style.transform = `scaleX(${p})`; N.tete.style.transform = `translateX(${p * 100}%)`; }
     jalons(sim);

@@ -32,6 +32,7 @@ export function buildWorld(level, quality = 'haute') {
   // ---------- uniformes, matériaux ----------
   const U = uniformes(); U.uNuit.value = A.nuit; U.uVent.value = A.vent; U.uLum.value.set(...A.lum); const hz = rvb(A.ciel[1]); U.uCiel.value.set(hz[0], hz[1], hz[2]);
   const vallee = val(V.vallee ?? theme.vallee); if (vallee) { U.uVallee.value.set(vallee.y0, vallee.y1, vallee.f, 0); const q = vallee.c ? rvb(vallee.c) : hz, m = vallee.mel ?? 0.5; U.uValleeC.value.set(q[0] * (1 - m) + hz[0] * m, q[1] * (1 - m) + hz[1] * m, q[2] * (1 - m) + hz[2] * m); if (vallee.c && !vallee.lueur) U.uValleeC.value.multiply(U.uLum.value.clone().lerp(new THREE.Vector3(1, 1, 1), m)); }
+  if (!arene) U.uFondu.value.set(A.brume[1] * 0.7, A.brume[1] * 0.98);
   const group = new THREE.Group(); group.name = 'decor-' + nomTheme;
   const aJeter = [], suivre = (x) => { aJeter.push(x); return x; };
   const mDecor = suivre(matDecor(U)), geos = [];
@@ -51,8 +52,8 @@ export function buildWorld(level, quality = 'haute') {
   // ---------- sol ----------
   const spec = { ...val(V.sol) }, ambSol = theme.solAmb ? theme.solAmb(c) : null; if (ambSol) Object.assign(spec, ambSol);
   if (c.tempete && spec.flaque === undefined && !theme.sec) spec.flaque = 0.9;
-  spec.dx = arene ? 0 : (spec.dx || 0);
-  const tex = texSol({ cle: nomTheme + '_' + (spec.cle ?? v), ...spec, cleComplete: 0, ...{ cle: nomTheme + '_' + (spec.cle ?? v) } }, Q.tex), mSol = suivre(matSol(U, tex, spec));
+  spec.clair = (spec.clair || 1) * A.clair;
+  const tex = texSol({ ...spec, cle: nomTheme + '_' + (spec.cle ?? v) }, Q.tex), mSol = suivre(matSol(U, tex, spec));
   let sol; const nSol = arene ? 1 : NT;
   if (arene) { sol = maille(geoArene(R), mSol, 1); sol.setMatrixAt(0, new THREE.Matrix4()); sol.count = 1; }
   else sol = maille(geoPiste(hw), mSol, nSol);
@@ -85,11 +86,10 @@ export function buildWorld(level, quality = 'haute') {
   // ---------- halos et brumes au ras du sol (réécrits à chaque recyclage) ----------
   const br = val(V.brume ?? theme.brume), nBr = br ? Math.round(br.n * (quality === 'basse' ? 0.5 : 1)) : 0; let maxH = haloFixes * 2 + 8; for (const p of [...bords, ...flancs]) maxH = Math.max(maxH, p.halos.length * 2); const capH = Math.min(700, haloFixes * 2 + cap * 2 * maxH + (NT || 8) * nBr);
   const halos = fixe(geoSprites(capH), suivre(matSprites(U)), { recoit: false, ordre: 3 }); let nH = 0;
-  const forceHalo = 0.25 + A.nuit * 0.75;
   function poserHalo(h, m) { // m : matrice de la pièce (Float32Array, décalage o)
     if (nH + 2 > capH) return; const o = m.o, a = m.a, x = a[o] * h.x + a[o + 8] * h.z + a[o + 12], y = h.y + a[o + 13], z = a[o + 2] * h.x + a[o + 10] * h.z + a[o + 14], ph = mod(x * 0.37 + z * 0.13, 1);
     ecrireRvb(halos.geometry, nH++, x, y, z, ph, h.t, h.t, 5, h.type === 2 ? 9 : 13, h.r, h.g, h.b, h.type === 2 ? 0.5 : 0.62);
-    if (h.type === 1) ecrireRvb(halos.geometry, nH++, x, h.ys + 0.05, z, ph, h.t * 2, h.t * 2, 5, 14, h.r, h.g, h.b, 0.42);
+    if (h.type === 1) ecrireRvb(halos.geometry, nH++, x - a[o] * 1.1, h.ys + 0.05, z - a[o + 2] * 1.1, ph, h.t * 2.5, h.t * 2.5, 5, 14, h.r, h.g, h.b, (theme.tache ?? 0.55)); // tache tirée vers la piste
   }
 
   // ---------- pièces tournantes ----------

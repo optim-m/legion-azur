@@ -219,7 +219,7 @@ export function tenu(sr, f, o) {
   for (let c = 0; c < nc; c++) {
     const d = new Float32Array(n);
     for (let v = 0; v < voix; v++) {
-      const ec = voix > 1 ? (v / (voix - 1) * 2 - 1) * (o.cents ?? 8) + T.alea(-1.5, 1.5) : 0, fv = f * Math.pow(2, ec / 1200), fvb = voix > 1 ? vibF * T.alea(0.86, 1.14) : vibF, ga = 1 / Math.sqrt(voix);
+      const ec = voix > 1 ? (v / (voix - 1) * 2 - 1) * (o.cents ?? 8) + T.alea(-1, 1) : 0, fv = f * Math.pow(2, ec / 1200), fvb = voix > 1 ? vibF * T.alea(0.86, 1.14) : vibF, ga = (voix > 2 ? 1.3 - 0.6 * Math.abs(v / (voix - 1) * 2 - 1) : 1) / Math.sqrt(voix); // la voix centrale fixe la justesse
       let p = voix > 1 ? T.alea() * NT : 0, pv = voix > 1 ? T.alea() : 0; const ret = voix > 1 ? T.alea(0, (o.att ?? 0.05) * 0.5) * sr : 0;
       for (let i = 0; i < n; i += BL) {
         const t = i / sr, prof = vibA * Math.min(1, t / vibR), inc = fv * (1 + prof * sin[((pv % 1) * NS) | 0]) * NT / sr; pv += fvb * BL / sr;

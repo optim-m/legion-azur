@@ -21,15 +21,15 @@ export function bouleau(k, x, y, z, s = 1, o = {}) {
   const r = k.rng, h = 3.1 * s; k.cyl(x, y, z, 0.11 * s, h, 6, { c: '#e4ddcf', m: M.ecorce, k2: 0.55, sh: [0.8, 1.05] });
   for (let i = 0; i < 4; i++) { const a = r() * 6.28, rr = (0.78 - i * 0.12) * s; k.add(G.roche(Math.floor(r() * 6), 1, 0.24, true), x + Math.sin(a) * 0.34 * s, y + h * (0.62 + i * 0.16), z + Math.cos(a) * 0.34 * s, { sx: rr, sy: rr * 0.86, sz: rr, ry: a, c: o.c || '#b9791f', c2: o.c2 || '#f0c04a', m: M.feuille, sh: [0.55, 1.12], ag: 0.07 * s }); }
 }
-export function arbreMort(k, x, y, z, s = 1, o = {}) {
-  const r = k.rng, c = o.c || '#4a4038', c2 = o.c2 || '#6e6153';
+export function arbreMort(k, x, y, z, s = 1, o = {}) { // branches effilées et tordues
+  const r = k.rng, c = o.c || '#4a4038', c2 = o.c2 || '#6e6153', pmax = o.prof ?? 2;
   const br = (px, py, pz, ay, inc, l, ep, prof) => {
-    const nx = px + Math.sin(ay) * Math.sin(inc) * l, ny = py + Math.cos(inc) * l, nz = pz + Math.cos(ay) * Math.sin(inc) * l;
-    k.poutre(px, py, pz, nx, ny, nz, ep, prof === 0 ? 6 : 4, { c, c2, m: M.ecorce, k2: 0.62, top: o.top, seuil: 0.35, sh: [0.75, 1] });
-    if (prof < (o.prof ?? 2)) { const n = prof === 0 ? 3 : 2; for (let i = 0; i < n; i++) br(nx, ny, nz, ay + (i / n) * TAU + r() * 1.2, Math.min(1.5, inc * 0.4 + 0.45 + r() * 0.5), l * (0.55 + r() * 0.2), ep * 0.6, prof + 1); }
+    const nx = px + Math.sin(ay) * Math.sin(inc) * l, ny = py + Math.cos(inc) * l, nz = pz + Math.cos(ay) * Math.sin(inc) * l, bout = prof >= pmax;
+    k.poutre(px, py, pz, nx, ny, nz, ep, prof === 0 ? 7 : prof === 1 ? 5 : 3, { c, c2, m: M.ecorce, k2: bout ? 0 : 0.6, top: o.top, seuil: 0.35, sh: [0.75, 1] });
+    if (bout) return; const n = prof === 0 ? 4 : 2, a0 = r() * 6; for (let i = 0; i < n; i++) br(nx, ny - (prof === 0 ? i * 0.12 * l : 0), nz, a0 + (i / n) * TAU + r() * 0.8, Math.min(1.35, 0.35 + (prof === 0 ? i * 0.16 : inc * 0.5) + r() * 0.45), l * (prof === 0 ? 0.85 - i * 0.07 : 0.72) * (0.85 + r() * 0.3), ep * (prof === 0 ? 0.6 - i * 0.05 : 0.6), prof + 1);
   };
-  br(x, y, z, r() * 6, 0.06 + r() * 0.12, 1.5 * s, 0.19 * s, 0);
-  for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + r(); k.add(G.cyl(4, 0), x, y + 0.1 * s, z, { sx: 0.1 * s, sy: 0.7 * s, sz: 0.1 * s, rx: 1.85, ry: a, c, m: M.ecorce }); }
+  br(x, y, z, r() * 6, 0.05 + r() * 0.12, 1.3 * s, 0.2 * s, 0);
+  for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + r(); k.add(G.cyl(4, 0), x, y + 0.12 * s, z, { sx: 0.11 * s, sy: 0.75 * s, sz: 0.11 * s, rx: 1.85, ry: a, c, m: M.ecorce }); }
 }
 export function touffe(k, x, y, z, s = 1, o = {}) { // herbes en éventail
   const r = k.rng, n = o.n || 7; for (let i = 0; i < n; i++) { const a = i / n * TAU + r() * 0.5, h = (0.45 + r() * 0.35) * s; k.add(G.cyl(3, 0), x + Math.sin(a) * 0.08 * s, y, z + Math.cos(a) * 0.08 * s, { sx: 0.05 * s, sy: h, sz: 0.022 * s, rx: 0.3 + r() * 0.45, ry: a, c: o.c || '#3f7032', c2: o.c2 || '#a4c555', sh: [0.6, 1.05], ag: 0.09 * s }); }

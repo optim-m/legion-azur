@@ -15,7 +15,7 @@ export default {
     const s = ui.save, jour = dateLocale(), id = 'defi-' + jour, d = s.s.daily, auj = d.date === jour, lv = ui.app.getLevel(id) || {}, inf = s.s.endless;
     const liste = s.achState().sort((a, b) => b.claimable - a.claimable || a.done - b.done || b.v / b.target - a.v / a.target);
     const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-    return html`<div class="page" data-scroll="defis">
+    return html`<div class="page defile" data-scroll="defis">
       ${titre('Défi du jour', html`<small>${date}</small>`)}
       ${carteDefi(ui, { id, art: lv.world || 1, nom: lv.nom || 'Défi du jour', fait: auj && d.won, texte: MODES[lv.mode]?.nom || 'Une bataille unique, la même pour tous.',
       infos: html`${(lv.mutators || []).filter((m) => MUTATORS[m]).slice(0, 2).map((m) => html`<span class="puce">${ic('mut:' + m)}${MUTATORS[m].nom}</span>`)}<span class="puce forte">${ic('gemme')}${auj && d.won ? 'Gagné' : '25'}</span>` })}

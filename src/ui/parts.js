@@ -1,5 +1,5 @@
 // Composants partagés entre écrans. Chaque fonction renvoie du HTML échappé.
-import { html, ic, nb, court, relicDesc, efficacite, KIND_TXT, RUBAN } from './util.js';
+import { html, ic, court, relicDesc, efficacite, KIND_TXT, RUBAN } from './util.js';
 import { WEAPONS, WEAPON_IDS } from '../data/weapons.js';
 import { ELEMENTS } from '../data/elements.js';
 import { HEROES, POWERS } from '../data/heroes.js';
@@ -55,4 +55,4 @@ export function listeReliques(ui, slot) {
 }
 // Bouton d'achat : reste cliquable quand l'or manque, pour expliquer pourquoi.
 export const boutonAchat = (cout, or, a, data, txt = 'Améliorer') => (cout === null ? html`<span class="maxi">Niveau max</span>` : html`<button class="btn ${or >= cout ? 'or' : 'gris'} achat" data-a="${a}" data-id="${data}" data-s="" aria-disabled="${or >= cout ? 'false' : 'true'}">${txt ? html`<span>${txt}</span>` : ''}${prix(cout)}</button>`);
-export { nb };
+

@@ -61,7 +61,7 @@ export function texBruit() {
 let _couches = null;
 export function texCouches() {
   if (_couches) return _couches;
-  const b = bruits(), NC = 14, d = new Uint8Array(T * T * NC * 2);
+  const b = bruits(), NC = 15, d = new Uint8Array(T * T * NC * 2);
   const f = [
     // 0 uni : enduit mat
     (x, y, i) => [0.5 + (b.moyen[i] - 0.5) * 0.16 + (b.grain[i] - 0.5) * 0.06, 1],
@@ -102,6 +102,8 @@ export function texCouches() {
     (x, y, i) => { const w = b.w16, h = Math.sqrt(Math.max(0, 1 - w.d1[i] * w.d1[i] * 1.5)), id = hache(w.id[i]), n = T / 16, ox = Math.abs(((x + id * 6) % n) - n / 2), oy = Math.abs((y % n) - n * 0.45), trou = id > 0.35 && Math.hypot(ox - 3, oy) < 1.9; return [trou ? 0.16 : 0.2 + h * 0.42 + (id - 0.5) * 0.1, 1]; },
     // 13 cannelures
     (x, y, i) => { const c = Math.cos(x / 16 * Math.PI * 2); return [0.5 + c * 0.12 + (b.moyen[i] - 0.5) * 0.14, 1]; },
+    // 14 lave en fusion : croûte sombre et veines vives (défile dans le shader)
+    (x, y, i) => { const w = (b.gros[i] - 0.5) * 0.3, e = ech(b.w8.bord, x / T + w * 0.4, y / T + w * 0.4), f = b.moyen[i], q = borne(doux(0.46, 0.04, e) * 0.9 + doux(0.45, 0.75, f) * 0.75); return [0.16 + q * 0.5, 0.1 + q * 0.9]; },
   ];
   for (let c = 0; c < NC; c++) { const F = f[c]; let o = c * T * T * 2; for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const r = F(x, y, y * T + x); d[o++] = borne(r[0]) * 255; d[o++] = r[1] * 255; } }
   const t = new THREE.DataArrayTexture(d, T, T, NC); t.format = THREE.RGFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
@@ -169,7 +171,9 @@ function peindreSol(spec, N) {
     if (bois) { const s = ech(b.fin, u * 0.16 + h1, v * 7 + h2), n = ech(b.moyen, u * 0.6 + h2, v * 9 + h1); k *= 0.84 + s * 0.24 + (Math.sin(n * 34) * 0.5 + 0.5) * 0.09; if (spec.clous) { const cx = Math.abs(((u * 8) % 4) - 2), cl = Math.hypot(Math.abs(cx - 1.4) * 1, Math.abs(E[o] - 0.25)); if (cl < 0.05) k *= cl < 0.032 ? 0.5 : 1.12; } }
     if (tac) { const q = doux(0.5, 0.72, ech(b.moyen, u + 0.4, v + 0.2) * 0.6 + a * 0.4) * tf; r = lerp(r, tac[0], q); V = lerp(V, tac[1], q); B = lerp(B, tac[2], q); }
     if (ma) { const w = (ech(b.gros, u + h1 * 3, v + h2 * 3) - 0.5) * 1.1, n = Math.abs(ech(b.moyen, u * 0.8 + w * 0.35 + h2, v * 0.8 + w * 0.2 + h1) - 0.5), q = (1 - doux(0, 0.045, n)) * 0.5 + (1 - doux(0, 0.012, n)) * 0.35; r = lerp(r, ma[0], q); V = lerp(V, ma[1], q); B = lerp(B, ma[2], q); }
-    if (spec.galets) { const gw = b.w24, U = u * 2, W = v * 2, d1 = ech(gw.d1, U, W), gi = gw.id[(Math.floor(W * T) & TM) * T + (Math.floor(U * T) & TM)], h = hache(gi * 5 + 3); if (h > 1 - spec.galets && d1 < 0.34) { const q = Math.sqrt(1 - d1 * d1 * 8.6 > 0 ? 1 - d1 * d1 * 8.6 : 0); k *= 0.92 + q * 0.3 * (h * 0.6 + 0.6); } else if (h > 1 - spec.galets && d1 < 0.46) k *= 0.88; }
+    if (spec.galets) { const gw = b.w24, U = u * 2, W = v * 2, d1 = ech(gw.d1, U, W), gi = gw.id[(Math.floor(W * T) & TM) * T + (Math.floor(U * T) & TM)], h = hache(gi * 5 + 3); if (h > 1 - spec.galets) { const R0 = 0.16 + ((h * 97) % 1) * 0.2, q = doux(R0, R0 - 0.08, d1), om = doux(R0 + 0.12, R0, d1) * (1 - q); k *= 1 - om * 0.13 + q * (0.05 + ((h * 31) % 1 - 0.5) * 0.18 + (ech(gw.d1, U, W - 0.02) - ech(gw.d1, U, W + 0.02)) * 0.7); } }
+    if (spec.ornieres) for (const xo of spec.ornieres) { let d = Math.abs(((x * px - xo + 12) % 8) - 4 + (ech(b.gros, 0.3, v) - 0.5) * 1.1) / 0.3; if (d < 2.2) { d = Math.exp(-d * d); k *= 1 - d * (0.13 + (ech(b.moyen, u * 2, v * 3) - 0.5) * 0.12); } }
+    if (spec.pierres) { const gw = b.w16, U = u + 0.21, W = v + 0.47, d1 = ech(gw.d1, U, W), gi = gw.id[(Math.floor(W * T) & TM) * T + (Math.floor(U * T) & TM)], h = hache(gi * 11 + 5); if (h > 1 - spec.pierres) { const q = doux(0.44, 0.34, d1 + (f - 0.5) * 0.12), om = doux(0.56, 0.42, d1) * (1 - q); k = k * (1 - om * 0.25); if (q > 0) { const s0 = srgb(spec.pierreC || '#b9b7a6'), ec = (ech(gw.d1, U, W - 0.012) - ech(gw.d1, U, W + 0.012)) * 1.4; const kk = 0.9 + (h - 0.8) * 0.5 + ec + (f - 0.5) * 0.2; r = lerp(r, s0[0] * kk / Math.max(0.3, k), q); V = lerp(V, s0[1] * kk / Math.max(0.3, k), q); B = lerp(B, s0[2] * kk / Math.max(0.3, k), q); } } }
     if (fis) { const w = (ech(b.moyen, u * 2, v * 2) - 0.5) * 0.05, cr = ech(b.w4.bord, u + w, v - w), q = (1 - doux(0.004, 0.022 + f * 0.012, cr)) * doux(0.62 - fis * 0.4, 0.72 - fis * 0.3, ech(b.moyen, u + 0.13, v + 0.71)); k *= 1 - q * 0.42; const q2 = (1 - doux(0.004, 0.02, ech(b.w4.bord, u + w, v - w + 0.004))) * 0.1 * q; k += q2; }
     // joint + chanfrein éclairé
     if (id) { const jo = doux(jl * 0.35, jl * 1.15, e), ch = (1 - doux(jl, jl + bi, e)) * jo; k *= 1 + ch * DIR[o] * 0.17 * relief; r = lerp(J[0] * (0.85 + f * 0.3), r * k, jo); V = lerp(J[1] * (0.85 + f * 0.3), V * k, jo); B = lerp(J[2] * (0.85 + f * 0.3), B * k, jo); } else { r *= k; V *= k; B *= k; }
