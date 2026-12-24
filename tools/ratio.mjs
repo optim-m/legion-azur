@@ -1,0 +1,3 @@
+import { getLevel } from '../src/levels/gen.js'; import { Sim } from '../src/sim/sim.js'; import { play } from './bot.mjs'; import { loadoutFor } from './meta.mjs';
+const o = Sim.prototype.horde; let log = []; Sim.prototype.horde = function (h, z) { if (h.E) log.push([this.squad.count, h.E]); return o.call(this, h, z); };
+for (const id of process.argv[2].split(',')) { const L = getLevel(id), lo = loadoutFor(L.n, L); log = []; const r = play(L, lo, 'moyen', 2); let last = ''; console.log(id, L.mode, r.win, r.survivors, log.filter((x, i) => i % 3 === 0).map(([a, b]) => `${a}/${b}`).join(' ')); void last; }
