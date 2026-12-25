@@ -6,8 +6,8 @@ Jeu de bataille 3D pour iPhone, en français, jouable dans Safari. Une escouade 
 
 ## Jouer depuis GitHub Pages
 
-1. Dans le dépôt : **Settings**, **Pages**, source **Deploy from a branch**, branche `master`, dossier `/docs`.
-2. Ouvrir l'adresse donnée dans Safari sur l'iPhone, puis **Partager**, **Sur l'écran d'accueil** : le jeu s'ouvre en plein écran et marche hors ligne.
+1. Dans le dépôt : **Settings**, **Pages**, source **Deploy from a branch**, branche `main`, dossier `/docs`.
+2. Ouvrir <https://optim-m.github.io/legion-azur/> dans Safari sur l'iPhone, puis **Partager**, **Sur l'écran d'accueil** : le jeu s'ouvre en plein écran et marche hors ligne.
 
 Avec un compte GitHub gratuit, Pages demande un dépôt public.
 
