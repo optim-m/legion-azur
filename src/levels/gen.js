@@ -72,6 +72,9 @@ class Ctx {
 const cache = new Map();
 // Des prisonniers ne flottent jamais au-dessus d'un trou ou de lave : ils attendent juste après.
 const VIDE = { trou: 1, lave: 1 };
+function vaguesHorsPiege(L, out) { // arène : on écarte le groupe vers le centre
+  for (const w of L.waves) for (const { o } of w.items || []) if (o.k === 'neutral') for (const t of out) if (t.k === 'trap' && VIDE[t.type]) { const r = 0.42 * Math.sqrt(Math.min(40, o.n)); if (Math.abs(o.x - t.x) < t.w / 2 + r * 1.2 && Math.abs(o.z - t.z) < t.l / 2 + r * 0.85 + 0.3) o.z = t.z - Math.sign(t.z || 1) * (t.l / 2 + r * 0.85 + 0.6); }
+}
 function horsPiege(out) {
   const T = out.filter((e) => e.k === 'trap' && VIDE[e.type]).sort((a, b) => a.z - b.z);
   for (const n of out) if (n.k === 'neutral') { const r = 0.42 * Math.sqrt(Math.min(40, n.n)); for (const t of T) if (Math.abs(n.x - t.x) < t.w / 2 + r * 1.2 && Math.abs(n.z - t.z) < t.l / 2 + r * 0.85 + 0.3) n.z = t.z + t.l / 2 + r * 0.85 + 0.6; }
@@ -91,7 +94,7 @@ const MUTS = ['veloce', 'geants', 'masque', 'dore', 'volatile', 'brume', 'etroit
 export function campaign(wi, i, dForce) {
   const n = (wi - 1) * LEVELS_PER_WORLD + i, id = levelId(wi, i), order = MODE_ORDER.slice(); if (wi % 3 === 2) { [order[1], order[2]] = [order[2], order[1]]; [order[7], order[8]] = [order[8], order[7]]; } if (wi % 3 === 0) { [order[3], order[5]] = [order[5], order[3]]; [order[9], order[10]] = [order[10], order[9]]; }
   const { L, w, r } = base(id, wi, i, n, order[i - 1], hashStr('LA' + id), WORLDS[wi - 1].noms[i - 1], dForce);
-  if (i === 2 && wi === 1) L.mutators.push('arsenal'); else if ([4, 7, 8, 10, 11].includes(i) || (i === 2 && wi > 1)) { let m = r.pick(MUTS); if (L.mode === 'poursuite' && ['geants', 'nuees', 'volatile', 'pieges', 'arsenal'].includes(m)) m = 'dore'; if (['arene', 'defense'].includes(L.mode) && ['pieges', 'etroit', 'masque'].includes(m)) m = 'arsenal'; L.mutators.push(m); if (wi >= 7 && i === 11) L.mutators.push(m === 'veloce' ? 'geants' : 'veloce'); }
+  if (i === 2 && wi === 1) L.mutators.push('arsenal'); else if ([4, 7, 8, 10, 11].includes(i) || (i === 2 && wi > 1)) { let m = r.pick(MUTS); if (L.mode === 'poursuite' && ['geants', 'nuees', 'volatile', 'pieges', 'arsenal'].includes(m)) m = 'dore'; if (['arene', 'defense'].includes(L.mode) && ['pieges', 'etroit', 'masque'].includes(m)) m = 'arsenal'; if (L.mode === 'arene' && m === 'volatile') m = 'veloce'; L.mutators.push(m); if (wi >= 7 && i === 11) L.mutators.push(m === 'veloce' ? 'geants' : 'veloce'); }
   if (L.mutators.includes('etroit')) L.width = 7.6; compose(L, w, r, expectedStart(n)); objectives(L, r); return L;
 }
 function daily(date, n = 30) { // la carte et les règles viennent de la date, la force suit le joueur
@@ -102,7 +105,7 @@ function daily(date, n = 30) { // la carte et les règles viennent de la date, l
 function compose(L, w, r, start) {
   const c = new Ctx(L, w, r, start); L.start = start;
   if (L.mode === 'defense' || L.mode === 'arene') waves(L, c); else if (L.mode === 'poursuite') chase(L, c); else road(L, c);
-  horsPiege(c.out); L.entities = c.out.sort((a, b) => a.z - b.z); goldNorm(L); finishIntel(L, c); return L;
+  horsPiege(c.out); if (L.mode === 'arene') vaguesHorsPiege(L, c.out); L.entities = c.out.sort((a, b) => a.z - b.z); goldNorm(L); finishIntel(L, c); return L;
 }
 // L'or des éliminations est ramené à une enveloppe par niveau : l'économie ne dépend pas du nombre d'ennemis.
 function goldNorm(L) {
@@ -112,7 +115,7 @@ function goldNorm(L) {
 function choose(L, c, used, mode) { const P = Object.values(SEGMENTS).filter((s) => s.w > 0 && s.modes.includes(mode) && (L.n >= s.min || L.world >= 2 && s.min <= 14) && !used.includes(s.id)); const lastTags = used.length ? SEGMENTS[used[used.length - 1]].tags : []; const s = c.r.weighted(P.map((x) => [x, x.w * (x.tags.some((t) => lastTags.includes(t)) ? 0.35 : 1) * (L.mutators.includes('pieges') && x.trap ? 2.5 : 1)])); used.push(s.id); if (used.length > 9) used.shift(); return s; }
 function road(L, c) {
   const boss = L.mode === 'boss', siege = L.mode === 'siege', first = L.n === 1; let z = 6; const used = ['ouverture'];
-  if (L.n === 2) c.add({ k: 'tip', z: 0, txt: 'Deux armes, un bouton : échangez selon l’ennemi' }); z += SEGMENTS.ouverture.fn(c, z);
+  if (L.n === 2) c.add({ k: 'tip', z: 5, txt: 'Deux armes, un bouton : échangez selon l’ennemi' }); z += SEGMENTS.ouverture.fn(c, z);
   let plan = boss ? ['s', 's', 'A', 's', 's', 'A'] : siege ? ['s', 'B', 'A', 's', 's', 'B', 'A', 's'] : ['s', 's', 'A', 's', 's', 's', 'A', 's', 's']; if (L.mutators.includes('pieges')) plan.splice(plan.length - 1, 0, 'A'); if (first) plan = ['s', 'A', 's', 's', 'A', 's']; if (L.world >= 5 && !boss) plan.splice(4, 0, 's');
   const forced = first ? ['barilGardien', 'bataille', 'champDeTir', 'bombes'] : L.n === 2 ? ['fourche', 'champDeTir', 'kamikazes', 'porteInvestir'] : [];
   let step = 0; for (const p of plan) {

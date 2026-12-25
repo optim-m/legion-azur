@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import os from 'node:os';
 const target = (n, i, mode) => (n <= 1 ? 0.98 : n <= 4 ? 0.9 : n <= 8 ? 0.82 : i === 12 ? 0.58 : i === 11 || mode === 'boss' ? 0.65 : 0.72);
 if (isMainThread) {
-  const N = +(process.argv[2] || 8), IT = +(process.argv[3] || 6), F = process.argv[4]; const ids = []; for (let w = 1; w <= 10; w++) for (let i = 1; i <= 12; i++) if (!F || F.split(',').some((f) => `${w}-${i}`.startsWith(f))) ids.push(`${w}-${i}`);
+  const N = +(process.argv[2] || 8), IT = +(process.argv[3] || 6), F = process.argv[4]; const ids = []; for (let w = 1; w <= 10; w++) for (let i = 1; i <= 12; i++) if (!F || F.split(',').some((f) => (f.includes('-') ? `${w}-${i}` === f : `${w}-${i}`.startsWith(f)))) ids.push(`${w}-${i}`);
   const old = (await import('../src/levels/tuning.js')).default, out = { ...old }, K = Math.max(1, Math.min(ids.length, +(process.env.JOBS || os.cpus().length))); let k = 0, done = 0; const t0 = Date.now(), rows = [];
   await Promise.all(Array.from({ length: K }, () => new Promise((res) => { const w = new Worker(new URL(import.meta.url), { workerData: { N, IT } }); const next = () => { if (k < ids.length) w.postMessage(ids[k++]); else { w.terminate(); res(); } }; w.on('message', (m) => { out[m.id] = m.t; rows.push(m); done++; console.log(`${done}/${ids.length} ${m.line}`); next(); }); w.on('error', (e) => { console.error('ERREUR', e); res(); }); next(); })));
   const sorted = Object.fromEntries(Object.entries(out).sort((a, b) => { const [x, y] = a[0].split('-').map(Number), [z, t] = b[0].split('-').map(Number); return x - z || y - t; }));

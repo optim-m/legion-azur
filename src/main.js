@@ -52,9 +52,9 @@ function applySettings() { const s = save.s.settings; audio.setVolumes({ sfx: s.
 async function awake(on) { try { if (on && !wake) { wake = await navigator.wakeLock?.request('screen'); wake?.addEventListener?.('release', () => { wake = null; }); } else if (!on && wake) { await wake.release(); wake = null; } } catch { wake = null; } }
 
 // ---------------------------------------------------------------- entrées : le pouce glisse n'importe où sur l'écran
-let drag = null; const keys = new Set(), doigts = new Map(); // doigts posés sur la piste : le dernier commande, puis la main revient à celui qui reste
+let drag = null; const keys = new Set(), doigts = new Map(); // doigts posés sur la piste : le premier commande, puis la main passe à celui qui reste
 const saisir = (id, x, y) => { drag = { id, x, y, ox: x, oy: y, base: sim.squad.x, tr: sim.squad.turned }; };
-canvas.addEventListener('pointerdown', (e) => { audio.unlock(); doigts.set(e.pointerId, [e.clientX, e.clientY]); if (mode !== 'jeu' || !sim) return; saisir(e.pointerId, e.clientX, e.clientY); try { canvas.setPointerCapture(e.pointerId); } catch { /* sans gravité */ } });
+canvas.addEventListener('pointerdown', (e) => { audio.unlock(); if (e.isPrimary) { doigts.clear(); drag = null; } doigts.set(e.pointerId, [e.clientX, e.clientY]); if (mode !== 'jeu' || !sim || drag) return; saisir(e.pointerId, e.clientX, e.clientY); try { canvas.setPointerCapture(e.pointerId); } catch { /* sans gravité */ } });
 canvas.addEventListener('pointermove', (e) => {
   if (!doigts.has(e.pointerId)) return; doigts.set(e.pointerId, [e.clientX, e.clientY]);
   if (!drag && mode === 'jeu' && sim && !paused && sim.phase !== 'autel') saisir(e.pointerId, e.clientX, e.clientY); // doigt resté posé pendant l'autel ou la pause

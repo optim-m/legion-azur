@@ -1330,14 +1330,20 @@ export function createRenderer(canvas, opts = {}) {
     }
     fx.decal(D.HALO, 0, z0 + 0.6, sim.width * 1.5, 5, 0, E.rouge, 0.5 + 0.2 * sin(time * 7));
     if (Math.random() < dt * 24) fx.smoke(rnd(w / 2), 0.1, z0 + 0.2, 1, 1.1, E.fumee, 0.35, 0.6, 0.3);
-    let zn = z0 + 0.8;
+    let zn = z0 + 0.8,
+      ya = 0;
     if (!sim.squad.turned)
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 24; i++) {
         // jamais derrière les boutons du bas (110 px + marge de sécurité de l'iPhone)
         _v.set(0, 2.2, -zn);
         bendVec(_v);
         _v.project(camera);
-        if ((0.5 - _v.y * 0.5) * H < H - 170) break;
+        const y = 170 - (0.5 + _v.y * 0.5) * H;
+        if (y < 0) {
+          if (i) zn += (0.5 * y) / (ya - y);
+          break;
+        }
+        ya = y;
         zn += 0.5;
       }
     lab.num(0, 2.2, zn, c.n, 0, 1.7 * (1 + 0.04 * sin(time * 9)), S.rouge, 1, 60, 64);
