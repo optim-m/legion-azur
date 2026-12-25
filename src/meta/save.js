@@ -143,7 +143,7 @@ export class Save {
     this.commit(); return out;
   }
   // Après plusieurs échecs sur un même niveau : aide facultative (10 % par échec au-delà du premier, 40 % max).
-  morale(id) { return Math.min(0.4, Math.max(0, (this.s.fails[id] || 0) - 1) * 0.1); }
+  morale(id) { return Math.min(0.6, Math.max(0, (this.s.fails[id] || 0) - 1) * 0.12); }
   // --- transfert
   exportCode() { const j = JSON.stringify(this.s); return 'LA1.' + btoa(unescape(encodeURIComponent(j))); }
   // Ancienneté d'une sauvegarde : époque (partie effacée ou importée), puis batailles jouées, puis date. Une partie neuve ne remplace jamais une partie avancée.
