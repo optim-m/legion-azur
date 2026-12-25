@@ -45,7 +45,7 @@ export default {
     const t0 = base + pas * ordre + 60;
     apresMs(() => {
       const debut = performance.now(); let son = 0;
-      const f = (t) => { const k = Math.min(1, (t - debut) / 800), q = 1 - Math.pow(1 - k, 3); comptes.forEach((n) => poser(n, q)); if (t - son > 90 && k < 1) { son = t; ui.son('compteur'); } if (k < 1) raf = requestAnimationFrame(f); };
+      const f = (t) => { const k = Math.max(0, Math.min(1, (t - debut) / 800)), q = 1 - Math.pow(1 - k, 3); comptes.forEach((n) => poser(n, q)); if (t - son > 90 && k < 1) { son = t; ui.son('compteur'); } if (k < 1) raf = requestAnimationFrame(f); };
       raf = requestAnimationFrame(f);
     }, t0);
     el.querySelectorAll('.butin,.debloque').forEach((n, i) => { n.animate([{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1.04)', offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 320, delay: t0 + 500 + i * 180, fill: 'backwards', easing: 'ease-out' }); if (n.classList.contains('debloque')) apresMs(() => ui.son('deverrouille'), t0 + 500 + i * 180); });

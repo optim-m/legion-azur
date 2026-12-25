@@ -1,0 +1,7 @@
+// Difficulté maximale (d) pour qu'un joueur qui garde ses armes de départ gagne assez souvent. Usage : node tools/debutant.mjs 1 1,2,3
+const R = '..'; const { metaFor } = await import(R + '/tools/meta.mjs'); const { campaign } = await import(R + '/src/levels/gen.js'), { play } = await import(R + '/tools/bot.mjs'), { Save, freshState } = await import(R + '/src/meta/save.js'); const T = (await import(R + '/src/levels/tuning.js')).default;
+const [w, list] = [+process.argv[2], process.argv[3].split(',').map(Number)];
+for (const i of list) { const n = (w - 1) * 12 + i, sv = new Save(); sv.s = n <= 3 ? freshState() : metaFor(Math.max(1, Math.round(n * 0.7))); if (n > 3) sv.s.equip = { ...sv.s.equip, weapons: ['mousquet', 'roquette'] }; // améliorations d'un joueur un peu en retard, armes de départ
+  const lo = () => ({ stats: sv.stats(), equip: structuredClone(sv.s.equip), weaponLv: structuredClone(sv.s.weapons), power: sv.power() }), but = n <= 2 ? 0.85 : n <= 4 ? 0.75 : 0.65; let d = T[`${w}-${i}`].d, rate = 0; const h = [];
+  for (let k = 0; k < 14; k++) { let v = 0; for (let s = 1; s <= 14; s++) v += play(campaign(w, i, d), lo(), s % 2 ? 'moyen' : 'faible', 70 + s, 260).win ? 1 : 0; rate = v / 14; h.push(d.toFixed(2) + ':' + v); if (rate >= but) break; d *= 0.83; }
+  console.log(`${w}-${i} ${T[`${w}-${i}`].d} -> ${d.toFixed(2)} (${h.join(' ')}) armes ${Object.entries(sv.s.weapons).map(([a, b]) => a + b.lvl).join(' ')}`); }

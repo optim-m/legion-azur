@@ -28,7 +28,7 @@ npm run build
 | `src/view` | rendu 3D (three.js) |
 | `src/ui`, `src/audio` | écrans, commandes, musique et effets |
 | `src/meta` | progression, sauvegarde, récompenses |
-| `tools` | robot joueur, captures d'écran, contrôle et réglage des niveaux |
+| `tools` | robot joueur, films image par image (`film.mjs`), contrôle et réglage des niveaux |
 
 L'architecture détaillée est dans `CONTRACT.md`. Licences des composants : `docs/LICENCES.txt`.
 

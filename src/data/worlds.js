@@ -37,7 +37,7 @@ export const MODES = {
   assaut:    { nom: 'Assaut',     desc: 'Avancez, grossissez, écrasez la dernière horde.' },
   defense:   { nom: 'Défense',    desc: 'Tenez le rempart contre toutes les vagues.' },
   poursuite: { nom: 'Poursuite',  desc: 'Une horde géante vous talonne. Grossissez avant de lui faire face.' },
-  arene:     { nom: 'Arène',      desc: 'Déplacement libre, ennemis de tous les côtés.' },
+  arene:     { nom: 'Arène',      desc: 'Déplacement libre. Un cercle rouge montre où chaque groupe va surgir.' },
   siege:     { nom: 'Siège',      desc: 'Brisez les portes de la forteresse sous le feu.' },
   boss:      { nom: 'Boss',       desc: 'Une montée en puissance, puis le duel.' },
 };

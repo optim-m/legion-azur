@@ -448,7 +448,7 @@ export function createLabels(scene) {
       // dégâts groupés : si un nombre voisin vient d'apparaître, on l'additionne
       for (let i = 0; i < MAX_FLOAT; i++) {
         const f = F[i];
-        if (f.on && f.t < 0.12 && f.crit === crit && Math.abs(f.x - x) < 0.7 && Math.abs(f.z - z) < 0.7) {
+        if (f.on && f.t < 0.2 && f.crit === crit && Math.abs(f.x - x) < 1.3 && Math.abs(f.z - z) < 1.5) {
           f.v += v;
           return;
         }

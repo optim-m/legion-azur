@@ -36,7 +36,7 @@ export function createAudio(options = {}) {
     N.maitre.connect(L); L.connect(N.doux); N.doux.connect(c.destination);
     fab.demander('salle' + c.sampleRate, () => ({ ch: reponseSalle(c.sampleRate, 1.9), sr: c.sampleRate }), 2); salle();
     voix = new Voix(c, N.sfx, N.sfxH); continus = { flammes: new Continu(c, N.sfx), laser: new Continu(c, N.sfx) }; mus.brancher(c, N.mus, N.musRev);
-    dernier.clear(); for (const g in jetons) jetons[g].t = 0; esqFin = 0; tMort = tTesla = tics.t = suite.etoile.t = suite.compteur.t = -9; // l'horloge repart de zéro
+    dernier.clear(); for (const g in jetons) jetons[g].t = 0; esqFin = 0; tMort = tTesla = tPasse = tics.t = suite.etoile.t = suite.compteur.t = -9; // l'horloge repart de zéro
     volumes(0); demanderPiste();
   }
   /** Réverbération commune : branchée dès que sa réponse est calculée. */
@@ -77,7 +77,7 @@ export function createAudio(options = {}) {
   function voisinMajeur() { const P = mus.tonalite; if (!P) return 1; let s = (P.tonique + GAMMES[P.mode].voisin) % 12; if (s > 5) s -= 12; return Math.pow(2, s / 12); }
 
   // ---------- Événements de la simulation ----------
-  let cx = 0, larg = 10, zq = 0, comboLocal = 0, tMort = -9, tTesla = -9; const tics = { id: -1, n: 0, t: -9 };
+  let cx = 0, larg = 10, zq = 0, comboLocal = 0, tMort = -9, tTesla = -9, tPasse = -9; const tics = { id: -1, n: 0, t: -9 };
   const pan = (x) => borne(((x ?? cx) - cx) / larg * 1.1, -0.7, 0.7);
   const loin = (z) => z == null ? 1 : 1 / (1 + Math.max(0, z - zq - 4) * 0.022); // plus loin = plus doux
   function ev(e, sim) {
@@ -103,9 +103,11 @@ export function createAudio(options = {}) {
         const l = loin(e.z), p = pan(e.x); if (e.el === 'givre') { jouer('gelbrise', { vol: l, pan: p }); break; }
         if (e.big) jouer('explosion_g', { vol: Math.max(0.7, l), pan: p * 0.6 }); else if ((e.r || 1) > 1.5) jouer('explosion', { vol: l, pan: p, taux: borne(2.1 / (e.r + 0.4), 0.8, 1.1) }); else jouer('explosion_p', { vol: l * borne(0.55 + (e.r || 1) * 0.3, 0.6, 1), pan: p }); break; }
       case 'gelbrise': jouer('gelbrise', { vol: loin(e.z), pan: pan(e.x) }); break;
-      case 'perte': { const n = e.n || 1, p = pan(e.x); if (e.cause === 'vide') jouer('chute', { pan: p }); if (n >= 12) jouer('perte_g', { pan: p, vol: borne(0.8 + n / 200, 0.8, 1.1) }); else if (e.cause === 'piege') jouer('perte_piege', { pan: p, vol: 0.65 + Math.min(0.35, n * 0.05) }); else if (e.cause !== 'porte') jouer('perte', { pan: p, vol: 0.55 + Math.min(0.45, n * 0.06), taux: 1.06 - Math.min(0.2, n * 0.018) }); break; }
+      case 'perte': { if (e.cause === 'porte') break; const n = e.n || 1, p = pan(e.x); if (e.cause === 'vide') jouer('chute', { pan: p }); if (n >= 12) jouer('perte_g', { pan: p, vol: borne(0.8 + n / 200, 0.8, 1.1) }); else if (e.cause === 'piege') jouer('perte_piege', { pan: p, vol: 0.65 + Math.min(0.35, n * 0.05) }); else if (e.cause !== 'porte') jouer('perte', { pan: p, vol: 0.55 + Math.min(0.45, n * 0.06), taux: 1.06 - Math.min(0.2, n * 0.018) }); break; }
       case 'gain': { const n = e.n || 1; if (n < 3) { jouer('gain', { cle: 'gain_1', vol: 0.5, taux: voisinMajeur(), pan: pan(e.x) }); break; } jouer('gain', { cle: n < 10 ? 'gain_1' : n < 30 ? 'gain_2' : n < 100 ? 'gain_3' : 'gain_4', taux: voisinMajeur(), vol: 0.85 + Math.min(0.25, n / 600), pan: pan(e.x) * 0.5, retard: e.cause === 'porte' ? 0.09 : 0 }); break; }
       case 'porte': jouer(!e.good ? 'porte_mauvaise' : e.op === 'x' || e.op === 'buff' ? 'porte_multi' : 'porte_bonne', { taux: e.good ? voisinMajeur() : 1, pan: pan(e.x) * 0.5 }); break;
+      case 'passe': if (e.ton !== 3 && t - tPasse > 0.06) { tPasse = t; jouer('porte_tic', { taux: degre(Math.round(e.k * 14), -1), vol: 0.5 + e.k * 0.3, pan: pan(e.x) * 0.5 }); } break;
+      case 'portefin': if (e.good && e.n > 0) jouer('gain', { cle: e.n < 10 ? 'gain_1' : e.n < 30 ? 'gain_2' : e.n < 100 ? 'gain_3' : 'gain_4', taux: voisinMajeur(), vol: 0.7 }); else if (!e.good && e.n >= 12) jouer('perte_g', { vol: 0.8 }); break;
       case 'portegrandit': { if (tics.id !== e.id || t - tics.t > 1.5) { tics.id = e.id; tics.n = 0; } if (jouer('porte_tic', { taux: degre(Math.min(12, tics.n), -1), vol: 0.75 + Math.min(0.25, tics.n * 0.03), pan: pan(e.x) })) tics.n++; tics.t = t; break; }
       case 'barilcasse': { jouer('baril', { vol: Math.max(0.75, loin(e.z)), pan: pan(e.x) }); const c = e.content && e.content.t; if (c === 'or') jouer('tresor', { retard: 0.1, pan: pan(e.x) }); else if (c === 'soin') jouer('coeur', { retard: 0.12 }); else if (c === 'pouvoir') jouer('coeur', { retard: 0.12, taux: 1.2 }); break; }
       case 'arme': jouer('arme', { retard: 0.06 }); break;
@@ -126,9 +128,10 @@ export function createAudio(options = {}) {
       case 'choc': jouer('choc', { vol: 0.6 + Math.min(0.4, (e.n || 1) * 0.03), pan: pan(e.x) }); break;
       case 'autel': jouer('autel'); break;
       case 'carte': jouer('carte_choisie'); break;
-      case 'bouclierbrise': jouer('bouclierbrise', { pan: pan(e.x) }); break;
+      case 'bouclierbrise': jouer('bouclierbrise', { pan: pan(e.x), vol: e.ennemi ? 0.4 : 1 }); break;
       case 'reveil': jouer('reveil'); break;
       case 'chasse': jouer('chasse', { vol: borne(1.15 - (e.gap || 0) * 0.04, 0.6, 1.1) }); break;
+      case 'embuscade': jouer('chasse', { vol: 1 }); break;
       case 'volteface': jouer('volteface'); break;
       case 'gagne': case 'perdu': jouer(e.e); break;
     }

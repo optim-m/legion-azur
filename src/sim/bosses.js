@@ -6,7 +6,7 @@ const TELE = 1.25; // durée d'annonce de base (s)
 
 export function bossInit(sim, o) {
   const d = BOSSES[o.id], z = o.z, mini = o.mini ? 0.42 : 1, hp = o.hp * sim.hpK * mini * sim.band(o.E, 0.85);
-  const e = { id: NID++, type: o.id, fam: d.fam, ai: 'boss', x: 0, z, px: 0, pz: z, vx: 0, vz: 0, y: d.fly || 0, h: d.h * (o.mini ? 0.75 : 1), hp, maxHp: hp, r: d.r * (o.mini ? 0.8 : 1), spd: 3, bite: 6 * sim.biteK, rep: 1, face: Math.PI, t: 0, cd: 0, elite: true, boss: true, mini: !!o.mini, hit: 0, frozen: 0, slowT: 0, burnT: 0, shield: 0, shieldMax: 0, ghost: false, group: -1, state: 'attend', awake: true, ox: 0, riseP: 0, atk: 0, nx: -1, dead: false };
+  const e = { id: NID++, type: o.id, fam: d.fam, ai: 'boss', x: o.x || 0, z, px: o.x || 0, pz: z, vx: 0, vz: 0, y: d.fly || 0, h: d.h * (o.mini ? 0.75 : 1), hp, maxHp: hp, r: d.r * (o.mini ? 0.8 : 1), spd: 3, bite: 6 * sim.biteK, rep: 1, face: Math.PI, t: 0, cd: 0, elite: true, boss: true, mini: !!o.mini, hit: 0, frozen: 0, slowT: 0, burnT: 0, shield: 0, shieldMax: 0, ghost: false, group: -1, state: 'attend', awake: true, ox: 0, riseP: 0, atk: 0, nx: -1, dead: false };
   sim.enemies.push(e); sim.bossHome = z;
   sim.boss = { e, id: o.id, nom: d.nom, hp, maxHp: hp, phase: 1, attack: null, attackT: 0, def: d, i: 0, rest: 2.2, gift: 7, time: 0, rage: 1, lvl: sim.level.world, mini: !!o.mini, add: o.add, E: o.E || q0(sim) };
   if (sim.mode !== 'defense' && sim.mode !== 'arene') sim.bossZ = z - 16;

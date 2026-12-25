@@ -88,7 +88,7 @@ function play(dt) {
     keyboard(dt); acc = Math.min(acc + dt, STEP * 5); while (acc >= STEP) { sim.step(STEP); acc -= STEP; }
     if (sim.phase === 'autel') { if (shownOffer !== sim.offer) { shownOffer = sim.offer; drag = null; sim.setMove(0, 0); if (ui.current() !== 'autel') ui.show('autel', { offer: sim.offer }); } acc = 0; } else shownOffer = null;
   }
-  const ev = sim.events; try { renderer.render(sim, paused || sim.phase === 'autel' ? 1 : acc / STEP, paused ? 0 : dt); } catch (e) { fail(e); } ui.hud.update(sim, dt);
+  const ev = sim.events; try { renderer.render(sim, paused || sim.phase === 'autel' ? 1 : acc / STEP, paused ? 0 : dt); } catch (e) { fail(e); } ui.hud.update(sim, paused ? 0 : dt);
   if (ev.length) { ui.hud.onEvents(ev, sim); audio.onEvents(ev, sim); for (const x of ev) if (x.e === 'conseil') ui.toast(x.txt, 'conseil'); else if (x.e === 'bossarrive') audio.music('boss', { intensity: 0.9 }); else if (x.e === 'bossmort' && level.mode !== 'boss') audio.music(WORLDS[level.world - 1].music, { intensity: 0.5 }); else if (x.e === 'ultpret' && !save.s.seen.ult) { save.s.seen.ult = 1; ui.toast('Ultime prêt : gardez-le pour une grosse horde ou un boss', 'conseil'); } ev.length = 0; }
   if (!paused) { let n = sim.boss ? 0.95 : clamp(0.3 + sim.enemies.length / 160 + (sim.chaser ? 0.3 : 0), 0.3, 0.95); audio.setIntensity(n); }
   if ((sim.phase === 'gagne' || sim.phase === 'perdu') && !paused) { ended += dt; if (ended > (sim.phase === 'gagne' ? 1.7 : 1.3) && ended < 100) { ended = 100; finish(); } }

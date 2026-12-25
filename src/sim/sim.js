@@ -30,19 +30,19 @@ export class Sim {
     this.time = 0; this.phase = 'intro'; this.introT = 0.9; this.events = []; this.timeScale = 1; this.progress = 0;
     this.soldiers = []; this.enemies = []; this.groups = new Map(); this.shots = []; this.eshots = []; this.beams = []; this.gates = []; this.crates = [];
     this.neutrals = []; this.walls = []; this.traps = []; this.barricades = []; this.zones = []; this.altars = []; this.pickups = []; this.allies = [];
-    this.boss = null; this.chaser = null; this.sched = []; this.dead = []; this.perks = []; this.offer = null;
+    this.boss = null; this.pass = null; this.chaser = null; this.sched = []; this.dead = []; this.perks = []; this.offer = null;
     this.free = this.mode === 'arene'; this.arenaR = this.free ? level.width * 1.6 : 0;
     this.stats = { kills: 0, combo: 0, comboT: 0, bestCombo: 0, gold: 0, dmg: 0, losses: 0, trapLosses: 0, meleeLosses: 0, shotLosses: 0, bossLosses: 0, shotsFired: 0, time: 0, gatesTaken: 0, crates: 0, recruits: 0, goblins: 0, bossKills: 0, ults: 0, lastCause: '' };
     const eq = o.equip || { weapons: ['mousquet', null], hero: 'azur', power: 'grenade' }, wl = o.weaponLv || {};
     const W = eq.weapons.map((id) => (id && WEAPONS[id] ? { id, lvl: wl[id]?.lvl || 1, evo: wl[id]?.evo || null } : null));
     this.heroDef = HEROES[eq.hero] || HEROES.azur; this.weaponLv = wl;
-    this.squad = { x: 0, z: 0, px: 0, pz: 0, vx: 0, vz: 0, tx: 0, mx: 0, mz: 0, count: this.S.start, vis: 0, form: 'large', halfW: 1, halfL: 1, heading: 0, heroId: eq.hero, weapons: W, cur: 0, firing: false, shield: this.S.shield, shieldMax: this.S.shield, shieldT: 0, invuln: 0, dash: 0, slowT: 0, maxCount: this.S.start, turned: false, blocked: false };
+    this.squad = { x: 0, z: 0, px: 0, pz: 0, vx: 0, vz: 0, tx: 0, mx: 0, mz: 0, count: this.S.start, vis: 0, form: 'large', halfW: 1, halfL: 1, heading: 0, heroId: eq.hero, weapons: W, cur: 0, firing: false, shield: this.S.shield, shieldMax: this.S.shield, shieldT: 0, invuln: 0, dash: 0, slowT: 0, maxCount: this.S.start, turned: false, blocked: false, choc: 0 };
     this.cool = [0, 0]; this.spool = 0; this.wcache = [null, null]; this.lossAcc = 0; this.gainAcc = 0; this.stormT = 0; this.aimT = 0; this.targets = [];
     this.ult = { charge: this.S.ultStart, id: this.heroDef.ult.id, active: 0 };
     this.power = { id: eq.power, cd: 3, cdMax: POWERS[eq.power].cd, active: 0 };
     this.camZ = 0; this.pcamZ = 0; this.ptr = 0; this.wave = -1; this.waveT = 0; this.waveOn = false; this.revived = 0; this.speedK = 1; this.pull = null; this.score = 0; this.buffs = {};
     this.head = new Int32Array(GX * GZ); this.gz0 = 0; this.gx0 = 0; this.colZ = new Float32Array(48); this.colRef = new Array(48).fill(null);
-    if (level.chaser) this.chaser = { z: -level.chaser.gap, pz: -level.chaser.gap, n: Math.round(level.chaser.n * (diff === 'normal' ? 1 : diff === 'difficile' ? 1.15 : 1.35)), speed: level.speed, gap: level.chaser.gap, room: level.chaser.gap, warn: 0 }, this.chaser.n0 = this.chaser.n;
+    if (level.chaser) this.chaser = { z: -level.chaser.gap, pz: -level.chaser.gap, n: Math.round(level.chaser.n * (diff === 'normal' ? 1 : diff === 'difficile' ? 1.15 : 1.35)), speed: level.speed, gap: level.chaser.gap, room: level.chaser.gap, warn: 0, heurt: 0 }, this.chaser.n0 = this.chaser.n;
     this.layout(true); this.syncSoldiers();
     if (this.S.startPerk) this.pendingPerk = this.S.startPerk;
   }
@@ -106,16 +106,22 @@ export class Sim {
   // ------------------------------------------------------------------ escouade
   layout(force) {
     const q = this.squad, n = Math.max(1, visCount(q.count)); q.vis = n;
-    const c = n < 40 ? 0.43 : 0.43 - 0.12 * Math.min(1, (n - 40) / 110);
+    const c = (n < 40 ? 0.43 : 0.43 - 0.12 * Math.min(1, (n - 40) / 110)) * (q.form === 'large' || this.free ? 1 : 1 - 0.12 * Math.min(1, n / 60));
     let ax = q.form === 'large' ? 1.28 : 0.6, az = q.form === 'large' ? 0.78 : 1.45; if (this.free) { ax = q.form === 'large' ? 1.15 : 0.85; az = ax; }
-    const r = c * Math.sqrt(n), lim = (this.free ? 99 : this.width / 2 - 0.35); if (r * ax > lim) { az *= (r * ax) / lim; ax = lim / r; }
+    const r = c * Math.sqrt(n), lim = this.free ? 99 : (this.width / 2) * (q.form === 'large' ? 0.7 : 0.48); // même nombreuse, l'escouade garde la place de manœuvrer
+    if (r * ax > lim) { az *= (r * ax) / lim; ax = lim / r; }
     this.ax = ax; this.az = az; this.cs = c; q.halfW = Math.max(0.35, r * ax); q.halfL = Math.max(0.35, r * az); void force;
   }
   slot(i, out) { const r = this.cs * Math.sqrt(i - 0.5), a = i * GOLDEN; out.x = r * Math.cos(a) * this.ax; out.z = r * Math.sin(a) * this.az; return out; }
   syncSoldiers(px, pz) { // ajuste le nombre de figurines ; soldiers[0] = héros (hors effectif)
     const q = this.squad, want = q.count > 0 ? visCount(q.count) + 1 : 0, A = this.soldiers; this.layout();
-    while (A.length < want) { const s = { id: NEXT_ID++, x: 0, z: 0, px: 0, pz: 0, t: 0, face: 0, hero: A.length === 0 }; const fx = px ?? q.x + this.rng.range(-0.6, 0.6), fz = pz ?? q.z - 0.5; s.x = s.px = fx + this.rng.range(-0.4, 0.4); s.z = s.pz = fz + this.rng.range(-0.4, 0.4); A.push(s); }
-    while (A.length > want) A.pop();
+    while (A.length < want) { const s = { id: NEXT_ID++, x: 0, z: 0, px: 0, pz: 0, t: 0, face: q.heading, hero: A.length === 0, k: A.length, cr: 0, lum: 0, ton: 0 }; const fx = px ?? q.x + this.rng.range(-0.6, 0.6), fz = pz ?? q.z - 0.5; s.x = s.px = fx + this.rng.range(-0.4, 0.4); s.z = s.pz = fz + this.rng.range(-0.4, 0.4); A.push(s); }
+    while (A.length > want) A.pop(); this.ranger();
+  }
+  ranger() { // une place par soldat, sans trou : les plus éloignés du centre viennent combler les vides
+    if (this.pass && this.pass.total > 0) return; const A = this.soldiers, n = A.length - 1; if (n < 1) return; const pris = PLACES.fill(0, 0, n + 1); let trop = 0;
+    for (let i = 1; i <= n; i++) { const s = A[i]; if (s.k > n || pris[s.k]) { s.k = 0; trop++; } else pris[s.k] = 1; }
+    for (let k = 1; trop && k <= n; k++) { if (pris[k]) continue; this.slot(k, SLOT); let b = null, bd = 1e9; const x = this.squad.x + SLOT.x, z = this.squad.z + SLOT.z; for (let i = 1; i <= n; i++) { const s = A[i]; if (s.k) continue; const d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < bd) { bd = d; b = s; } } if (!b) break; b.k = k; trop--; }
   }
   gain(n, cause, x, z) {
     if (n <= 0 || this.phase === 'perdu' || this.phase === 'gagne') return; const q = this.squad; q.count = Math.min(9999, q.count + Math.round(n)); if (q.count > q.maxCount) q.maxCount = q.count;
@@ -129,11 +135,12 @@ export class Sim {
     this.lossAcc += n; const k = Math.min(q.count, Math.floor(this.lossAcc)); if (k <= 0) return 0; this.lossAcc -= k; q.count -= k; this.stats.losses += k; this.stats.lastCause = cause;
     if (cause === 'piege') this.stats.trapLosses += k; else if (cause === 'melee') this.stats.meleeLosses += k; else if (cause === 'tir') this.stats.shotLosses += k; else if (cause === 'boss') this.stats.bossLosses += k;
     const want = q.count > 0 ? visCount(q.count) + 1 : 0; // retire les figurines les plus proches du point d'impact
-    let guard = this.soldiers.length - want;
-    while (guard-- > 0 && this.soldiers.length > 1) { let bi = this.soldiers.length - 1, bd = 1e9; if (x !== undefined) for (let i = 1; i < this.soldiers.length; i++) { const s = this.soldiers[i], d = (s.x - x) * (s.x - x) + (s.z - z) * (s.z - z); if (d < bd) { bd = d; bi = i; } } const L = this.soldiers.pop(); if (bi < this.soldiers.length) this.soldiers[bi] = L; }
-    this.layout(); this.emit({ e: 'perte', x: x ?? q.x, z: z ?? q.z, n: k, cause });
+    let guard = this.soldiers.length - want; const pts = this.headless ? null : [];
+    while (guard-- > 0 && this.soldiers.length > 1) { let bi = this.soldiers.length - 1, bd = 1e9; if (x !== undefined) for (let i = 1; i < this.soldiers.length; i++) { const s = this.soldiers[i], d = (s.x - x) * (s.x - x) + (s.z - z) * (s.z - z); if (d < bd) { bd = d; bi = i; } } const mort = this.soldiers[bi]; if (pts && pts.length < 24) pts.push([mort.x, mort.z]); const L = this.soldiers.pop(); if (bi < this.soldiers.length) this.soldiers[bi] = L; }
+    this.layout(); this.ranger(); this.emit({ e: 'perte', x: x ?? q.x, z: z ?? q.z, n: k, cause, pts });
     if (q.count <= 0) {
       if (this.S.revive > this.revived) { this.revived++; q.count = Math.max(8, Math.round(q.maxCount * 0.4)); q.invuln = 2.5; this.syncSoldiers(); this.explode(q.x, q.z + 2 * this.dirZ(), 5, this.dpsRef() * 3, 'feu', true); this.emit({ e: 'texte', x: q.x, z: q.z, txt: 'Phénix', color: '#ffc23d' }); this.emit({ e: 'gain', x: q.x, z: q.z, n: q.count, cause: 'phenix' }); }
+      else if (this.pass && this.pass.total > this.pass.fait) this.endPass(); // la porte + était déjà prise : les recrues relèvent l'escouade
       else this.finish(false);
     }
     return k;
@@ -201,13 +208,13 @@ export class Sim {
     const T = this.targets; if (!T.length) return null; const n = Math.min(T.length, 6); let b = null, bd = 1e9; for (let k = 0; k < 3; k++) { const t = T[Math.floor(this.rng() * n)]; if (t.dead) continue; const d = (t.x - x) ** 2 + (t.z - z) ** 2; if (d < bd) { bd = d; b = t; } } return b && bd < (range + 2) ** 2 ? b : null;
   }
   refreshTargets() { const q = this.squad, L = this.targets; L.length = 0; for (const e of this.enemies) if (!e.ghost && e.state !== 'plonge') { e.dq = (e.x - q.x) ** 2 + (e.z - q.z) ** 2 - (e.elite ? 6 : 0); L.push(e); } for (const c of this.crates) { c.dq = (c.x - q.x) ** 2 + (c.z - q.z) ** 2 + 14; L.push(c); } L.sort((a, b) => a.dq - b.dq); if (L.length > 14) L.length = 14; }
-  nearestTarget(x, z, range) { let b = null, bd = range * range; for (const e of this.enemies) { if (e.state === 'plonge') continue; const d = (e.x - x) ** 2 + (e.z - z) ** 2; if (d < bd) { bd = d; b = e; } } return b; }
-  densest(range) { const q = this.squad, E = this.enemies; let b = null, bs = -1; for (let k = 0; k < 7 && E.length; k++) { const e = E[Math.floor(this.rng() * E.length)]; if ((e.x - q.x) ** 2 + (e.z - q.z) ** 2 > range * range || e.state === 'plonge') continue; let s = e.elite ? 3 : 1; const i = this.cellOf(e.x, e.z); if (i >= 0) for (let j = this.head[i]; j >= 0; j = E[j].nx) { s++; if (s > 30 || !E[j]) break; } if (s > bs) { bs = s; b = e; } } return b; }
+  nearestTarget(x, z, range) { let b = null, bd = range * range; for (const e of this.enemies) { if (e.state === 'plonge' || e.passe) continue; const d = (e.x - x) ** 2 + (e.z - z) ** 2; if (d < bd) { bd = d; b = e; } } return b; }
+  densest(range) { const q = this.squad, E = this.enemies; let b = null, bs = -1; for (let k = 0; k < 7 && E.length; k++) { const e = E[Math.floor(this.rng() * E.length)]; if ((e.x - q.x) ** 2 + (e.z - q.z) ** 2 > range * range || e.state === 'plonge' || e.passe) continue; let s = e.elite ? 3 : 1; const i = this.cellOf(e.x, e.z); if (i >= 0) for (let j = this.head[i]; j >= 0; j = E[j].nx) { s++; if (s > 30 || !E[j]) break; } if (s > bs) { bs = s; b = e; } } return b; }
 
   chainFrom(w, x, z, dmg, range) {
-    let t = null, bd = range * range; const E = this.enemies; if (!E.length) { const c = this.crates[0] || null; if (c && Math.abs(c.z - z) < range) { this.hurtCrate(c, dmg * 1.5, w.el); this.emit({ e: 'eclair', pts: [[x, z], [c.x, c.z]], el: w.el }); } else for (const b of this.barricades) if (!b.dead && Math.abs(b.z - z) < range) { this.hurtBar(b, dmg * 1.2, w.el); this.emit({ e: 'eclair', pts: [[x, z], [x, b.z]], el: w.el }); } return; }
-    for (let k = 0; k < 14; k++) { const e = E[Math.floor(this.rng() * E.length)]; if (e.ghost && !this.S.seeGhost || e.state === 'plonge') continue; const d = (e.x - x) ** 2 + (e.z - z) ** 2 - (e.elite ? 8 : 0); if (d < bd) { bd = d; t = e; } }
-    if (!t) { t = this.nearestTarget(x, z, range); if (!t) { for (const c of this.crates) if (Math.abs(c.z - z) < range) { this.hurtCrate(c, dmg * 1.5, w.el); this.emit({ e: 'eclair', pts: [[x, z], [c.x, c.z]], el: w.el }); return; } for (const b of this.barricades) if (!b.dead && Math.abs(b.z - z) < range) { this.hurtBar(b, dmg * 1.2, w.el); this.emit({ e: 'eclair', pts: [[x, z], [x, b.z]], el: w.el }); return; } return; } }
+    let t = null, bd = range * range; const E = this.enemies;
+    for (let k = 0; k < 14 && E.length; k++) { const e = E[Math.floor(this.rng() * E.length)]; if (e.ghost && !this.S.seeGhost || e.state === 'plonge' || e.passe) continue; const d = (e.x - x) ** 2 + (e.z - z) ** 2 - (e.elite ? 8 : 0); if (d < bd) { bd = d; t = e; } }
+    if (!t) { t = this.nearestTarget(x, z, range); if (!t) { for (const c of this.crates) if (Math.abs(c.z - z) < range) { this.hurtCrate(c, dmg * 1.5, w.el); this.emit({ e: 'eclair', pts: [[x, z], [c.x, c.z]], el: w.el }); return; } for (const b of this.barricades) if (!b.dead && Math.abs(b.z - z) < range) { this.hurtBar(b, dmg * 1.2, w.el); this.emit({ e: 'eclair', pts: [[x, z], [x, b.z]], el: w.el }); return; } for (const g of this.gates) if (g.cost && !g.dead && g.z > z && g.z < z + range && Math.abs(g.x - x) < g.w / 2) { this.hurtGate(g, dmg * 1.2); this.emit({ e: 'eclair', pts: [[x, z], [x, g.z]], el: w.el }); return; } return; } }
     const pts = this.headless ? null : [[x, z]], hit = []; let d = dmg * 1.15;
     for (let k = 0; k <= w.chains && t; k++) { hit.push(t); if (pts) pts.push([t.x, t.z]); const tx = t.x, tz = t.z; this.hurt(t, d, w.el, w); d *= 0.86; let nb = null, nd = w.d.jump * w.d.jump; this.near(tx, tz, w.d.jump, (e) => { if (hit.includes(e) || e.dead) return; const q = (e.x - tx) ** 2 + (e.z - tz) ** 2; if (q < nd) { nd = q; nb = e; } }); t = nb; }
     if (pts) this.emit({ e: 'eclair', pts, el: w.el });
@@ -240,7 +247,7 @@ export class Sim {
     if (e.dead || dmg <= 0 || e.state === 'plonge') return 0; if (e.ghost && !this.S.seeGhost && el !== 'arcane') { return 0; }
     const S = this.S; let k = mult(el, e.fam) * (S.famDmg[e.fam] || 1); if (e.elite || e.boss) k *= S.elite; if (e.frozen > 0) k *= 1.5; if (e.shredT > 0) k *= 1 + e.shred; if (w && w.f) { if (w.f.fam && w.f.fam[e.fam]) k *= w.f.fam[e.fam]; if (w.f.fam && e.boss && e.fam !== 'boss' && w.f.fam.boss) k *= w.f.fam.boss; if (w.f.eliteAim && (e.elite || e.boss)) k *= w.f.eliteAim; }
     if (e.boss && this.boss) k *= this.boss.rage; const crit = this.rng() < (w && w.crit !== undefined ? w.crit : S.crit); if (crit) k *= S.critMul; let d = dmg * k;
-    if (e.shield > 0) { if (!(o && o.lob) && el !== 'explosif' || e.boss) { const a = Math.min(e.shield, d * (e.boss && (el === 'explosif' || el === 'foudre') ? 1.7 : 1)); e.shield -= a; e.hit = 1; if (!this.headless && this.rng() < 0.25) this.emit({ e: 'bloque', x: e.x, z: e.z }); if (e.shield <= 0) this.emit({ e: 'bouclierbrise', x: e.x, z: e.z }); this.wake(e); return a; } }
+    if (e.shield > 0) { if (!(o && o.lob) && el !== 'explosif' || e.boss) { const a = Math.min(e.shield, d * (e.boss && (el === 'explosif' || el === 'foudre') ? 1.7 : 1)); e.shield -= a; e.hit = 1; if (!this.headless && this.rng() < 0.25) this.emit({ e: 'bloque', x: e.x, z: e.z }); if (e.shield <= 0) this.emit({ e: 'bouclierbrise', ennemi: !e.boss, x: e.x, z: e.z }); this.wake(e); return a; } }
     e.hp -= d; e.hit = 1; this.stats.dmg += d; this.wake(e);
     if (w) {
       if (w.knock && !e.boss && !e.elite) e.kb = Math.min(9, (e.kb || 0) + w.knock * 2.2);
@@ -303,7 +310,7 @@ export class Sim {
   // ------------------------------------------------------------------ apparition
   spawn(type, x, z, o = {}) {
     if (this.enemies.length > 330 && !o.force) return null; const d = ENEMIES[type], rep = o.rep || 1; let hk = HP_K * this.hpK * this.level.hpBase * rep * (o.hpK || 1); if (this.mut.nuees && !d.elite) hk *= 0.5;
-    const e = { id: NEXT_ID++, type, fam: d.fam, ai: d.ai, x, z, px: x, pz: z, vx: 0, vz: 0, y: d.fly || 0, h: d.h, hp: d.hp * hk, maxHp: d.hp * hk, r: d.r * (rep > 2 ? 1.12 : 1), spd: d.spd * (this.mut.veloce ? 1.3 : 1) * (0.92 + this.rng() * 0.16), bite: d.bite * rep * this.biteK, rep, face: Math.PI, t: this.rng() * 6, cd: d.rate ? this.rng() * d.rate * 0.7 + 0.5 : 0, elite: !!d.elite, boss: false, hit: 0, frozen: 0, slowT: 0, burnT: 0, shield: (d.shield || 0) * hk / rep * rep, shieldMax: (d.shield || 0) * hk, ghost: false, group: o.group ?? -1, state: 'attend', awake: !!o.awake, ox: o.ox || 0, flank: o.flank || 0, riseP: d.rise || 0, atk: 0, nx: -1, aggro: o.aggro || 17, dead: false };
+    const e = { id: NEXT_ID++, type, fam: d.fam, ai: d.ai, x, z, px: x, pz: z, vx: 0, vz: 0, y: d.fly || 0, h: d.h, hp: d.hp * hk, maxHp: d.hp * hk, r: d.r * (rep > 2 ? 1.12 : 1), spd: d.spd * (this.mut.veloce ? 1.3 : 1) * (0.92 + this.rng() * 0.16), bite: d.bite * rep * this.biteK, rep, face: Math.PI, t: this.rng() * 6, cd: d.rate ? this.rng() * d.rate * 0.7 + 0.5 : 0, elite: !!d.elite, boss: false, hit: 0, frozen: 0, slowT: 0, burnT: 0, shield: (d.shield || 0) * hk / rep * rep, shieldMax: (d.shield || 0) * hk, ghost: false, group: o.group ?? -1, state: 'attend', awake: !!o.awake, ox: o.ox || 0, flank: o.flank || 0, riseP: d.rise || 0, atk: 0, nx: -1, elan: o.elan || 0, aggro: o.aggro || 17, dead: false };
     this.enemies.push(e); const g = e.group >= 0 ? this.groups.get(e.group) : null; if (g) g.n += rep; return e;
   }
   // Élastique : une armée bien plus grosse (ou plus petite) que prévu rencontre des ennemis un peu plus (ou moins) résistants.
@@ -319,7 +326,7 @@ export class Sim {
       else if (h.shape === 'colonne') { const per = Math.max(2, Math.floor((h.w * 2) / 0.6)); ox = ((i % per) - (per - 1) / 2) * 0.6; oz = Math.floor(i / per) * 0.62; }
       else if (h.shape === 'epars') { ox = rng.range(-h.w, h.w); oz = rng.range(0, h.l || 8); }
       else { const r = c * big * Math.sqrt(i + 0.5), a = i * GOLDEN; ox = r * Math.cos(a) * 1.25; oz = r * Math.sin(a) * 0.85; }
-      if (oz < lead) lead = oz; let x = h.x + ox; if (!this.free) x = clamp(x, -W, W); this.spawn(type, x, z0 + oz, { group: g, rep: h.rep || 1, ox, flank: h.flank ? sgn(ox, i) : 0, aggro: h.aggro, awake: h.awake, hpK: band });
+      if (oz < lead) lead = oz; let x = h.x + ox, z = z0 + oz; if (h.zmin !== undefined && z < h.zmin) z = 2 * h.zmin - z; if (!this.free) x = clamp(x, -W, W); else { const q = this.squad, d = hyp(x - q.x, z - q.z) || 1, m = Math.min(q.halfL + 10, hyp(h.x - q.x, z0 - q.z)); if (d < m) { x = q.x + ((x - q.x) * m) / d; z = q.z + ((z - q.z) * m) / d; } } this.spawn(type, x, z, { group: g, rep: h.rep || 1, ox, flank: h.flank ? (Math.abs(h.x) > W * 0.4 ? Math.sign(h.x) : sgn(ox, i)) : 0, aggro: h.aggro, awake: h.awake, hpK: band, elan: h.elan });
     }
     return g;
   }
@@ -327,7 +334,7 @@ export class Sim {
     const dz = this.streamVz || 0;
     switch (o.k) {
       case 'horde': this.horde(o); break;
-      case 'gate': this.gates.push({ id: NEXT_ID++, x: o.x, z: o.z, px: o.x, pz: o.z, pdz: null, x0: o.x, w: o.w, op: o.op, val: o.val, buff: o.buff || null, hidden: !!o.hidden, dead: false, grow: 0, hit: 0, side: o.side || 0, pair: o.pair || 0, cost: o.cost || 0, step: o.step || 1, cap: o.cap ?? 9999, acc: 0, move: o.move || null, vz: o.vz ?? dz, t: 0, ttl: o.ttl || 0 }); break;
+      case 'gate': this.gates.push({ id: NEXT_ID++, x: o.x, z: o.z, px: o.x, pz: o.z, x0: o.x, w: o.w, op: o.op, val: o.val, buff: o.buff || null, hidden: !!o.hidden, dead: false, grow: 0, hit: 0, side: o.side || 0, pair: o.pair || 0, cost: o.cost || 0, step: o.step || 1, cap: o.cap ?? 9999, acc: 0, move: o.move || null, vz: o.vz ?? dz, t: 0, ttl: o.ttl || 0 }); break;
       case 'crate': this.crates.push({ id: NEXT_ID++, x: o.x, z: o.z, px: o.x, pz: o.z, r: o.r || 0.85, hp: o.n * this.level.hpBase * this.hpK, maxHp: o.n * this.level.hpBase * this.hpK, n: o.n, content: o.content, rot: 0, hit: 0, dead: false, vz: o.vz ?? dz }); break;
       case 'neutral': { const g = this.newGroup('gris'), HW = (this.free ? this.arenaR : this.width / 2) - 0.3; const G = this.groups.get(g); G.plus = true; G.each = 1; const vis = Math.min(40, o.n), each = o.n / vis; for (let i = 0; i < vis; i++) { const r = 0.42 * Math.sqrt(i + 0.5), a = i * GOLDEN, x = clamp(o.x + r * Math.cos(a) * 1.2, -HW, HW), z = o.z + r * Math.sin(a) * 0.85; this.neutrals.push({ id: NEXT_ID++, group: g, x, z, px: x, pz: z, t: this.rng() * 5, each, vz: o.vz ?? dz }); } G.n = o.n; break; }
       case 'wall': this.walls.push({ id: NEXT_ID++, x: o.x, z: o.z, len: o.len, w: o.w || 0.7, h: o.h || 1 }); break;
@@ -336,7 +343,7 @@ export class Sim {
       case 'altar': this.altars.push({ id: NEXT_ID++, z: o.z, dead: false }); break;
       case 'boss': this.bossAt(o); break;
       case 'tip': { const dire = () => (this.squad.z >= o.z - 1 ? this.emit({ e: 'conseil', txt: o.txt }) : this.after(0.3, dire)); this.after(Math.max(0, (o.z - this.squad.z) / this.level.speed), dire); break; }
-      case 'embuscade': this.after(o.delay || 0.1, () => { for (const h of o.hordes) this.horde({ ...h, awake: true }, this.squad.z + h.dz); this.emit({ e: 'texte', x: this.squad.x, z: this.squad.z + 6, txt: 'Embuscade !', color: '#ff5a4a' }); }); break;
+      case 'embuscade': this.after(o.delay || 0.1, () => { for (const h of o.hordes) this.horde({ ...h, awake: true }, this.squad.z + h.dz); this.emit({ e: 'embuscade' }); }); break;
     }
   }
   bossAt(o) { bossInit(this, o); }
@@ -354,7 +361,7 @@ export class Sim {
     this.buildGrid(); this.buildColumns(); if ((this.aimT -= dt) <= 0) { this.aimT = 0.12; if (this.free || this.squad.turned) this.refreshTargets(); }
     const q = this.squad; if (q.dash <= 0 || true) { this.fire(q.cur, dt, 1); if (this.S.offhand && q.weapons[1 - q.cur]) this.fire(1 - q.cur, dt, this.S.offhand); }
     this.stepShots(dt); this.stepEnemies(edt); if (this.phase !== 'run') return; if (this.boss) { bossStep(this, edt); if (this.phase !== 'run') return; } this.stepEshots(edt); if (this.phase !== 'run') return; this.stepObjects(edt, dt); if (this.phase !== 'run') return; this.stepZones(edt); if (this.phase !== 'run') return; this.stepAllies(dt);
-    this.moveSoldiers(dt); this.timers(dt); this.sweep();
+    this.moveSoldiers(dt); this.stepPass(dt); this.timers(dt); this.sweep();
   }
   savePrev() { const f = (L) => { for (const o of L) { o.px = o.x; o.pz = o.z; } }; this.squad.px = this.squad.x; this.squad.pz = this.squad.z; this.pcamZ = this.camZ; f(this.soldiers); f(this.enemies); f(this.shots); f(this.eshots); f(this.crates); f(this.neutrals); f(this.allies); f(this.gates); f(this.traps); if (this.chaser) this.chaser.pz = this.chaser.z; }
   timers(dt) {
@@ -383,7 +390,7 @@ export class Sim {
     let want = clamp((tx - q.x) * 14, -vmax, vmax); if (ice && q.dash <= 0) q.vx += (want - q.vx) * Math.min(1, dt * 5.5); else q.vx += (want - q.vx) * Math.min(1, dt * 26); const ox = q.x; q.x = clamp(q.x + (q.vx + wind) * dt, -lim, lim);
     for (const w of this.walls) if (q.z + 0.6 > w.z && q.z - 0.6 < w.z + w.len) { const side = ox >= w.x ? 1 : -1, m = w.w / 2 + 0.55; if (side > 0 ? q.x < w.x + m : q.x > w.x - m) { q.x = w.x + side * m; q.vx = 0; } }
     if (q.turned) { q.vz = 0; q.heading = angLerp(q.heading, Math.PI, Math.min(1, dt * 6)); return; }
-    let sp = this.level.speed * slow * this.speedK * (this.timeScale < 1 ? 0.55 : 1); q.blocked = false; const hold = this.holdZ(); if (hold !== null && q.z + sp * dt >= hold) { sp = Math.max(0, (hold - q.z) / dt); if (sp < 0.01) q.blocked = true; } q.z += sp * dt; this.camZ = q.z; q.vz = sp;
+    let sp = this.level.speed * slow * this.speedK * (this.timeScale < 1 ? 0.55 : 1) * (q.dash > 0 ? 1 : 1 - 0.42 * q.choc); q.choc = Math.max(0, q.choc - dt * 2.2); q.blocked = false; const hold = this.holdZ(); if (hold !== null && q.z + sp * dt >= hold) { sp = Math.max(0, (hold - q.z) / dt); if (sp < 0.01) q.blocked = true; } q.z += sp * dt; this.camZ = q.z; q.vz = sp;
   }
   holdZ() { // où l'escouade doit s'arrêter
     if (this.mode === 'defense') return 0; let h = null; for (const b of this.barricades) if (!b.dead) { const z = b.z - 8.5; if (h === null || z < h) h = z; } if (this.bossZ !== undefined && this.bossZ !== null) h = h === null ? this.bossZ : Math.min(h, this.bossZ); const L = this.level.length; if (h === null || L < h) h = L; return h;
@@ -392,8 +399,8 @@ export class Sim {
     const q = this.squad, A = this.soldiers, o = SLOT, dz = q.z - q.pz, dx = q.x - q.px, kx = Math.min(1, dt * 11), c = Math.cos(q.heading), s = Math.sin(q.heading), W = this.width / 2 - 0.25, rot = this.free || q.turned;
     let wl = null; if (!this.free) for (const w of this.walls) if (q.z + q.halfL + 0.4 > w.z && q.z - q.halfL - 0.4 < w.z + w.len) { wl = w; break; }
     for (let i = 0; i < A.length; i++) {
-      const p = A[i]; p.t += dt; if (i === 0) { o.x = 0; o.z = q.halfL + 0.55; } else this.slot(i, o); let tx = o.x, tz = o.z; if (rot) { tx = o.x * c + o.z * s; tz = -o.x * s + o.z * c; } tx += q.x; tz += q.z; if (!this.free) { if (tx < -W) tx = -W; else if (tx > W) tx = W; if (wl && p.z > wl.z - 0.5 && p.z < wl.z + wl.len + 0.4) { const m = wl.w / 2 + 0.28; if (q.x > wl.x) { if (tx < wl.x + m) tx = wl.x + m; } else if (tx > wl.x - m) tx = wl.x - m; } }
-      p.x += dx * 0.75 + (tx - p.x - dx * 0.75) * kx; p.z += dz + (tz - p.z - dz) * kx; p.face = q.heading;
+      const p = A[i]; p.t += dt; if (p.lum > 0) p.lum = Math.max(0, p.lum - dt * 3); if (i === 0) { o.x = 0; o.z = q.halfL + 0.55; } else this.slot(p.k, o); let tx = o.x, tz = o.z; if (rot) { tx = o.x * c + o.z * s; tz = -o.x * s + o.z * c; } tx += q.x; tz += q.z; if (!this.free) { if (tx < -W) tx = -W; else if (tx > W) tx = W; if (wl && p.z > wl.z - 0.5 && p.z < wl.z + wl.len + 0.4) { const m = wl.w / 2 + 0.28; if (q.x > wl.x) { if (tx < wl.x + m) tx = wl.x + m; } else if (tx > wl.x - m) tx = wl.x - m; } }
+      const kk = p.t < 0.7 ? kx * (0.4 + 0.6 * (p.t / 0.7)) : kx; let mx = (tx - p.x - dx * 0.75) * kk, mz = (tz - p.z - dz) * kk; const pas = rot ? 0 : hyp(mx, mz) / (13 * dt); if (pas > 1) { mx /= pas; mz /= pas; } p.x += dx * 0.75 + mx; p.z += dz + mz; p.face = q.heading;
     }
   }
   stream() { // fait entrer les éléments du niveau dans la zone visible
@@ -404,23 +411,30 @@ export class Sim {
   modeStep(dt) {
     const L = this.level, q = this.squad;
     if (this.mode === 'defense' || this.mode === 'arene') return this.waveStep(dt);
-    for (const b of this.barricades) if (!b.dead && q.z > b.z - 9.5) { b.wt -= dt; if (b.wt <= 0 && b.waves.length && this.enemies.length < 200) { const h = b.waves[b.wi++ % b.waves.length]; b.wt = h.t || 4; this.horde({ ...h, awake: true }, b.z + 1.2 + (h.dz || 0)); } }
+    for (const b of this.barricades) if (!b.dead && q.z > b.z - 9.5) { b.wt -= dt; if (b.wt <= 0 && b.waves.length && this.enemies.length < 200) { const h = b.waves[b.wi++ % b.waves.length]; b.wt = h.t || 4; this.horde({ ...h, awake: true, zmin: b.z + 0.8 }, b.z + 1.2 + (h.w || 2) + (h.dz || 0)); } }
     const C = this.chaser; if (C) { if (!q.turned) {
-      // elle gagne du terrain peu à peu, et surtout quand l'escouade est ralentie ; chaque morsure lui coûte quelques mètres
-      C.room = Math.min(L.chaser.gap, C.room + q.vz * dt - L.speed * (q.z < 25 ? 0.985 : 1.018 + 0.0024 * L.world + 0.026 * Math.max(0, this.hpK - 1)) * (this.timeScale < 1 ? 0.5 : 1) * dt); C.warn -= dt;
-      if (C.room < 0.5) { C.room = 3.4; const k = Math.ceil(2 + q.count * clamp(0.045 + 0.04 * this.hpK, 0.05, 0.18)); C.n = Math.max(Math.round(C.n0 * 0.45), C.n - k); this.emit({ e: 'choc', x: q.x, z: q.z - q.halfL, n: k }); this.emit({ e: 'chasse', gap: 0.5 }); C.warn = 2.5; this.lose(k, 'melee', q.x, q.z - q.halfL); if (this.phase !== 'run') return; }
+      // à pleine vitesse, l'écart se creuse doucement ; sable, pièges, barils heurtés et mêlées le font fondre
+      const pp = this.stats.trapLosses - (C.pp || 0); C.pp = this.stats.trapLosses; if (pp > 0 && C.heurt <= 0) { C.heurt = 0.5; C.room -= 0.9; } C.heurt = (C.heurt || 0) - dt;
+      C.room = Math.min(L.chaser.gap, C.room + q.vz * dt - L.speed * (0.985 + 0.0012 * L.world) * (this.timeScale < 1 ? 0.5 : 1) * dt); C.warn -= dt;
+      if (C.room < 0.5) { C.room = 4.5; const k = Math.ceil(2 + q.count * clamp(0.045 + 0.04 * this.hpK, 0.05, 0.18)); C.n = Math.max(Math.round(C.n0 * 0.45), C.n - k); this.emit({ e: 'choc', x: q.x, z: q.z - q.halfL, n: k }); this.emit({ e: 'chasse', gap: 0.5 }); C.warn = 2.5; this.lose(k, 'melee', q.x, q.z - q.halfL); if (this.phase !== 'run') return; }
       else if (C.room < 3 && C.warn <= 0) { C.warn = 2.5; this.emit({ e: 'chasse', gap: C.room }); }
       C.gap = C.room; const cz = q.z - q.halfL - C.room; C.z += clamp(cz - C.z, -L.speed * dt, L.speed * 2.2 * dt);
       if (q.z >= L.length - 0.01) { q.turned = true; this.emit({ e: 'volteface' }); this.finalLeft = 3; // la horde déferle en trois vagues
-        [0.42, 0.3, 0.28].forEach((p, w) => this.after(w * 3.6, () => { this.finalLeft--; const m = Math.max(12, C.n * p), rep = Math.max(1, Math.ceil(m / 120)), n = Math.round(m / rep), per = Math.max(2, Math.floor((this.width - 1.2) / 0.6)); this.horde({ mix: L.chaser.mix, n, x: 0, w: this.width / 2 - 0.6, shape: 'colonne', rep, awake: true, hpK: 3.4 + w * 0.8, E: L.chaser.E }, q.z - 17 - (n / per) * 0.62); }));
+        [0.42, 0.3, 0.28].forEach((p, w) => this.after(w * 3.6, () => { this.finalLeft--; const m = Math.max(12, C.n * p), rep = Math.max(1, Math.ceil(m / 120)), n = Math.round(m / rep), per = Math.max(2, Math.floor((this.width - 1.2) / 0.6)); this.horde({ mix: L.chaser.mix, n, x: 0, w: this.width / 2 - 0.6, shape: 'colonne', rep, awake: true, hpK: 3.4 + w * 0.8, E: L.chaser.E, elan: 17 }, q.z - 36 - (n / per) * 0.62); }));
         this.chaser = null; this.finalOn = true; } } return; }
     if (this.finalOn) { if (!this.enemies.length && !this.finalLeft) this.finish(true); return; }
-    if (this.mode !== 'boss' && q.z >= L.length - 0.05 && this.ptr >= L.entities.length) { this.finalT = (this.finalT || 0) + dt; let left = 0; for (const e of this.enemies) if (e.type !== 'gobelin') left++; if (!left && !this.barricades.some((b) => !b.dead)) this.finish(true); else if (this.finalT > 1) for (const e of this.enemies) { e.awake = true; const g = this.groups.get(e.group); if (g) g.awake = true; } }
+    if (this.mode !== 'boss' && q.z >= L.length - 0.05 && this.ptr >= L.entities.length) { this.finalT = (this.finalT || 0) + dt; let left = 0; for (const e of this.enemies) if (e.type !== 'gobelin' && !e.passe) left++; if (!left && !this.barricades.some((b) => !b.dead)) this.finish(true); else if (this.finalT > 1) for (const e of this.enemies) { e.awake = true; const g = this.groups.get(e.group); if (g) g.awake = true; } }
   }
   waveStep(dt) {
     const L = this.level, W = L.waves; this.streamVz = this.mode === 'defense' ? -2.6 : 0;
-    if (!this.waveOn) { this.waveT -= dt; if (this.waveT <= 0) { this.wave++; if (this.wave >= W.length) { if (L.endless) { W.push(L.endless(this.wave, this)); } else { this.finish(true); return; } } const w = W[this.wave]; if (w.altar) { this.waveT = 0.6; this.openAltar(); return; } this.waveOn = true; this.wq = w.items.slice().sort((a, b) => a.t - b.t); this.wtime = 0; this.wmax = w.max || 30; if (!w.quiet) this.emit({ e: 'vague', n: w.num, total: L.waveCount || 0, boss: !!w.boss }); } return; }
-    this.wtime += dt; while (this.wq.length && this.wq[0].t <= this.wtime) { const it = this.wq.shift(); if (it.o.k === 'horde') { const q = this.squad; if (this.free) { const R = 19, B = this.arenaR - 1; let a = it.ang, x, z; for (let k = 0; k < 8; k++, a += 0.785) { x = clamp(q.x + Math.sin(a) * R, -B, B); z = clamp(q.z + Math.cos(a) * R, -B, B); if (hyp(x - q.x, z - q.z) > 13) break; } this.horde({ ...it.o, x, awake: true }, z); } else this.horde({ ...it.o, awake: true }, it.o.z ?? 44); } else { let o = it.o; if (this.free && o.k === 'crate') { const q = this.squad, B = this.arenaR - 1.5, D = q.halfW + 5; for (let a = 0; a < 6.28 && hyp(o.x - q.x, o.z - q.z) < D; a += 0.785) o = { ...it.o, x: clamp(q.x + Math.sin(a) * (D + 1), -B, B), z: clamp(q.z + Math.cos(a) * (D + 1), -B, B) }; } this.place(o); } }
+    if (!this.waveOn) { this.waveT -= dt; if (this.waveT <= 0) { this.wave++; if (this.wave >= W.length) { if (L.endless) { W.push(L.endless(this.wave, this)); } else { this.finish(true); return; } } const w = W[this.wave]; if (w.altar) { this.waveT = 0.6; this.openAltar(); return; } this.waveOn = true; this.wq = w.items.map((it) => ({ ...it })).sort((a, b) => a.t - b.t); this.wtime = this.free ? -0.9 : 0; this.wmax = w.max || 30; if (!w.quiet) this.emit({ e: 'vague', n: w.num, total: L.waveCount || 0, boss: !!w.boss }); } return; }
+    this.wtime += dt;
+    if (this.free) for (const it of this.wq) if ((it.o.k === 'horde' || it.o.k === 'boss') && it.x === undefined && it.t - 0.9 <= this.wtime) { // arène : un cercle rouge marque l'entrée d'un groupe 0,9 s à l'avance
+      const q = this.squad, R = 19, B = this.arenaR - 1, a0 = ((it.ang ?? 3.1416) / 3.1416 - 1) * 0.95, t = Math.max(0.3, it.t - this.wtime);
+      for (const a of [a0, -a0, a0 * 0.3, 1.45, -1.45, 2.2, -2.2, 3.1416]) { it.x = clamp(q.x + Math.sin(a) * R, -B, B); it.z = clamp(q.z + Math.cos(a) * R, -B, B); if (hyp(it.x - q.x, it.z - q.z) > 13) break; }
+      this.zones.push({ id: NEXT_ID++, kind: 'alerte', x: it.x, z: it.z, r: it.o.k === 'boss' ? 3 : clamp((it.o.type && ENEMIES[it.o.type].r > 0.5 ? ENEMIES[it.o.type].r * 2 : 0.6) * Math.sqrt(it.o.n) + 0.4, 1.3, 7), w: 0, l: 0, k: 0, t, dur: t, ttl: 9, then: 'rien' });
+    }
+    while (this.wq.length && this.wq[0].t <= this.wtime) { const it = this.wq.shift(); if (it.o.k === 'horde') { if (this.free) this.horde({ ...it.o, x: it.x, awake: true }, it.z); else this.horde({ ...it.o, awake: true }, it.o.z ?? 44); } else { let o = it.o; if (this.free && o.k === 'crate') { const q = this.squad, B = this.arenaR - 1.5, D = q.halfW + 5, gene = (x, z) => hyp(x - q.x, z - q.z) < D || this.gates.some((g) => !g.dead && Math.abs(g.x - x) < g.w / 2 + 1.4 && Math.abs(g.z - z) < 2.4); for (let a = 0; a < 6.28 && gene(o.x, o.z); a += 0.785) o = { ...it.o, x: clamp(q.x + Math.sin(a) * (D + 1), -B, B), z: clamp(q.z + Math.cos(a) * (D + 1), -B, B) }; } if (this.free && o.k === 'boss') o = { ...o, x: it.x, z: it.z }; this.place(o); } }
     let left = 0; for (const e of this.enemies) if (!e.dead && e.type !== 'gobelin') left++; if (!this.wq.length && (left <= (this.wave < W.length - 1 || L.endless ? 3 : 0) || (this.wtime > this.wmax && this.wave < W.length - 1)) && !this.boss) { this.waveOn = false; this.waveT = W[this.wave].rest ?? 1.2; this.updateProgress(); }
   }
 
@@ -430,11 +444,11 @@ export class Sim {
     for (const s of this.shots) {
       s.t += dt; s.life -= dt; const w = s.W;
       if (s.kind === 'lob') { s.x += s.vx * dt; s.z += s.vz * dt; const u = clamp(1 - s.life / s.max, 0, 1); s.y = 0.6 + Math.sin(u * Math.PI) * (2.2 + s.max * 2.2); if (s.life <= 0) { s.dead = true; this.explode(s.tx, s.tz, w.aoe, s.dmg * 1.25, w.el, w.aoe > 1.9, w); const pk = w.d.puddle || w.f.puddle; if (pk) this.zones.push({ id: NEXT_ID++, kind: pk, x: s.tx, z: s.tz, r: w.aoe * (w.f.puddleMul || 1), w: 0, l: 0, k: 1, ttl: 3 * (w.f.puddleMul || 1), el: pk, dps: s.dmg * (pk === 'acide' ? 0.9 : 0.7), shred: w.shred, tick: 0 }); } continue; }
-      if (s.kind === 'homing') { if (!s.tgt || s.tgt.dead) s.tgt = (w.f.eliteAim && this.enemies.find((e) => e.elite && !e.dead && Math.abs(e.z - q.z) < 28)) || this.pickHoming(s, w.range); if (s.tgt) { const dx = s.tgt.x - s.x, dz = s.tgt.z - s.z, L = hyp(dx, dz) || 1, k = Math.min(1, w.d.turn * dt); s.vx += ((dx / L) * w.speed - s.vx) * k; s.vz += ((dz / L) * w.speed - s.vz) * k; } }
+      if (s.kind === 'homing') { if (!s.tgt || s.tgt.dead || s.tgt.passe) s.tgt = (w.f.eliteAim && this.enemies.find((e) => e.elite && !e.dead && !e.passe && Math.abs(e.z - q.z) < 28)) || this.pickHoming(s, w.range); if (s.tgt) { const dx = s.tgt.x - s.x, dz = s.tgt.z - s.z, L = hyp(dx, dz) || 1, k = Math.min(1, w.d.turn * dt); s.vx += ((dx / L) * w.speed - s.vx) * k; s.vz += ((dz / L) * w.speed - s.vz) * k; } }
       else if (s.kind === 'boomerang') { if (s.orbit > 0) { s.orbit -= dt; const a = s.t * 7 + s.id; const R = q.halfW + 1.3; s.x = q.x + Math.cos(a) * R; s.z = q.z + Math.sin(a) * (q.halfL + 1.3); if (s.hit && this.time % 0.35 < dt) s.hit.length = 0; if (s.orbit <= 0) s.dead = true; } else { if (!s.back && s.life <= s.max * 0.12) { s.back = true; if (s.hit) s.hit.length = 0; s.life = 3; } if (s.back) { const dx = q.x - s.x, dz = q.z - s.z, L = hyp(dx, dz) || 1; s.vx += ((dx / L) * w.speed * 1.15 - s.vx) * Math.min(1, dt * 7); s.vz += ((dz / L) * w.speed * 1.15 - s.vz) * Math.min(1, dt * 7); if (L < 1.2) { if (w.f.orbit) { s.orbit = 1; if (s.hit) s.hit.length = 0; } else s.dead = true; } } } }
       else if (s.kind === 'bounce' && noside) { const R = this.arenaR, bx = Math.abs(s.x) > R && s.x * s.vx > 0, bz = Math.abs(s.z) > R && s.z * s.vz > 0; if (bx || bz) { if (s.bounces-- > 0) { if (bx) s.vx = -s.vx; if (bz) s.vz = -s.vz; if (w.f.bounceDmg) { s.dmg *= w.f.bounceDmg; s.pierce = w.pierce; } s.life = s.max; if (s.hit) s.hit.length = 0; } else s.dead = true; } }
       else if (s.kind === 'bounce' && !noside) { if ((s.x < -W2 + 0.2 && s.vx < 0) || (s.x > W2 - 0.2 && s.vx > 0)) { if (s.bounces-- > 0) { s.vx = -s.vx; if (w.f.bounceDmg) { s.dmg *= w.f.bounceDmg; s.pierce = w.pierce; s.life = s.max; } if (s.hit) s.hit.length = 0; } else s.dead = true; } for (const l of this.walls) if (s.z > l.z && s.z < l.z + l.len && Math.abs(s.x - l.x) < l.w / 2 + 0.15 && (s.x - l.x) * s.vx < 0) s.vx = -s.vx; }
-      else if (s.kind === 'orb') { const R = w.aoe; s.tick -= dt; const pull = w.d.pull * (w.f.pullMul || 1); this.near(s.x, s.z, R, (e) => { if (e.boss) return; const dx = s.x - e.x, dz = s.z - e.z, L = hyp(dx, dz) || 1, p = (pull * dt * (e.elite ? 0.4 : 1)) / Math.max(0.7, L * 0.6); e.x += (dx / L) * Math.min(L, p); e.z += (dz / L) * Math.min(L, p); }); if (s.tick <= 0) { s.tick = 0.14; this.near(s.x, s.z, R * 0.75, (e) => this.hurt(e, s.dmg * 0.115, w.el, w, { lob: true })); for (const c of this.crates) if (hyp(c.x - s.x, c.z - s.z) < R * 0.6 + c.r) this.hurtCrate(c, s.dmg * 0.3, w.el); for (const b of this.barricades) if (!b.dead && Math.abs(b.z - s.z) < R * 0.5) { this.hurtBar(b, s.dmg * 0.3, w.el); s.vz = 0; } } if (s.z > q.z + 11 && !this.free) s.vz *= 0.97; if (s.life <= 0 && w.f.implode) this.explode(s.x, s.z, R * 1.1, s.dmg * w.f.implode, w.el, true, w); }
+      else if (s.kind === 'orb') { const R = w.aoe; s.tick -= dt; const pull = w.d.pull * (w.f.pullMul || 1); this.near(s.x, s.z, R, (e) => { if (e.boss) return; const dx = s.x - e.x, dz = s.z - e.z, L = hyp(dx, dz) || 1, p = (pull * dt * (e.elite ? 0.4 : 1)) / Math.max(0.7, L * 0.6); e.x += (dx / L) * Math.min(L, p); e.z += (dz / L) * Math.min(L, p); }); if (s.tick <= 0) { s.tick = 0.14; this.near(s.x, s.z, R * 0.75, (e) => this.hurt(e, s.dmg * 0.115, w.el, w, { lob: true })); for (const c of this.crates) if (hyp(c.x - s.x, c.z - s.z) < R * 0.6 + c.r) this.hurtCrate(c, s.dmg * 0.3, w.el); for (const b of this.barricades) if (!b.dead && Math.abs(b.z - s.z) < R * 0.5) { this.hurtBar(b, s.dmg * 0.3, w.el); s.vz = 0; } for (const g of this.gates) if (g.cost && !g.dead && Math.abs(g.z - s.z) < R * 0.6 && Math.abs(g.x - s.x) < g.w / 2) this.hurtGate(g, s.dmg * 0.3); } if (s.z > q.z + 11 && !this.free) s.vz *= 0.97; if (s.life <= 0 && w.f.implode) this.explode(s.x, s.z, R * 1.1, s.dmg * w.f.implode, w.el, true, w); }
       if (s.orbit <= 0) { s.x += s.vx * dt; s.z += s.vz * dt; } if (s.kind === 'cone') s.r = 0.32 + s.t * 1.15;
       if (s.life <= 0 || s.z > zmax || (!noside && s.kind !== 'bounce' && s.kind !== 'boomerang' && Math.abs(s.x) > W2 + 0.4)) { s.dead = true; continue; }
       if (s.dead || s.kind === 'orb') continue;
@@ -442,7 +456,7 @@ export class Sim {
       this.shotHits(s, w);
     }
   }
-  pickHoming(s, range) { let b = null, bd = (range + 4) ** 2; const E = this.enemies; for (let k = 0; k < 8 && E.length; k++) { const e = E[Math.floor(this.rng() * E.length)]; if (e.dead || e.ghost && !this.S.seeGhost || e.state === 'plonge') continue; const d = (e.x - s.x) ** 2 + (e.z - s.z) ** 2; if (d < bd) { bd = d; b = e; } } return b || (this.crates.length ? this.crates[0] : null); }
+  pickHoming(s, range) { let b = null, bd = (range + 4) ** 2; const E = this.enemies; for (let k = 0; k < 8 && E.length; k++) { const e = E[Math.floor(this.rng() * E.length)]; if (e.dead || e.ghost && !this.S.seeGhost || e.state === 'plonge' || e.passe) continue; const d = (e.x - s.x) ** 2 + (e.z - s.z) ** 2; if (d < bd) { bd = d; b = e; } } return b || (this.crates.length ? this.crates[0] : null); }
   shotHits(s, w) {
     const R = s.r + 0.05; let hitE = null; const i0 = Math.floor((s.x - R - 1.9 - this.gx0) / CELL), i1 = Math.floor((s.x + R + 1.9 - this.gx0) / CELL), j0 = Math.floor((Math.min(s.z, s.pz) - R - 1.9 - this.gz0) / CELL), j1 = Math.floor((Math.max(s.z, s.pz) + R + 1.9 - this.gz0) / CELL);
     outer: for (let j = Math.max(0, j0); j <= Math.min(GZ - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(GX - 1, i1); i++) for (let k = this.head[j * GX + i]; k >= 0;) { const e = this.enemies[k]; if (!e) break; k = e.nx; if (e.dead || (e.ghost && !this.S.seeGhost && s.el !== 'arcane') || e.state === 'plonge') continue;
@@ -458,15 +472,17 @@ export class Sim {
 
   // ------------------------------------------------------------------ ennemis
   stepEnemies(dt) {
-    const q = this.squad, W = this.width / 2, free = this.free, all2d = free || q.turned, still = all2d || q.vz < 0.5; this.meleeN = 0; let tick = (this.tickN = (this.tickN || 0) + 1);
+    const q = this.squad, W = this.width / 2, free = this.free, all2d = free || q.turned, still = all2d || q.vz < 0.5, marche = !all2d && this.mode !== 'defense'; this.meleeN = 0; let tick = (this.tickN = (this.tickN || 0) + 1);
     const lure = this.allies.find((a) => a.type === 'leurre');
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i]; if (e.dead || e.boss) { if (e.boss) this.status(e, dt); continue; } this.status(e, dt); if (e.dead) continue; const d = ENEMIES[e.type], g = e.group >= 0 ? this.groups.get(e.group) : null; e.t += dt;
       const dz = e.z - q.z, dx = q.x - e.x, dist = Math.abs(dz);
       if (!e.awake) { if ((g && g.awake) || dist < e.aggro) { e.awake = true; if (g) g.awake = true; } }
+      if (!marche && e.passe) e.passe = false; if (marche) { if (!e.passe && dz < (q.blocked ? -q.halfL * 0.35 - 0.2 : -q.halfL * 0.5 - 0.4)) { e.passe = true; e.state = 'charge'; if (g) { g.n -= e.rep; if (g.n <= 0) this.groups.delete(g.id); e.group = -1; } } if (e.passe) { e.vx = 0; e.vz = e.frozen > 0 || e.spd === 0 ? 0 : -e.spd * 0.7 - 1.5; if (e.frozen > 0) e.frozen -= dt; e.z += e.vz * dt; e.face = angLerp(e.face, Math.PI, Math.min(1, dt * 6)); if (dz < -14) { e.dead = true; e.gone = true; } continue; } } // dépassé : il ne revient jamais dans le dos de l'escouade
       if (e.kb) { e.z += e.kb * dt * (all2d ? Math.sign(dz) || 1 : 1); e.kb *= Math.max(0, 1 - dt * 8); if (e.kb < 0.15) e.kb = 0; }
-      if (e.frozen > 0) { e.frozen -= dt; e.vx = e.vz = 0; if (!free && dz < -14 && !q.turned) { e.dead = true; e.gone = true; } if (dist < q.halfL + 1.4 && Math.abs(dx) < q.halfW + 1.2) this.contact(e, d, dt); continue; } if (e.stun > 0) { e.stun -= dt; e.vx = e.vz = 0; e.state = 'etourdi'; continue; }
-      let sp = e.spd; if (e.slowT > 0) sp *= 1 - (e.slowK || 0.4); let vx = 0, vz = 0; e.state = e.awake ? 'charge' : 'attend'; if (still && e.awake) e.aw = (e.aw || 0) + dt; const near = still ? clamp(1 - ((e.aw || 0) - 7) * 0.09, 0, 1) : 1;
+      if (e.frozen > 0) { e.frozen -= dt; e.vx = e.vz = 0; if (marche) this.tenir(e, dz, dx, dt); if (!free && dz < -14 && !q.turned) { e.dead = true; e.gone = true; } if (dist < q.halfL + 1.4 && Math.abs(dx) < q.halfW + 1.2) this.contact(e, d, dt); continue; } if (e.stun > 0) { e.stun -= dt; e.vx = e.vz = 0; e.state = 'etourdi'; if (marche) this.tenir(e, dz, dx, dt); continue; }
+      let sp = e.spd; if (e.elan) { if (dist > e.elan) sp = 11; else e.elan = 0; } if (e.slowT > 0) sp *= 1 - (e.slowK || 0.4); // elan : accourt de loin, hors de l'écran
+      let vx = 0, vz = 0; e.state = e.awake ? 'charge' : 'attend'; if (still && e.awake) e.aw = (e.aw || 0) + dt; const near = still ? clamp(1 - ((e.aw || 0) - 7) * 0.09, 0, 1) : 1;
       if (e.awake) {
         let tx = q.x, tz = q.z; const lured = lure && Math.abs(lure.z - e.z) < 14; if (lured) { tx = lure.x; tz = lure.z; }
         const ex = tx - e.x, ez = tz - e.z, L = hyp(ex, ez) || 1;
@@ -474,13 +490,27 @@ export class Sim {
           case 'tireur': case 'mage': { const rg = d.range * near; if (L > rg * (free ? 0.75 : 1) || (!free && ez < 0 && L > rg)) { vx = (ex / L) * sp; vz = (ez / L) * sp; } else { e.state = 'attaque'; vx = 0; vz = 0; if (this.mode === 'defense' && L > 9) vz = -sp * 0.35; e.cd -= dt; if (e.cd <= 0 && (all2d || dz > 1)) { e.cd = d.rate * (0.85 + this.rng() * 0.3); if (d.ai === 'mage') this.zones.push({ id: NEXT_ID++, kind: 'alerte', x: q.x, z: q.z + (still ? 0 : 3), r: 2.1, w: 0, l: 0, k: 0, t: 1.2, dur: 1.2, ttl: 9, then: 'gel' }); else this.eshoot(e, d.shot, ex / L, ez / L, L); } } break; }
           case 'tour': { e.state = 'attaque'; if (this.mode === 'defense' || free) { vz = (ez / L) * 1.1; vx = (ex / L) * 0.4; if (L < 11 * near) vz = vx = 0; } if (L < d.range && (all2d || dz > 1.5)) { e.cd -= dt; if (e.cd <= 0) { e.cd = d.rate; if (d.lob) { const lead = still ? 0 : this.level.speed * d.lob.flight * 0.92; this.zones.push({ id: NEXT_ID++, kind: 'alerte', x: q.x + this.rng.range(-0.7, 0.7), z: q.z + lead, r: d.lob.r, w: 0, l: 0, k: 0, t: d.lob.flight, dur: d.lob.flight, ttl: 9, then: 'boulet', dmg: d.lob.dmg, sx: e.x, sz: e.z }); this.emit({ e: 'alerte', x: q.x, z: q.z + lead, r: d.lob.r }); } else this.eshoot(e, d.shot, ex / L, ez / L, L); } } break; }
           case 'voleur': { const away = all2d ? -1 : 1; if (free) { vx = (-ex / L) * sp * 0.85; vz = (-ez / L) * sp * 0.85; } else { vz = dz < 13 ? this.level.speed * 0.98 + (13 - dz) * 0.3 : 0.3; if (this.mode === 'defense') vz = dz > 14 ? -2.2 : 0.4; vx = Math.sin(e.t * 1.7 + e.id) * 4; } void away; e.life = (e.life ?? 11) - dt; if (e.life <= 0 && !free || e.life < -8) { vz = 14; if (dz > 40 || free) { e.dead = true; e.gone = true; } } break; }
-          case 'belier': { if (e.ch === undefined) e.ch = 0; if (e.ch === 0) { if (L < 21) { e.ch = 1; e.wt = 0.85; e.cx = clamp(q.x, -W + 0.8, W - 0.8); const gx = all2d ? ex / L : 0, gz = all2d ? ez / L : -1; e.dx = gx; e.dz = gz; this.zones.push({ id: NEXT_ID++, kind: 'couloir', x: all2d ? e.x + gx * 9 : e.cx, z: all2d ? e.z + gz * 9 : (e.z + q.z) / 2, r: 0, w: 1.5, l: all2d ? 18 : Math.max(8, L + 5), ang: Math.atan2(gx, gz), k: 0, t: 0.85, dur: 0.85, ttl: 9, then: 'rien', follow: all2d ? null : e }); } else { vx = (ex / L) * 3; vz = (ez / L) * 3; } } else if (e.ch === 1) { e.state = 'prepare'; e.wt -= dt; if (!all2d) vx = clamp((e.cx - e.x) * 6, -9, 9); if (e.wt <= 0) { e.ch = 2; e.wt = all2d ? 1.7 : 9; } } else { vx = (e.dx || 0) * sp; vz = (e.dz || -1) * sp; e.wt -= dt; if (e.wt <= 0) e.ch = 0; } break; }
+          case 'belier': { // un groupe charge dans une seule bande commune, annoncée avant la frappe
+            if (e.ch === undefined) e.ch = 0;
+            if (e.ch === 0) {
+              if (L < 21) {
+                e.ch = 1; e.wt = 0.85; let c = g && g.chT > this.time ? g.ch : null;
+                if (!c) {
+                  c = { x: all2d ? q.x : clamp(q.x, -W + 1.9, W - 1.9), z: q.z, dx: all2d ? ex / L : 0, dz: all2d ? ez / L : -1, w: g && g.n > 3 ? 3.8 : 1.5 }; if (g) { g.ch = c; g.chT = this.time + 1.3; }
+                  this.zones.push({ id: NEXT_ID++, kind: 'couloir', x: all2d ? e.x + c.dx * 9 : c.x, z: all2d ? e.z + c.dz * 9 : (e.z + q.z) / 2, r: 0, w: c.w, l: all2d ? 18 : Math.max(8, L + 5), ang: Math.atan2(c.dx, c.dz), k: 0, t: 0.85, dur: 0.85, ttl: 9, then: 'rien', follow: all2d ? null : e });
+                }
+                e.c = c; e.dx = c.dx; e.dz = c.dz; e.lat = clamp(((e.z - c.z) * c.dx - (e.x - c.x) * c.dz) * 0.35, 0.5 - c.w / 2, c.w / 2 - 0.5);
+              } else { const v = e.elan ? sp : 3; vx = (ex / L) * v; vz = (ez / L) * v; }
+            } else if (e.ch === 1) { e.state = 'prepare'; e.wt -= dt; const c = e.c, v = clamp((e.lat - (e.z - c.z) * c.dx + (e.x - c.x) * c.dz) * 6, -9, 9); vx = -c.dz * v; vz = c.dx * v; if (e.wt <= 0) { e.ch = 2; e.wt = all2d ? 1.7 : 9; } }
+            else { vx = (e.dx || 0) * sp; vz = (e.dz || -1) * sp; e.wt -= dt; if (e.wt <= 0) e.ch = 0; }
+            break;
+          }
           case 'fantome': { e.ghost = Math.sin(e.t * 2.1) > 0.5; vx = (ex / L) * sp; vz = (ez / L) * sp; if (!free) vx += Math.sin(e.t * 2.3 + e.id) * 1.6; break; }
           case 'serpent': { vx = (ex / L) * sp * 0.7 + Math.cos(e.t * 3.2 + e.id) * sp * 0.75; vz = (ez / L) * sp; break; }
           case 'invocateur': { if (L > 13 * near) { vx = (ex / L) * sp; vz = (ez / L) * sp; } e.cd -= dt; if (e.cd <= 0 && L < 28 && this.enemies.length < 220) { e.cd = d.summon.rate / Math.max(0.4, near); e.state = 'attaque'; const gid = e.sg && this.groups.has(e.sg) ? e.sg : (e.sg = this.newGroup('rouge')); this.groups.get(gid).awake = true; for (let k = 0; k < d.summon.n; k++) this.spawn(d.summon.type, clamp(e.x + this.rng.range(-1.6, 1.6), free ? -99 : -W, free ? 99 : W), e.z + this.rng.range(-1.6, -0.4), { group: gid, awake: true, rep: e.rep }); this.emit({ e: 'texte', x: e.x, z: e.z, txt: '', color: '#62e08a' }); } break; }
           case 'soin': { if (L > 11 * near) { vx = (ex / L) * sp; vz = (ez / L) * sp; } e.cd -= dt; if (e.cd <= 0) { e.cd = 0.5; let any = false; this.near(e.x, e.z, d.heal.r, (n) => { if (n !== e && n.hp < n.maxHp && !n.boss) { n.hp = Math.min(n.maxHp, n.hp + n.maxHp * d.heal.rate * 0.5 * near); any = true; } }); if (any) e.state = 'attaque'; } break; }
           default: { // horde, rush, kamikaze
-            let ax = tx + e.ox * (L > 4 ? 0.75 : 0.25) * near; if (e.flank && !lured && !free && dz > -1) ax = clamp(q.x + e.flank * (q.halfW + 1.6), -W, W); const fx = ax - e.x; if (all2d || lured) { const FL = hyp(fx, ez) || 1; vx = (fx / FL) * sp; vz = (ez / FL) * sp; } else { vz = dz > -q.halfL ? -sp : sp * 0.4 + this.level.speed * (q.blocked ? 0 : 0.9); if (q.blocked && dz < -0.3) vz = sp; vx = clamp(fx * 1.8, -sp * 0.85, sp * 0.85); }
+            let ax = tx + e.ox * (L > 4 ? 0.75 : 0.25) * near; if (e.flank && !lured && !free && dz > q.halfL + 4) ax = clamp(q.x + e.flank * (q.halfW + 1.6), -W, W); const fx = ax - e.x; if (all2d || lured) { const FL = hyp(fx, ez) || 1; vx = (fx / FL) * sp; vz = (ez / FL) * sp; } else { vz = q.blocked && dz < -q.halfL * 0.2 ? 0 : -sp; vx = clamp(fx * 1.8, -sp * 0.85, sp * 0.85); }
             if (e.flank && dist < q.halfL + 0.5) vx = clamp(dx * 4, -sp * 1.4, sp * 1.4); break; }
         }
       }
@@ -489,10 +519,15 @@ export class Sim {
       e.vx = vx; e.vz = vz; e.x += vx * dt; e.z += vz * dt;
       if (!free) { const wl = W - e.r * 0.8; if (e.x < -wl) e.x = -wl; else if (e.x > wl) e.x = wl; if (!d.fly) for (const l of this.walls) if (e.z > l.z - 0.2 && e.z < l.z + l.len + 0.2 && Math.abs(e.x - l.x) < l.w / 2 + e.r) e.x = l.x + (e.x >= l.x ? 1 : -1) * (l.w / 2 + e.r); }
       if (Math.abs(vx) + Math.abs(vz) > 0.1) e.face = angLerp(e.face, Math.atan2(vx, vz), Math.min(1, dt * 8)); else e.face = angLerp(e.face, Math.atan2(dx, -dz), Math.min(1, dt * 6));
-      if (dist < q.halfL + e.r + 0.7 && Math.abs(dx) < q.halfW + e.r + 0.6) { this.contact(e, d, dt); if (this.phase !== 'run') return; }
+      if (marche && this.tenir(e, dz, dx, dt)) e.state = 'attaque';
+      if (dist < q.halfL + e.r + 0.7 && Math.abs(dx) < q.halfW + e.r + 0.6 && (!marche || dz > -q.halfL * 0.35 - 0.2)) { this.contact(e, d, dt); if (this.phase !== 'run') return; }
       if (e.dead) continue; const back = this.mode === 'defense' ? -3 : -16; if (!free && !q.turned && dz < back) { if (this.mode === 'defense' && e.type !== 'gobelin') this.lose(Math.max(1, e.bite), 'melee', q.x, q.z); e.dead = true; e.gone = true; if (this.phase !== 'run') return; }
     }
     if (this.meleeN > 2 && (this.shockT = (this.shockT || 0) - dt) <= 0) { this.shockT = 0.18; this.emit({ e: 'choc', x: this.shockX, z: this.shockZ, n: this.meleeN }); }
+  }
+  tenir(e, dz, dx, dt) { // une brute ne traverse pas les rangs : elle recule avec le premier rang, sans saut
+    const q = this.squad; if (!e.elite || e.y || e.ai === 'voleur' || dz <= 0 || Math.abs(dx) >= q.halfW + e.r * 0.2 || this.walls.some((l) => e.z > l.z - 1 && q.z < l.z + l.len && (e.x > l.x) !== (q.x > l.x))) return false;
+    const u = clamp(dx / (q.halfW + 0.01), -1, 1), f = q.halfL * 0.9 * Math.sqrt(1 - u * u * 0.8) + e.r * 0.45; if (dz >= f) return false; e.z = Math.min(q.z + f, e.z + (q.vz + 8) * dt); q.choc = 1; return true;
   }
   status(e, dt) {
     if (e.hit > 0) e.hit = Math.max(0, e.hit - dt * 7); if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slowK = 0; } if (e.shredT > 0) e.shredT -= dt; if (e.rampT > 0) { e.rampT -= dt; if (e.rampT <= 0) e.ramp = 0; } e.atk -= dt;
@@ -500,7 +535,7 @@ export class Sim {
   }
   contact(e, d, dt) { // mêlée : un fantassin vaut un soldat ; les élites frappent en boucle
     const q = this.squad, A = this.soldiers; let b = null, bd = (e.r + 0.34) ** 2; for (let i = 1; i < A.length; i++) { const s = A[i], D = (s.x - e.x) ** 2 + (s.z - e.z) ** 2; if (D < bd) { bd = D; b = s; } } if (!b) return; if (d.ai === 'voleur') return;
-    this.meleeN++; this.shockX = e.x; this.shockZ = e.z; const S = this.S;
+    this.meleeN++; this.shockX = e.x; this.shockZ = e.z; q.choc = Math.min(1, q.choc + (e.elite ? 0.3 : 0.1)); const S = this.S;
     if (S.thorns && (!e.th || this.time - e.th > 0.4)) { e.th = this.time; this.near(e.x, e.z, 1.2, (n) => this.hurt(n, S.thorns * this.S.dmg * 1.34, 'percant', null, { noChain: true })); if (e.dead) return; }
     if (q.invuln > 0) { if (this.ult.id === 'phalange' && this.ult.active > 0) { this.hurt(e, this.dpsRef() * 1.2 * dt * 8 + 1, 'percant', null, { lob: true, noChain: true }); } if (!e.dead && !e.elite) { e.kb = 7; } return; }
     if (d.ai === 'kamikaze') { this.kill(e, 'explosif'); return; }
@@ -520,7 +555,8 @@ export class Sim {
     const q = this.squad, W = this.width / 2;
     for (const g of this.gates) {
       g.t += dt; if (g.hit > 0) g.hit = Math.max(0, g.hit - rdt * 6); if (g.move) g.x = g.x0 + Math.sin((g.t / g.move.per) * 6.283 + (g.move.ph || 0)) * g.move.amp; if (g.vz) g.z += g.vz * dt; if (g.ttl && g.t > g.ttl) { g.dead = true; continue; } if (g.dead) continue;
-      const rel = q.z - g.z; if (g.hidden && Math.abs(rel) < 7) g.hidden = false; const was = g.pdz; g.pdz = rel; if (((was !== null && was * rel <= 0 && was !== rel) || (this.free && Math.abs(rel) < Math.max(0.8, q.halfL * 0.5))) && Math.abs(q.x - g.x) <= g.w / 2 + (g.pair ? 0.16 : 0)) { this.takeGate(g); if (this.phase !== 'run') return; } else if (rel > 9 && !this.free) g.dead = true;
+      const bord = this.free ? 0 : q.halfL * 0.9, rel = q.z + bord - g.z; if (g.hidden && Math.abs(rel) < 7) { g.hidden = false; g.hit = 1; }
+      if (this.free ? g.t > 0.3 && hyp(Math.max(0, Math.abs(q.x - g.x) - g.w / 2), rel) < Math.max(0.8, q.halfL * 0.9) : rel >= 0 && rel < bord + 0.4 && Math.abs(q.x - g.x) <= g.w / 2 + (g.pair ? 0.16 : 0)) this.takeGate(g); else if (rel > 9 + bord && !this.free) g.dead = true;
     }
     for (const c of this.crates) {
       if (c.dead) continue; if (c.hit > 0) c.hit = Math.max(0, c.hit - rdt * 7); if (c.vz) { c.z += c.vz * dt; c.rot += (c.vz * dt) / c.r; } c.n = Math.max(1, Math.ceil(c.hp / (this.level.hpBase * this.hpK))); const dx = Math.abs(c.x - q.x), dz = c.z - q.z; if (dz < -14 && !this.free) { c.dead = true; continue; }
@@ -532,12 +568,31 @@ export class Sim {
     for (const t of this.traps) { this.stepTrap(t, dt); if (this.phase !== 'run') return; } void W;
   }
   takeGate(g) {
-    const q = this.squad, S = this.S, before = q.count; g.dead = true; if (g.pair) for (const o of this.gates) if (o.pair === g.pair) o.dead = true; this.stats.gatesTaken++; let good = true, rep = S.twin && g.op !== 'x' && g.op !== '/' && g.op !== '-' ? 2 : 1;
-    if (g.op === '+') this.gain(Math.round(g.val * S.gatePlus) * rep, 'porte'); else if (g.op === 'x') this.gain(Math.round(q.count * (g.val - 1)), 'porte'); else if (g.op === '-') { good = false; this.lossGate(g.val); } else if (g.op === '/') { good = false; this.lossGate(q.count - Math.max(1, Math.ceil(q.count / g.val))); }
+    this.endPass(); const q = this.squad, S = this.S, before = q.count, autres = []; g.dead = true; if (g.pair) for (const o of this.gates) if (o.pair === g.pair && o !== g) { if (!o.dead) autres.push(o); o.dead = true; } this.stats.gatesTaken++; let good = true, total = 0, rep = S.twin && g.op !== 'x' && g.op !== '/' && g.op !== '-' ? 2 : 1;
+    if (g.op === '+') total = Math.round(g.val * S.gatePlus) * rep; else if (g.op === 'x') total = Math.round(q.count * (g.val - 1)); else if (g.op === '-') { good = false; total = -Math.min(Math.round(g.val), before - 1); } else if (g.op === '/') { good = false; total = -(before - Math.max(1, Math.ceil(before / g.val))); }
     else if (g.op === 'buff') { while (rep-- > 0) { if (g.buff === 'cadence') this.buffs.rof = (this.buffs.rof || 1) * 1.25; else if (g.buff === 'degats') this.buffs.dmg = (this.buffs.dmg || 1) * 1.25; else if (g.buff === 'portee') this.buffs.range = (this.buffs.range || 1) * 1.25; else if (g.buff === 'bouclier') { q.shieldMax = this.S.shield += 10; q.shield = q.shieldMax; } else if (g.buff === 'arme') { for (const w of q.weapons) if (w) w.lvl += 2; } else if (g.buff === 'ultime') this.ult.charge = 100; } }
-    this.emit({ e: 'porte', id: g.id, op: g.op, val: g.val, buff: g.buff, x: g.x, z: g.z, good, before, after: q.count });
+    this.pass = { id: NEXT_ID++, g, x: g.x, z: g.z, vz: g.vz || 0, w: g.w, ton: g.op === 'buff' ? 2 : good ? 1 : 3, n0: Math.max(1, this.soldiers.length - 1), vus: 0, total, fait: 0, t: 0, dur: this.free ? 0.55 : clamp((q.halfL * 1.9) / Math.max(2.4, q.vz || -g.vz || 2.4) * 1.15, 0.4, 1.15), but: visCount(Math.max(1, before + total)) };
+    this.emit({ e: 'porte', id: g.id, op: g.op, val: g.val, buff: g.buff, x: g.x, z: g.z, good, before, n: Math.abs(total), g, autres });
   }
-  lossGate(n) { const q = this.squad; n = Math.min(Math.round(n), q.count - 1); if (n > 0) this.lose(n, 'porte', q.x, q.z, true); }
+  stepPass(dt) { // chaque soldat qui franchit la porte compte : l'effectif monte (ou baisse) au rythme des rangs
+    const P = this.pass; if (!P) return; const q = this.squad, A = this.soldiers, L = PASSANTS; L.length = 0; P.t += dt; P.z += P.vz * dt * this.timeScale; const kt = Math.min(1, P.t / P.dur);
+    for (let i = 1; i < A.length; i++) { const s = A[i]; if (s.cr === P.id || (this.free ? P.vus + L.length >= P.n0 * kt : s.z < P.z)) continue; s.cr = P.id; s.lum = 1; s.ton = P.ton; L.push(s); } P.vus += L.length;
+    const k = Math.min(1, Math.max(P.vus / P.n0, kt * kt)), but = k >= 1 ? P.total : Math.trunc(P.total * k), d = but - P.fait; P.fait = but;
+    if (d > 0) { q.count = Math.min(9999, q.count + d); if (q.count > q.maxCount) q.maxCount = q.count; this.clones(L); } else if (d < 0) { if (!L.length && k < 1) P.fait -= d; else { const s = L.length ? L[L.length - 1] : A[1 + Math.floor(this.rng() * (A.length - 1))]; this.lose(Math.min(-d, q.count - 1), 'porte', s ? s.x : P.x, s ? s.z : P.z, true); } }
+    if (L.length) this.emit({ e: 'passe', n: L.length, k, ton: P.ton, x: L[0].x, z: P.z }); if (k >= 1 && P.t > 0.2) this.endPass();
+  }
+  clones(L) { // les recrues sortent de la porte à côté du soldat qui vient de la franchir et filent vers la place libre la plus proche
+    const q = this.squad, P = this.pass, A = this.soldiers; this.layout(); const want = visCount(q.count) + 1; if (A.length >= want) return; const n = Math.min(255, Math.max(P.but, want - 1)), pris = PLACES.fill(0); for (let i = 1; i < A.length; i++) pris[A[i].k] = 1;
+    for (let j = 0; A.length < want; j++) {
+      const m = L.length ? L[j % L.length] : null, x = m ? m.x : P.x + this.rng.range(-0.4, 0.4) * P.w, z = m ? m.z : P.z; let bk = A.length, bd = 1e9; for (let k = 1; k <= n; k++) { if (pris[k]) continue; this.slot(k, SLOT); const dx = q.x + SLOT.x - x, dz = q.z + SLOT.z - z, D = dx * dx + dz * dz * (dz < 0 ? 1.6 : 1); if (D < bd) { bd = D; bk = k; } } pris[bk] = 1;
+      const s = { id: NEXT_ID++, x: x + this.rng.range(-0.18, 0.18), z: z - this.rng() * 0.15, px: 0, pz: 0, t: 0, face: q.heading, hero: false, k: bk, cr: P.id, lum: 1, ton: P.ton }; s.px = s.x; s.pz = s.z; A.push(s);
+    }
+  }
+  endPass() {
+    const P = this.pass; if (!P) return; const q = this.squad, d = P.total - P.fait; P.fait = P.total;
+    if (d > 0) { q.count = Math.min(9999, q.count + d); if (q.count > q.maxCount) q.maxCount = q.count; this.clones([]); } else if (d < 0) this.lose(Math.min(-d, q.count - 1), 'porte', P.x, P.z, true);
+    this.pass = null; this.syncSoldiers(); this.emit({ e: 'portefin', id: P.g.id, n: Math.abs(P.total), good: P.ton !== 3, ton: P.ton });
+  }
   stepTrap(t, dt) {
     const q = this.squad; t.cd -= dt; const T = this.time + t.ph, rel = q.z - t.z; if (rel > 16 && !this.free) { t.dead = true; return; } if (Math.abs(rel) > 40) return; let hx = t.x, hz = t.z, kill = 0, shape = 0; // shape 0 rect, 1 cercle
     switch (t.type) {
@@ -583,17 +638,20 @@ export class Sim {
 
   // ------------------------------------------------------------------ fin
   finish(win) {
-    if (this.phase === 'gagne' || this.phase === 'perdu') return; const q = this.squad, L = this.level, st = this.stats; this.phase = win ? 'gagne' : 'perdu'; q.firing = false; this.beams.length = 0; if (win) { this.progress = 1; for (const e of this.enemies) if (!e.dead) this.emit({ e: 'mort', type: e.type, x: e.x, z: e.z, y: e.y, el: 'arcane', elite: e.elite, id: e.id, vx: 0, vz: 0 }); this.enemies.length = 0; this.groups.clear(); this.eshots.length = 0; this.zones.length = 0; } else this.soldiers.length = 0;
+    if (this.phase === 'gagne' || this.phase === 'perdu') return; if (win) this.endPass(); this.pass = null; const q = this.squad, L = this.level, st = this.stats; this.phase = win ? 'gagne' : 'perdu'; q.firing = false; this.beams.length = 0; if (win) { this.progress = 1; for (const e of this.enemies) if (!e.dead) this.emit({ e: 'mort', type: e.type, x: e.x, z: e.z, y: e.y, el: 'arcane', elite: e.elite, id: e.id, vx: 0, vz: 0 }); this.enemies.length = 0; this.groups.clear(); } else this.soldiers.length = 0; this.eshots.length = 0; this.zones.length = 0;
     const waveNum = L.waves ? L.waves.slice(0, Math.max(0, this.wave + (win ? 0 : 0))).filter((w) => !w.altar).length : 0;
     const bonus = win ? Math.round((L.winGold || 60) * this.S.gold * (this.mut.dore ? 2 : 1) * (1 + 0.25 * Math.min(1, q.count / Math.max(1, q.maxCount)))) : 0, dk = this.diff === 'cauchemar' ? 1.6 : this.diff === 'difficile' ? 1.25 : 1; st.gold = Math.round((st.gold + bonus) * dk);
     const R = this.result = { win, stars: [false, false, false], gold: st.gold, survivors: q.count, maxCount: q.maxCount, kills: st.kills, time: st.time, bestCombo: st.bestCombo, losses: st.losses, trapLosses: st.trapLosses, crates: st.crates, gates: st.gatesTaken, recruits: st.recruits, goblins: st.goblins, bossKills: st.bossKills, score: Math.round(st.kills * 10 + waveNum * 500 + q.maxCount * 5 + (win ? q.count * 10 : 0)), wave: waveNum, diff: this.diff, perks: this.perks.slice(), cause: '', tip: '' };
-    if (win) (L.objectives || []).forEach((o, i) => { R.stars[i] = this.checkObj(o); }); else { const M = { melee: [st.meleeLosses, 'Submergé au corps à corps.', this.free ? 'Reculez en tirant pour ne pas vous laisser encercler, et prenez une arme de zone (feu, explosif).' : 'Restez en ligne large pour tirer plus vite, et prenez une arme de zone (feu, explosif).'], tir: [st.shotLosses, 'Abattu à distance.', 'Visez d’abord les archers, tours et drakes : une arme à longue portée ou à tête chercheuse les fait taire.'], piege: [st.trapLosses, 'Trop de pertes dans les pièges.', 'Passez en formation serrée avant les pièges : l’escouade occupe deux fois moins de largeur.'], boss: [st.bossLosses, 'Écrasé par le boss.', 'Les zones rouges se remplissent avant de frapper : bougez dès qu’elles apparaissent, formation serrée.'] }; const w = Object.values(M).sort((a, b) => b[0] - a[0])[0]; R.cause = w[1]; R.tip = w[2]; if (this.mode === 'poursuite') { R.tip = 'En poursuite, les portes × valent plus cher que les combats, et les barils rouges réduisent la horde derrière vous.'; } }
+    if (win) (L.objectives || []).forEach((o, i) => { R.stars[i] = this.checkObj(o); }); else { const M = { melee: [st.meleeLosses, 'Submergé au corps à corps.', this.free ? 'Reculez en tirant pour ne pas vous laisser encercler, et prenez une arme de zone (feu, explosif).' : 'Restez en ligne large pour tirer plus vite, et prenez une arme de zone (feu, explosif).'], tir: [st.shotLosses, 'Abattu à distance.', 'Visez d’abord les archers, tours et drakes : une arme à longue portée ou à tête chercheuse les fait taire.'], piege: [st.trapLosses, 'Trop de pertes dans les pièges.', 'Passez en formation serrée avant les pièges : l’escouade occupe deux fois moins de largeur.'], boss: [st.bossLosses, 'Écrasé par le boss.', 'Les zones rouges se remplissent avant de frapper : bougez dès qu’elles apparaissent, formation serrée.'] }; const w = Object.values(M).sort((a, b) => b[0] - a[0])[0]; R.cause = w[1]; R.tip = w[2]; if (this.mode === 'poursuite') { R.tip = 'Tout ce qui vous ralentit rapproche la horde : évitez pièges et mêlées, visez les portes × et les barils rouges.'; } }
     this.endT = 0; this.emit({ e: win ? 'gagne' : 'perdu' });
   }
   checkObj(o) { const q = this.squad, s = this.stats; switch (o.id) { case 'gagner': return true; case 'survivants': return q.count >= o.v; case 'pertes': return s.losses <= o.v; case 'combo': return s.bestCombo >= o.v; case 'barils': return s.crates >= o.v; case 'pieges': return s.trapLosses <= o.v; case 'temps': return s.time <= o.v; case 'armee': return q.maxCount >= o.v; case 'ultime': return s.ults <= o.v; case 'recrues': return s.recruits >= o.v; case 'kills': return s.kills >= o.v; default: return false; } }
-  outro(dt) { this.endT = (this.endT || 0) + dt; if (this.phase === 'gagne' && !this.free && !this.squad.turned && this.mode !== 'defense') { this.squad.z += this.level.speed * 0.5 * dt; this.camZ = this.squad.z; } this.moveSoldiers(dt); for (const e of this.enemies) { e.t += dt; if (e.hit > 0) e.hit -= dt * 6; } }
+  outro(dt) { this.endT = (this.endT || 0) + dt; if (this.phase === 'gagne' && !this.free && !this.squad.turned && this.mode !== 'defense') { this.squad.z += this.level.speed * 0.5 * dt; this.camZ = this.squad.z; } this.moveSoldiers(dt);
+    for (const e of this.enemies) { e.t += dt; if (e.hit > 0) e.hit -= dt * 6; if (!e.boss) { if (this.free) { const f = Math.exp(-3 * dt); e.vx = (e.vx || 0) * f; e.vz = (e.vz || 0) * f; } e.x += (e.vx || 0) * dt; e.z += (e.vz || 0) * dt; if (!this.free) { const W = this.width / 2 - e.r * 0.8; e.x = clamp(e.x, -W, W); } } }
+    for (const s of this.shots) { s.life -= dt; s.x += s.vx * dt; s.z += s.vz * dt; if (s.life <= 0) s.dead = true; } this.sweep();
+  }
 }
-const SLOT = { x: 0, z: 0 };
+const SLOT = { x: 0, z: 0 }, PLACES = new Uint8Array(256), PASSANTS = [];
 const FRAG = { id: 'frag', el: 'balle', kind: 'shot', d: {}, f: {}, aoe: 0, pierce: 0, crit: 0.05, burn: 0, slow: 0, freeze: 0, knock: 0, stun: 0, speed: 20 };
 function sgn(ox, i) { return ox === 0 ? (i % 2 ? 1 : -1) : Math.sign(ox); }
 export { ENEMIES, BOSSES };

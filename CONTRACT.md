@@ -48,6 +48,7 @@ sim.boss            // null ou { e (référence à l'ennemi), id, nom, hp, maxHp
 sim.shots           // projectiles joueur { id, kind, w (id d'arme), el, x, z, px, pz, vx, vz, y, r, life, orbit }
 sim.eshots          // projectiles ennemis { id, x, z, px, pz, y, r, type:'fleche'|'feu'|'boule'|'epine' }
 sim.beams           // rayons actifs CE pas : { w, x1, z1, x2, z2, el, power (1..3.2) }  (laser continu)
+sim.pass            // porte en cours de franchissement ou null : { g, z, w, total, fait, vus, ton:1 bleue|2 dorée|3 rouge }. L'effectif change rang par rang.
 sim.gates           // { id, x, z, px, w, op:'+'|'x'|'-'|'/'|'buff', val, buff, hidden, dead, grow (0..1 vers le prochain +1), hit (flash), side } ; h ≈ 2
 sim.crates          // barils { id, x, z, px, pz, r, hp, maxHp, content:{t,...}, rot (roulis rad), hit, dead } content.t : 'arme'{id} 'soldats'{n} 'or'{n} 'bombe' 'pouvoir' 'soin'{n} 'relique'
 sim.neutrals        // prisonniers gris { id, group, x, z, px, pz, t }
@@ -68,7 +69,7 @@ sim.offer           // pendant 'autel' : { cards:[{id,...}], rerolls }
 ```
 ### Événements : `sim.events` (tableau vidé par main.js après rendu, audio et HUD). Chaque entrée `{ e, ... }`
 `tir {w,el,x,z,n}` (1 par salve) · `touche {x,z,y,el,dmg,crit,fam,id,heavy}` · `bloque {x,z}` (bouclier/armure) · `mort {type,x,z,y,el,elite,boss,id,vx,vz}` · `eclair {pts:[[x,z],...],el}` · `rail {x,z1,z2,w}` ·
-`explosion {x,z,r,el,big}` · `gelbrise {x,z}` · `perte {x,z,n,cause}` (soldats perdus ; cause 'melee'|'tir'|'piege'|'boss'|'porte'|'vide') · `gain {x,z,n,cause}` · `porte {id,op,val,x,z,good,before,after}` · `portegrandit {id,x,z,val}` ·
+`explosion {x,z,r,el,big}` · `gelbrise {x,z}` · `perte {x,z,n,cause}` (soldats perdus ; cause 'melee'|'tir'|'piege'|'boss'|'porte'|'vide') · `gain {x,z,n,cause}` · `porte {id,op,val,buff,x,z,good,before,n,g,autres}` (contact du premier rang ; `n` = variation totale, `g` = la porte, `autres` = les portes refusées, que le rendu referme) · `passe {n,k,ton,x,z}` (des soldats franchissent la porte, k de 0 à 1) · `portefin {id,n,good,ton}` · `portegrandit {id,x,z,val}` ·
 `barilcasse {x,z,content}` · `arme {id,slot,lvl}` · `swap {cur}` · `forme {form}` · `pouvoir {id,x,z}` · `ultime {id,x,z}` · `ultpret` · `or {x,z,n}` · `relique {id,x,z}` · `combo {n}` (paliers 25,50,100,200…) ·
 `alerte {x,z,r}` · `bossarrive {id,nom}` · `bossphase {n}` · `bossmort {x,z}` · `vague {n,total}` · `barricade {z,x}` (brisée) · `choc {x,z,n}` (mêlée intense) · `autel` · `carte {id}` · `bouclierbrise {x,z}` · `reveil {n}` · `chasse {gap}` (la horde se rapproche) · `volteface` ·
 `gagne {}` · `perdu {}` · `texte {x,z,txt,color}`
@@ -169,3 +170,13 @@ export function buildWorld(level, quality) -> {
 ```
   `level.mode==='arene'` : grande place carrée/ronde de rayon ≈ level.width*1.6 au lieu d'une piste ; `defense` : un rempart à créneaux juste derrière z=2 et la piste au-delà.
 - `src/view/renderer.js`, `fx.js`, `labels.js` : tout le reste (unités instanciées + animation en vertex shader via `part`, portes, barils, pièges, zones, projectiles, particules, nombres, caméra, secousses, ombres, diorama de menu, vignettes).
+
+## Règles de combat (v1.1)
+- En marche (assaut, siège, boss, poursuite avant la volte-face), le danger vient toujours de devant. Un ennemi qui dépasse la moitié arrière de l'escouade est marqué `e.passe` : il court hors champ, ne mord plus, n'est plus visé et ne bloque pas la victoire. Escouade arrêtée : il est marqué dès qu'il ne peut plus mordre, sinon la partie ne finirait jamais.
+- Une élite au sol qui atteint les rangs reste au premier rang, même gelée ou étourdie (`tenir()` : elle recule sans saut, elle ne traverse pas) et freine l'escouade (`squad.choc`, 0 à 1, jusqu'à -42 % de vitesse).
+- Poursuite : à pleine vitesse la horde ne gagne pas de terrain. Sable, pièges et mêlées la rapprochent, les barils rouges l'éloignent.
+- Arène : les groupes arrivent surtout par le haut. Un cercle rouge (zone 'alerte') marque 0,9 s à l'avance l'endroit où chacun surgit, boss compris ; aucun ennemi ne naît à moins de `halfL + 10` du centre de l'escouade, une flèche rouge signale ceux qui sont hors champ. Les portes se prennent dès qu'elles touchent le disque de l'escouade.
+- Embuscade : les meutes partent de 44 m, sur les bords, événement `embuscade`. Aucun groupe ne naît dans le champ sans annonce, une vague de barricade sort toujours derrière elle (`zmin`).
+- Cavaliers : un groupe charge dans une seule bande commune (`g.ch`), jamais un couloir par cavalier.
+- Portes : le choix se fait quand le premier rang touche la porte. Chaque soldat garde sa place `s.k` ; `s.lum` et `s.ton` donnent la lueur de passage. La valeur affichée sur une porte + est celle que l'escouade recevra (héros et reliques compris).
+- L'escouade n'occupe jamais plus de 70 % de la route (48 % en rangs serrés).

@@ -45,7 +45,7 @@ export const WEAPONS = {
   disques: { nom: 'Disques ricochet', el: 'balle', kind: 'bounce', dps: 1.4, rof: 2.0, speed: 25, range: 34, streams: 8, pierce: 2, bounces: 4, spread: 0.5, color: '#6fffd2', unlock: 31,
     desc: 'Rebondit sur les bords de la carte. Redoutable sur les cartes étroites.',
     evo: { A: { nom: 'Rebond infini', desc: 'Chaque rebond relance le disque et ajoute 12 % de dégâts.', fx: { bouncesAdd: 6, bounceDmg: 1.12 } }, B: { nom: 'Dents de scie', desc: 'Traverse 4 ennemis de plus.', fx: { pierceAdd: 4 } } } },
-  rail: { nom: 'Canon électromagnétique', el: 'percant', kind: 'rail', dps: 0.42, rof: 0.7, range: 32, streams: 3, width: 0.55, color: '#9ff3ff', unlock: 37,
+  rail: { nom: 'Canon électro\u00admagnétique', el: 'percant', kind: 'rail', dps: 0.42, rof: 0.7, range: 32, streams: 3, width: 0.55, color: '#9ff3ff', unlock: 37,
     desc: 'Une ligne instantanée qui traverse tout l’écran. L’alignement fait tout.',
     evo: { A: { nom: 'Triple rail', desc: '+2 lignes, 80 % des dégâts chacune.', fx: { streamsAdd: 2, dmgMul: 1.33 } }, B: { nom: 'Onde de choc', desc: 'Repousse et étourdit 0,4 s.', fx: { knock: 1.5, stunAll: 0.4 } } } },
   vide: { nom: 'Canon à vide', el: 'arcane', kind: 'orb', dps: 1.5, rof: 0.45, speed: 7.5, range: 22, streams: 2, aoe: 3.0, pull: 7, life: 2.6, color: '#b46bff', unlock: 44,

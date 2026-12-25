@@ -726,7 +726,8 @@ export function createRenderer(canvas, opts = {}) {
     cam.punch = 0;
     qs.shown = -1;
     qs.loss = qs.gold = 0;
-    qs.pop = qs.flash = 0;
+    qs.pop = qs.flash = qs.vif = qs.haut = 0;
+    passages.length = 0;
     dome = 0;
   }
 
@@ -924,7 +925,7 @@ export function createRenderer(canvas, opts = {}) {
         pitch = 0.72;
         ndc = -0.5;
       } else {
-        const gap = sim.chaser ? clamp(q.z - sim.chaser.z, 3, 16) : 9;
+        const gap = sim.chaser ? clamp(q.z - zHorde(sim, sim.chaser.z, q.z), 3, 16) : 9;
         pitch = 0.84;
         large = w + 2.2;
         ndc = -0.45;
@@ -1082,12 +1083,22 @@ export function createRenderer(canvas, opts = {}) {
         run = squadRun;
       const face = s.face + joie * (PI - cam.yaw);
       if (recoil[i] > 0) recoil[i] = max(0, recoil[i] - dt * 7);
-      if (s.t < 0.42 && sim.time > 0.5) {
-        const k = s.t / 0.42;
-        y = sin(k * PI) * 1.1;
-        sc *= 0.35 + 0.65 * min(1, k * 1.7);
-        fl = (1 - k) * 0.42;
-      } // recrue : bond et éclat
+      if (s.t < 0.34 && sim.time > 0.5) {
+        // recrue : elle grandit en un petit bond, sans éclair
+        const k = s.t / 0.34,
+          e = 1 - (1 - k) * (1 - k) * (1 - k);
+        y = sin(k * PI) * 0.28;
+        sc *= 0.3 + 0.7 * e + 0.12 * sin(k * PI);
+      }
+      let teinte = BLEU;
+      if (s.lum > 0) {
+        // passage d'une porte : une seule lueur, qui s'éteint d'elle-même
+        const u = s.lum * s.lum,
+          c = LUMS[s.ton] || LUMS[1];
+        for (let j = 0; j < 3; j++) teinteL[j] = BLEU[j] + (c[j] - BLEU[j]) * u;
+        teinte = teinteL;
+        fl = u * (s.ton === 3 ? 0.25 : 0.42);
+      }
       if (gagne) {
         y = max(0, sin(time * 8 + h * 6.28)) * 0.55;
         run = 0.3;
@@ -1098,7 +1109,7 @@ export function createRenderer(canvas, opts = {}) {
         fx.decal(D.AURA, x, z, 1.5, 1.5, 0, E.or, 0.85, 0);
         ombreRonde(x, z, 0.5);
       } else {
-        putU(b, x, y, z, sc, face, ph, run, recoil[i], BLEU, fl);
+        putU(b, x, y, z, sc, face, ph, run, recoil[i], teinte, fl);
         ombreRonde(x, z, 0.36);
       }
     }
@@ -1145,34 +1156,38 @@ export function createRenderer(canvas, opts = {}) {
     dome = damp(dome, inv ? 1 : sh ? 0.42 : 0, 10, dt);
     domeHit = damp(domeHit, 0, 6, dt);
     if (dome > 0.02) fx.dome(0, sx, 0, sz, q.halfW + 1.1, 2.1, q.halfL + 1.4, inv ? E.or : E.bleu, dome, domeHit);
-    // effectif : compte vite, rebondit à chaque changement
+    // effectif : un seul nombre, qui défile au rythme des rangs et grossit tant qu'il change
+    qs.net = (qs.net || 0) * Math.exp(-3 * dt);
     if (q.count !== qs.target) {
-      qs.good = q.count > qs.target;
+      const dn = q.count - qs.target; // la couleur suit la tendance, pas chaque recrue ni chaque morsure
+      qs.net = qs.flash > 0.3 ? qs.net + dn : dn;
+      if (qs.flash <= 0.3 || abs(qs.net) >= 3) qs.good = qs.net > 0;
       if (qs.shown < 0) qs.shown = q.count;
-      else {
-        qs.pop = max(qs.pop, qs.good ? 1 : 0.45);
-        qs.flash = 1;
-      }
+      else qs.vif = 0.16;
       qs.target = q.count;
     }
-    qs.shown = abs(q.count - qs.shown) < 1 ? q.count : damp(qs.shown, q.count, 13, dt);
-    qs.pop = damp(qs.pop, 0, 7, dt);
-    qs.flash = max(0, qs.flash - dt * 2.6);
-    const f = q.halfL + 1.75;
-    lab.num(
-      sx,
-      2.15,
-      sz + (sim.free ? f : cos(q.heading) * f),
-      round(qs.shown),
-      0,
-      1.55 * (1 + qs.pop * 0.5),
-      qs.flash > 0.45 ? (qs.good ? S.gain : S.perte) : S.escouade,
-      1,
-      60,
-      74,
-    );
+    qs.vif = max(0, qs.vif - dt);
+    qs.shown = abs(q.count - qs.shown) < 1 ? q.count : damp(qs.shown, q.count, 16, dt);
+    const change = qs.vif > 0 || abs(q.count - qs.shown) >= 1;
+    qs.pop = damp(qs.pop, change ? (qs.good ? 0.3 : 0.12) : 0, change ? 16 : 7, dt);
+    qs.flash = change ? 1 : max(0, qs.flash - dt * 4);
+    let gene = !sim.free && sim.pass && sim.pass.t < 0.4 ? 1 : 0; // une porte juste devant : le compteur recule sur l'escouade et lui laisse la place
+    const pres = qs.haut > 0.5 && !sim.free ? 13 : 7; // deux portes rapprochées : le compteur reste reculé, il ne fait pas l'aller-retour entre elles
+    for (const g of sim.gates) {
+      const d = (g.z - sz) * (q.turned ? -1 : 1) - q.halfL;
+      if (!g.dead && d > -0.6 && d < pres && (!sim.free || abs(g.x - sx) < g.w / 2 + 1.1)) gene = max(gene, 1 - smooth(pres - 1.2, pres, d));
+    }
+    qs.haut = damp(qs.haut, gene, gene > qs.haut ? 15 : 7, dt);
+    qs.x = sx;
+    qs.y = 2.15;
+    const f0 = q.halfL + 1.75,
+      f = f0 + (min(-0.1 * q.halfL, q.halfL - 2.6) - f0) * qs.haut;
+    qs.z = sz + (sim.free ? f : cos(q.heading) * f);
+    lab.num(qs.x, qs.y, qs.z, round(qs.shown), 0, 1.55 * (1 + qs.pop), qs.flash > 0.3 ? (qs.good ? S.gain : S.perte) : S.escouade, 1, 60, 74);
   }
   let squadRun = 0;
+  const teinteL = [0, 0, 0],
+    LUMS = [BLEU, lin('#8fd8ff'), lin('#ffd98a'), lin('#ff5a52')]; // 1 porte bleue, 2 dorée, 3 rouge
 
   let tEnnemi = 0; // horloge d'animation des ennemis : ralentit avec eux
   function dessineEnnemis(sim, dt, z0, z1) {
@@ -1194,7 +1209,8 @@ export function createRenderer(canvas, opts = {}) {
         def = ENEMIES[e.type],
         fr = e.frozen > 0 ? 1 : 0,
         v = Math.hypot(e.x - e.px, e.z - e.pz) * 60,
-        sc = (e.r && def ? e.r / def.r : 1) * (1 + (h - 0.5) * 0.08);
+        vt = min(1, (e.vt = (e.vt || 0) + dt * 3.2)), // un ennemi qui apparaît sous les yeux du joueur grandit au lieu de surgir
+        sc = (e.r && def ? e.r / def.r : 1) * (1 + (h - 0.5) * 0.08) * (1 - (1 - vt) * (1 - vt) * 0.85);
       let run = fr ? 0 : clamp(v / 2.2, 0, 1),
         gest = 0,
         y = e.y || 0,
@@ -1228,12 +1244,12 @@ export function createRenderer(canvas, opts = {}) {
         TEINTE[e.type] || ROUGE,
         fl,
         fr || (e.slowT > 0 ? 0.35 : 0),
-        e.ghost ? 0.62 : 0,
+        e.ghost ? 0.62 : e.passe ? 0.5 : 0, // dépassé : il s'efface, il ne compte plus
         e.burnT > 0 ? 0.8 : 0,
       );
       if (!ombres || loin) fx.decal(D.OMBRE, x + 0.08, z + 0.05, e.r * 2.5, e.r * 2.2, 0, E.noir, y > 0 ? 0.5 : 0.7);
       else if (y > 0) fx.decal(D.OMBRE, x, z, e.r * 2.2, e.r * 2, 0, E.noir, 0.35);
-      if (e.elite) {
+      if (e.elite && !e.passe) {
         if (e.type === 'gobelin') {
           fx.sprite(x, 0.7, z, 2.6, T.LUEUR, E.or, 0.35, true);
           if (Math.random() < dt * 9)
@@ -1302,10 +1318,16 @@ export function createRenderer(canvas, opts = {}) {
     if (e.shield > 0) fx.dome(1, x, 0, z, r * 1.7, (e.h || 3) * 1.15, r * 1.7, E.cyan, 0.9, e.hit || 0);
   }
 
+  // la horde poursuivante se dessine plus près qu'elle n'est, pour rester visible en bas de l'écran
+  const zHorde = (sim, z, qz) => {
+    const dos = qz - sim.squad.halfL - 0.5;
+    return z < dos ? dos - (dos - z) * 0.45 : z;
+  };
   function dessineChaser(sim, dt) {
     const c = sim.chaser;
     if (!c) return;
-    const z0 = c.pz + (c.z - c.pz) * A,
+    const q = sim.squad,
+      z0 = zHorde(sim, c.pz + (c.z - c.pz) * A, q.pz + (q.z - q.pz) * A),
       w = sim.width - 0.3,
       per = max(4, floor(w / 0.6)),
       n = min(400, max(c.n, 1));
@@ -1349,26 +1371,75 @@ export function createRenderer(canvas, opts = {}) {
     lab.num(0, 2.2, zn, c.n, 0, 1.7 * (1 + 0.04 * sin(time * 9)), S.rouge, 1, 60, 64);
   }
 
+  const amas = Array.from({ length: 24 }, () => ({ id: 0, x: 0, z: 0, n: 0, r: 0, gris: false }));
   function dessineGroupes(sim, z0, z1) {
+    let na = 0;
     for (const g of sim.groups.values()) {
       if (g.label === false || !(g.n >= 0.5) || g.z < z0 || g.z > z1 || (g.x === 0 && g.z === 0)) continue;
       /* (0,0) : centre pas encore calculé par la sim */ const gris = g.color === 'gris',
         r = min(2.6, 0.36 * sqrt(max(1, gris ? min(40, g.n) : g.n))),
-        far = clamp((g.z - z0) / 60, 0, 1),
         gx = g.px === undefined ? g.x : g.px + (g.x - g.px) * A,
         gz = g.pz === undefined ? g.z : g.pz + (g.z - g.pz) * A;
+      // deux masses qui se touchent n'ont qu'un nombre, sinon ils se chevauchent
+      let m = null;
+      for (let i = 0; i < na && !m; i++) {
+        const a = amas[i],
+          lie = g.avec === a.id; // deux groupes déjà réunis se séparent un peu plus loin : le nombre ne clignote pas
+        if (a.gris === gris && abs(a.x - gx) < (lie ? 3.6 : 2.6) && abs(a.z + a.r * 0.75 - gz - r * 0.75) < (lie ? 4.4 : 3.2)) m = a;
+      }
+      if (!m) {
+        if (na >= amas.length) continue;
+        m = amas[na++];
+        m.id = g.id;
+        g.avec = 0;
+        m.x = gx;
+        m.z = gz;
+        m.n = g.n;
+        m.r = r;
+        m.gris = gris;
+        continue;
+      }
+      g.avec = m.id;
+      const t = m.n + g.n,
+        k = g.n / t;
+      m.x += (gx - m.x) * k;
+      if (gz + r * 0.75 > m.z + m.r * 0.75) {
+        m.z = gz;
+        m.r = r;
+      }
+      m.n = t;
+    }
+    for (let i = 0; i < na; i++) {
+      const g = amas[i],
+        far = clamp((g.z - z0) / 60, 0, 1);
+      let cache = 0; // une horde qui franchit une porte laisse lire la valeur de la porte
+      for (const p of sim.gates) if (!p.dead && abs(p.x - g.x) < p.w / 2 + 1.2) cache = max(cache, 1 - smooth(1.4, 2.6, abs(p.z - g.z - g.r * 0.75)));
       lab.num(
-        gx,
+        g.x,
         1.75,
-        gz + r * 0.75,
-        g.n,
-        gris ? PLUS : 0,
-        (gris ? 1.15 : 1.1 + min(0.55, g.n / 220)) * (1 + far * 0.25),
-        gris ? S.gris : S.rouge,
-        1,
+        g.z + g.r * 0.75,
+        max(1, round(g.n)),
+        g.gris ? PLUS : 0,
+        (g.gris ? 1.15 : 1.1 + min(0.55, g.n / 220)) * (1 + far * 0.25),
+        g.gris ? S.gris : S.rouge,
+        1 - 0.8 * cache,
         1.4,
         60,
       );
+    }
+    // arène : une flèche rouge au bord de l'escouade pour chaque horde encore hors de l'écran
+    if (sim.free) {
+      const q = sim.squad;
+      for (const g of sim.groups.values()) {
+        if (g.color === 'gris' || !(g.n >= 0.5) || (g.x === 0 && g.z === 0)) continue;
+        _v.set(g.x, 0.6, -g.z).project(camera);
+        if (abs(_v.x) < 0.96 && _v.y > -0.72 && _v.y < 0.94) continue;
+        const dx = g.x - q.x,
+          dz = g.z - q.z,
+          d = Math.hypot(dx, dz) || 1,
+          R = max(q.halfW, q.halfL) + 1.7 + 0.18 * sin(time * 8);
+        fx.sprite(q.x + (dx / d) * R, 0.5, q.z + (dz / d) * R, 1.25, T.CHEVRON, E.rouge, 0.95 * clamp((26 - d) / 8, 0.35, 1), false, -atan2(dx, dz * 0.78));
+      }
     }
     const N = sim.neutrals;
     for (let i = 0; i < N.length; i++) {
@@ -1401,39 +1472,93 @@ export function createRenderer(canvas, opts = {}) {
       const z = g.pz === undefined ? g.z : g.pz + (g.z - g.pz) * A;
       if (z < z0 - 1 || z > z1) continue;
       const hit = clamp(g.hit || 0, 0, 1),
-        x = g.px + (g.x - g.px) * A + sin(time * 70) * hit * 0.05,
-        w = g.w,
+        x = g.px + (g.x - g.px) * A,
+        w = g.w;
+      // la porte dans l'axe de l'escouade s'avance, l'autre s'efface un peu : le choix se lit avant d'y être
+      const q = sim.squad,
+        pres = sim.free ? 0 : 1 - smooth(9, 15, z - q.z - q.halfL),
+        axe = abs(q.x - g.x) <= w / 2 + (g.pair ? 0.16 : 0) ? 1 : -1;
+      g.vs = damp(g.vs || 0, pres * axe, 10, dtImage);
+      const pl = max(0, g.vs),
+        mo = max(0, -g.vs),
         neg = g.op === '-' || g.op === '/';
       const c = g.hidden ? PORTES.cache : g.op === 'buff' ? PORTES.buff : neg ? PORTES.mauvais : PORTES.bon,
-        h = 1.75 + hit * 0.08,
+        ap = sim.free ? clamp(min(g.t / 0.25, g.ttl ? (g.ttl - g.t) / 0.3 : 1), 0, 1) : 1, // arène : la porte pousse, puis se retire
+        h = (1.75 + pl * 0.16 + hit * 0.05) * ap,
+        hp = (1 + pl * 0.09) * ap,
         po = P('poteau');
-      putP(po, x - w / 2 + 0.08, 0, z, 1, 1, 1, 0, 0, 0, BLANC, hit * 0.4);
-      putP(po, x + w / 2 - 0.08, 0, z, 1, 1, 1, 0, 0, 0, BLANC, hit * 0.4);
-      fx.panel(0, x, 0.1, z, w - 0.3, h, c, 1, hit, g.cost ? g.grow || 0 : 0, g.id * 0.37, g.hidden ? 1 : 0);
-      fx.decal(D.HALO, x, z - 0.2, w * 1.35, 3.2, 0, c, 0.3 + hit * 0.3);
-      const st = g.hidden ? S.porteV : g.op === 'buff' ? S.porteOr : neg ? S.porteR : S.porte,
-        pop = 1 + hit * 0.14;
-      if (g.hidden) lab.text(x, 1.05, z, '?', 1.55 * pop, st, 1, 0.5, 90);
-      else if (g.op === 'buff') {
-        const t = BUFFS[g.buff] || ['Bonus', ''];
-        lab.text(x, 1.47, z, t[0], min(0.86, (w - 0.5) / (t[0].length * 0.52)) * pop, st, 1, 0.5, 54);
-        lab.text(x, 0.5, z, t[1], 0.72 * pop, st, 1, 0.5, 44);
-      } else {
-        const v = g.val,
-          len = 1 + (v >= 1000 ? 4 : v >= 100 ? 3 : v >= 10 ? 2 : 1);
-        lab.num(
-          x,
-          1.02,
-          z,
-          v,
-          g.op === '+' ? PLUS : g.op === 'x' ? FOIS : g.op === '-' ? MOINS : DIVISE,
-          min(1.62, (w - 0.35) / (len * 0.56)) * pop,
-          st,
-          1,
-          0.5,
-          96,
-        );
+      putP(po, x - w / 2 + 0.08, 0, z, 1, hp, 1, 0, 0, 0, BLANC, hit * 0.25);
+      putP(po, x + w / 2 - 0.08, 0, z, 1, hp, 1, 0, 0, 0, BLANC, hit * 0.25);
+      fx.panel(0, x, 0.1, z, w - 0.3, h, c, (1 - mo * 0.35) * ap, hit * 0.45 + pl * 0.14, g.cost ? g.grow || 0 : 0, g.id * 0.37, g.hidden ? 1 : 0);
+      fx.decal(D.HALO, x, z - 0.2, w * 1.35, 3.2, 0, c, (0.24 + pl * 0.3 + hit * 0.1) * ap);
+      etiquette(sim, g, x, z, 1 + hit * 0.08 + pl * 0.08 - mo * 0.08, ap, 1);
+    }
+  }
+  // valeur écrite sur une porte : le nombre affiché est celui que l'escouade recevra vraiment (héros et reliques compris)
+  function etiquette(sim, g, x, z, pop, al, ky) {
+    if (!g || al < 0.02) return;
+    const w = g.w,
+      st = g.hidden ? S.porteV : g.op === 'buff' ? S.porteOr : g.op === '-' || g.op === '/' ? S.porteR : S.porte;
+    if (g.hidden) lab.text(x, 1.05 * ky, z, '?', 1.55 * pop, st, al, 0.5, 90);
+    else if (g.op === 'buff') {
+      const t = BUFFS[g.buff] || ['Bonus', ''];
+      lab.text(x, 1.47 * ky, z, t[0], min(0.86, (w - 0.5) / (t[0].length * 0.52)) * pop, st, al, 0.5, 54);
+      lab.text(x, 0.5 * ky, z, t[1], 0.72 * pop, st, al, 0.5, 44);
+    } else {
+      const v = g.op === '+' ? round(g.val * sim.S.gatePlus) * (sim.S.twin ? 2 : 1) : g.val,
+        len = 1 + (v >= 1000 ? 4 : v >= 100 ? 3 : v >= 10 ? 2 : 1);
+      lab.num(x, 1.02 * ky, z, v, g.op === '+' ? PLUS : g.op === 'x' ? FOIS : g.op === '-' ? MOINS : DIVISE, min(1.62, (w - 0.35) / (len * 0.56)) * pop, st, al, 0.5, 96);
+    }
+  }
+
+  // Portes franchies ou refusées : la sim les a déjà oubliées, le rendu finit proprement leur mouvement.
+  const passages = [];
+  let dtImage = 0;
+  function ouvrirPassage(e) {
+    const st = e.op === 'buff' ? S.porteOr : e.good === false ? S.porteR : S.porte,
+      c = e.op === 'buff' ? PORTES.buff : e.good === false ? PORTES.mauvais : PORTES.bon;
+    for (const g of e.autres || [])
+      passages.push({ g, x: g.x, z: g.z, vz: g.vz || 0, w: g.w, t: 0, fin: 0, pris: false, c: g.op === 'buff' ? PORTES.buff : g.op === '-' || g.op === '/' ? PORTES.mauvais : PORTES.bon });
+    passages.push({ g: e.g, x: e.x, z: e.z, vz: (e.g && e.g.vz) || 0, w: e.g ? e.g.w : 3, t: 0, fin: -1, pris: true, c, st, e, vol: 0 });
+  }
+  function dessinePassages(sim, dt) {
+    const po = P('poteau');
+    for (let i = passages.length - 1; i >= 0; i--) {
+      const p = passages[i];
+      p.t += dt;
+      p.z += p.vz * dt * (sim.timeScale === undefined ? 1 : sim.timeScale);
+      if (p.pris && p.fin < 0 && (!sim.pass || sim.pass.g !== p.g || p.t > 1.7)) p.fin = 0;
+      if (p.fin >= 0) p.fin += dt / (p.pris ? 0.32 : 0.24);
+      const k = clamp(p.fin, 0, 1),
+        r = k * k * (3 - 2 * k), // la porte descend dans le sol, sans éclat
+        ec = p.pris ? Math.exp(-p.t * 7) : 0,
+        voile = p.pris ? 1 - 0.55 * smooth(0, 0.22, p.t) : 1;
+      if (k < 1) {
+        const h = (p.pris ? 1.91 : 1.75) * (1 - r),
+          y = -2.25 * r;
+        putP(po, p.x - p.w / 2 + 0.08, y, p.z, 1, 1, 1, 0, 0, 0, BLANC, ec * 0.4);
+        putP(po, p.x + p.w / 2 - 0.08, y, p.z, 1, 1, 1, 0, 0, 0, BLANC, ec * 0.4);
+        if (h > 0.05) fx.panel(0, p.x, 0.1, p.z, p.w - 0.3, h, p.c, voile * (1 - r) * (p.pris ? 1 : 0.65), ec * 0.8, 0, p.g ? p.g.id * 0.37 : 0, 0);
+        fx.decal(D.HALO, p.x, p.z - 0.1, p.w * (1.35 + ec * 0.5), 3.4 + ec * 2, 0, p.c, (p.pris ? 0.55 + ec * 0.4 : 0.3) * (1 - r));
+        if (!p.pris) etiquette(sim, p.g, p.x, p.z, 0.92, 0.65 * (1 - r), 1 - r); // la valeur refusée s'efface avec son panneau
       }
+      // la valeur de la porte rejoint le compteur : une seule information à suivre
+      if (p.pris && p.vol < 1) {
+        p.vol = min(1, p.t / 0.42);
+        const u = p.vol,
+          m = u * u * (3 - 2 * u) * 0.86, // s'éteint juste sous le compteur, sans le recouvrir
+          e = p.e,
+          x = p.x + (qs.x - p.x) * m,
+          y = 1.05 + (qs.y + 1.3 * qs.haut - 1.05) * m + sin(u * PI) * 0.3,
+          z = p.z + (qs.z + 1.4 * qs.haut - p.z) * m,
+          al = 1 - smooth(0.6, 0.92, u);
+        if (e.op === 'buff') {
+          const t = BUFFS[e.buff] || ['Bonus', ''];
+          lab.text(x, y + 0.45, z, t[0], 0.86 * (1 + 0.15 * sin(u * PI)), p.st, al, 62, 54);
+          lab.text(x, y - 0.5, z, t[1], 0.72 * (1 + 0.15 * sin(u * PI)), p.st, al, 62, 44);
+        } else if (al > 0.02) lab.num(x, y, z, e.op === '+' ? e.n : e.val, e.op === '+' ? PLUS : e.op === 'x' ? FOIS : e.op === '-' ? MOINS : DIVISE, 1.7 * (1 - 0.55 * m) * (1 + 0.12 * sin(min(1, u * 2.4) * PI)), p.st, al, 62, 96);
+      }
+      if (k >= 1 && (!p.pris || p.vol >= 1)) passages.splice(i, 1);
     }
   }
 
@@ -1723,7 +1848,7 @@ export function createRenderer(canvas, opts = {}) {
         (1 - k) * 0.12,
       );
       if (!ombres) fx.decal(D.OMBRE, 0, b.z, sim.width * 1.3, 2.6, 0, E.noir, 0.8);
-      lab.num(0, fin ? 2.1 : 1.35, b.z - 0.5, ceil(b.hp / (sim.level.hpBase || 1)), 0, 1.7 * (1 + hit * 0.08), S.bombe, 1, 1.2, 84);
+      lab.num(0, fin ? 3.9 : 3.4, b.z - 0.5, ceil(b.hp / (sim.level.hpBase || 1)), 0, 1.7 * (1 + hit * 0.08), S.bombe, 1, 1.2, 84);
       if (k < 0.5 && Math.random() < dt * 14)
         fx.part(rnd(sim.width / 2), 0.6 + Math.random() * 1.5, b.z - 0.4, 0, 1.4, 0, 0.6, 0.7, 1.3, T.FEU, E.blanc, 1, false, 0, 1, rnd(3), rnd(2));
     }
@@ -1940,7 +2065,7 @@ export function createRenderer(canvas, opts = {}) {
       switch (s.kind) {
         case 'cone': {
           const a = clamp(s.max ? 1 - s.life / s.max : Math.hypot(x - q.x, z - q.z) / 9, 0, 1),
-            sz = 0.28 + s.r * 0.9 + a * (0.6 + s.r * 1.6);
+            sz = 0.28 + s.r * 0.9 + a * (0.2 + s.r * 0.75);
           fx.sprite(x, y + a * 0.35, z, sz, T.FEU, E.blanc, min(1, 0.35 + a * 3), false, h * 6.28 + a * 2.5, 1.15, a * 0.82);
           if (a < 0.7) fx.sprite(x, y, z, sz * 1.7, T.LUEUR, p[0], 0.3 * (1 - a), true);
           if (P_(2.2))
@@ -2217,17 +2342,25 @@ export function createRenderer(canvas, opts = {}) {
           fx.part(e.x, 0.6, e.z, 0, 0, 0, 0.16, 1, 2, T.LUEUR, E.cyan, 0.8, true);
           break;
         case 'perte': {
-          const n = min(6, ceil(sqrt(e.n || 1))),
+          const L = e.pts && e.pts.length ? e.pts : [[e.x, e.z]];
+          if (e.cause === 'porte') {
+            // porte rouge : les soldats s'évaporent en la franchissant
+            for (let k = 0; k < min(6, L.length); k++) fx.part(L[k][0], 0.5, L[k][1], 0, 1.4, 0, 0.38, 0.55, 0.15, T.LUEUR, E.rouge, 0.9, true);
+            break;
+          }
+          const n = min(7, L.length),
             b = get(soldatsLot, 'nu', mkSoldat),
             dz = q.turned ? 1 : -1;
-          for (let k = 0; k < n; k++)
-            cadavre(b, e.x + rnd(0.5), 0.2, e.z + rnd(0.5), rnd(3.4), 4 + Math.random() * 3.5, dz * (1.5 + Math.random() * 3), 1, BLEU);
-          for (let k = 0; k < 5; k++) fx.debris(e.x + rnd(0.4), 0.5, e.z + rnd(0.4), rnd(4), 2 + Math.random() * 4, rnd(4), 0.12, 1.1, E.azur);
-          fx.part(e.x, 0.6, e.z, 0, 0, 0, 0.14, 1.2, 2, T.LUEUR, E.rouge, 0.9, true);
+          for (let k = 0; k < n; k++) {
+            const p = L[floor((k * L.length) / n)];
+            cadavre(b, p[0], 0.2, p[1], rnd(2.6), 3 + Math.random() * 2.6, dz * (1.2 + Math.random() * 2.4), 1, BLEU);
+            if (k < 4) fx.debris(p[0], 0.5, p[1], rnd(3), 2 + Math.random() * 3, rnd(3), 0.11, 1.1, E.azur);
+          }
+          fx.part(L[0][0], 0.6, L[0][1], 0, 0, 0, 0.14, 0.9, 1.5, T.LUEUR, E.rouge, 0.8, true);
           qs.loss += e.n || 1;
           qs.lx = e.x;
           qs.lz = e.z;
-          secouer(clamp(0.12 + ((e.n || 1) / max(12, q.count)) * 1.3, 0, 0.7));
+          secouer(clamp(0.05 + ((e.n || 1) / max(12, q.count)) * 1.5, 0, 0.6));
           domeHit = 1;
           break;
         }
@@ -2238,60 +2371,22 @@ export function createRenderer(canvas, opts = {}) {
             fx.part(e.x, 0.8, e.z, 0, 2, 0, 0.5, 0.5, 0.3, T.CHEVRON, E.cyan, 1, true);
             break;
           }
-          lab.note(q.x, 4.0, q.z + q.halfL + 1.7, n, PLUS, null, 1.15 + min(0.6, n / 90), S.gain, 1.2, true);
-          fx.ring(q.x, q.z, 1.5, q.halfW * 2 + 3.4, E.bleu, 0.75, 0.5);
-          for (let k = 0; k < min(16, 5 + n / 3); k++)
-            fx.part(
-              q.x + rnd(q.halfW + 0.4),
-              0.2 + Math.random(),
-              q.z + rnd(q.halfL + 0.4),
-              0,
-              2.4 + Math.random() * 2,
-              0,
-              0.6 + Math.random() * 0.4,
-              0.34,
-              0.12,
-              k % 3 ? T.SCINTILLE : T.CHEVRON,
-              k % 3 ? E.blanc : E.cyan,
-              1,
-              true,
-              0,
-              0.6,
-              0,
-              0,
-              0,
-              Math.random() * 0.2,
-            );
+          if (n < 3) break; // conversions à l'unité : le compteur suffit
+          lab.note(q.x, 3.7, q.z + q.halfL + 1.7, n, PLUS, null, 1.05 + min(0.4, n / 120), S.gain, 0.85, true);
+          fx.ring(q.x, q.z, 1.5, q.halfW * 2 + 2.4, E.bleu, 0.5, 0.4);
           break;
         }
-        case 'porte': {
-          const c = e.op === 'buff' ? PORTES.buff : e.good === false ? PORTES.mauvais : PORTES.bon,
-            w = 1.9;
-          for (let k = 0; k < 20 * fx.budget; k++)
-            fx.debris(
-              e.x + rnd(w),
-              0.2 + Math.random() * 1.6,
-              e.z,
-              rnd(3.5),
-              2 + Math.random() * 5,
-              2 + Math.random() * 5,
-              0.09 + Math.random() * 0.13,
-              1.4 + Math.random(),
-              c,
-              0.75,
-              0.9,
-            );
-          fx.part(e.x, 1, e.z, 0, 0, 0, 0.2, 3.5, 5.5, T.LUEUR, c, 1, true);
-          fx.ring(e.x, e.z, 1.5, 8, c, 1, 0.5);
-          fx.sparks(e.x, 1, e.z, 14, E.blanc, 8, 0.16);
-          if (e.op === 'buff') lab.note(q.x, 3, q.z + q.halfL + 1.4, 0, 0, (BUFFS[e.buff] || ['Bonus'])[0], 1.05, S.porteOr, 1.3, true);
-          cam.punch = e.good === false ? -0.6 : 1;
-          secouer(e.good === false ? 0.4 : 0.16);
+        case 'porte':
+          ouvrirPassage(e);
+          if (e.good === false) secouer(0.16);
           break;
-        }
+        case 'passe':
+          // un reflet au sol par rang qui franchit la porte
+          if (Math.random() < 0.6 * fx.budget)
+            fx.part(e.x + rnd(0.5), 0.25, e.z + 0.2, 0, 1.6, 0, 0.42, 0.2, 0.05, T.LUEUR, e.ton === 2 ? E.orV : e.ton === 3 ? E.rouge : E.cyan, 0.85, true);
+          break;
         case 'portegrandit':
-          fx.part(e.x, 1.1, e.z - 0.1, 0, 1.2, 0, 0.4, 0.7, 1.0, T.CHEVRON, E.blanc, 1, true);
-          fx.sparks(e.x, 1.1, e.z - 0.1, 5, E.cyan, 5, 0.13);
+          fx.part(e.x, 1.5, e.z - 0.1, 0, 1.1, 0, 0.34, 0.55, 0.7, T.CHEVRON, E.blanc, 0.85, true);
           break;
         case 'barilcasse':
           fx.wood(e.x, 0.9, e.z, 0.85);
@@ -2302,8 +2397,7 @@ export function createRenderer(canvas, opts = {}) {
           }
           break;
         case 'arme': {
-          const c = CWEAPON[e.id] || E.or,
-            w = WEAPONS[e.id];
+          const c = CWEAPON[e.id] || E.or;
           fx.ring(q.x, q.z, 1.5, q.halfW * 2 + 7, c, 1, 0.55);
           for (let k = 0; k < 14; k++)
             fx.part(
@@ -2327,8 +2421,6 @@ export function createRenderer(canvas, opts = {}) {
               0,
               Math.random() * 0.2,
             );
-          if (w) lab.note(q.x, 3.4, q.z + q.halfL + 1.6, 0, 0, w.nom, 0.95, S.porteOr, 1.5, true);
-          cam.punch = 0.8;
           break;
         }
         case 'swap':
@@ -2403,6 +2495,10 @@ export function createRenderer(canvas, opts = {}) {
           break;
         } // éclairs de mêlée entre les deux masses
         case 'bouclierbrise':
+          if (e.ennemi) {
+            fx.shards(e.x, 0.8, e.z, 4, E.cyan, 0.5);
+            break;
+          }
           fx.shards(e.x, 0.8, e.z, 16, E.cyan, 0.8);
           fx.ring(e.x, e.z, 1.5, 7, E.cyan, 1, 0.45);
           secouer(0.3);
@@ -2439,9 +2535,11 @@ export function createRenderer(canvas, opts = {}) {
     }
     // cumuls : une seule note toutes les ~0,3 s plutôt qu'une pluie de petits nombres
     if (qs.loss > 0 && (qs.lossT -= dt) <= 0) {
-      lab.note(qs.lx, 1.9, qs.lz, qs.loss, MOINS, null, 0.95 + min(0.6, qs.loss / 40), S.perte, 0.9);
+      const ec = qs.lx - qs.x,
+        mi = 1.2 + 0.45 * String(q.count).length; // jamais sur le compteur : la perte s'écrit à côté
+      lab.note(abs(qs.lz - qs.z) < 2.6 && abs(ec) < mi ? qs.x + (ec < 0 ? -mi : mi) : qs.lx, 1.9, qs.lz, qs.loss, MOINS, null, 0.9 + min(0.5, qs.loss / 50), S.perte, 0.7);
       qs.loss = 0;
-      qs.lossT = 0.32;
+      qs.lossT = 0.65;
     } else if (qs.loss <= 0) qs.lossT = 0;
     if (qs.gold > 0 && (qs.goldT -= dt) <= 0) {
       if (qs.gold >= 5) lab.note(qs.gx, 1.6, qs.gz, qs.gold, PLUS, null, 0.62, S.or, 0.8);
@@ -2528,9 +2626,8 @@ export function createRenderer(canvas, opts = {}) {
     const q = sim.squad,
       H_ = HEROES[q.heroId],
       c = H_ ? rgb(H_.color) : E.or;
-    fx.ring(e.x, e.z, 2, 24, c, 1, 0.8);
-    fx.ring(e.x, e.z, 2, 15, E.blanc, 0.8, 0.5, 0.08);
-    fx.part(e.x, 1, e.z, 0, 0, 0, 0.3, 6, 11, T.LUEUR, c, 1, true);
+    fx.ring(e.x, e.z, 2, 18, c, 0.6, 0.7);
+    fx.part(e.x, 1, e.z, 0, 0, 0, 0.24, 4, 7, T.LUEUR, c, 0.7, true);
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * 6.28;
       fx.part(e.x + sin(a) * 1.5, 0.4, e.z + cos(a) * 1.5, sin(a) * 9, 3, cos(a) * 9, 0.6, 0.3, 0.1, T.TRAIT, c, 1, true, 3, 1.4, 0, 0, 0.08);
@@ -2558,8 +2655,8 @@ export function createRenderer(canvas, opts = {}) {
           0,
           Math.random() * 1.4,
         );
-    secouer(0.7);
-    cam.punch = 1.4;
+    secouer(0.4);
+    cam.punch = 0.9;
   }
 
   // ====================================================================== image de jeu
@@ -2605,6 +2702,7 @@ export function createRenderer(canvas, opts = {}) {
     dessinePieges(sim, z0V, z1V, dt);
     dessineZones(sim, dt);
     dessineOuvrages(sim, z0V, z1V, dt);
+    dtImage = dt;
     dessinePortes(sim, z0V, z1V);
     dessineBarils(sim, z0V, z1V, dt);
     dessineGroupes(sim, z0V, z1V);
@@ -2612,6 +2710,7 @@ export function createRenderer(canvas, opts = {}) {
     dessineEnnemis(sim, dt, z0V, z1V);
     dessineEscouade(sim, dt);
     evenements(sim, dt);
+    dessinePassages(sim, dt);
     dessineTirs(sim, dt);
     dessineCadavres(dt);
     fin(dt);

@@ -11,7 +11,7 @@ const anneau = html`<span class="an"><span class="an-d"><i></i></span><span clas
 const bouton = (k, nom) => html`<button class="hb hb-${k}" data-h="${k}" aria-label="${nom}"><span class="hb-halo"></span><span class="hb-rond">${anneau}<span class="hb-ic"></span><b class="hb-n"></b></span><small>${nom}</small></button>`;
 
 export function creerHud(el, ui) {
-  let S = null, N = null, R = null, ne = 0, nForme = 0; // sim, noeuds, valeurs déjà affichées
+  let S = null, N = null, R = null, ne = 0, nForme = 0, tHorde = -1e9; // sim, noeuds, valeurs déjà affichées
   let tampon = 0, comboMax = 1, msgAnim = null, msgPrio = 0, introT = 0, etape = 0;
 
   function construire(sim) {
@@ -53,7 +53,7 @@ export function creerHud(el, ui) {
   // Grand message central ; une annonce importante n'est pas remplacée par une mineure.
   function annonce(t, sous = '', { cls = '', ms = 1100, prio = 1 } = {}) {
     if (!N || (msgAnim && msgPrio > prio)) return;
-    msgAnim?.cancel(); msgPrio = prio; N.msg.className = 'h-msg ' + cls; N.msgT.textContent = t; N.msgS.textContent = sous;
+    msgAnim?.cancel(); msgPrio = prio; N.msg.className = 'h-msg ' + cls; N.msgT.textContent = t.replace(/ ([!?:])/g, '\u00a0$1'); N.msgS.textContent = sous;
     msgAnim = N.msg.animate(ui.reduit() ? [{ opacity: 1 }, { opacity: 1, offset: 0.95 }, { opacity: 0 }]
       : [{ opacity: 0, transform: 'scale(1.7)' }, { opacity: 1, transform: 'scale(.94)', offset: 0.12 }, { opacity: 1, transform: 'scale(1)', offset: 0.18 }, { opacity: 1, transform: 'scale(1)', offset: 0.82 }, { opacity: 0, transform: 'scale(1.06) translateY(-14px)' }], { duration: ms, easing: 'ease-out' });
     const a = msgAnim; a.onfinish = () => { if (msgAnim === a) { msgAnim = null; msgPrio = 0; } };
@@ -70,8 +70,8 @@ export function creerHud(el, ui) {
     if (etape < 0) return; introT += dt;
     if (etape === 0 && introT > 1.6) { etape = 1; vu('aide', N.aide, true); txt('aideT', N.aideT, AIDES[0]); cl('aideG', N.aide, 'glisse', true); }
     else if (etape === 1 && introT > 6) { etape = 2; txt('aideT', N.aideT, AIDES[1]); cl('aideG', N.aide, 'glisse', false); }
-    else if (etape === 2 && introT > 10.5) { etape = 3; txt('aideT', N.aideT, AIDES[2]); }
-    else if (etape === 3 && introT > 14) { etape = -1; vu('aide', N.aide, false); }
+    else if (etape === 2 && introT > 10.5 && !(sim.power?.cd > 0)) { etape = 3; txt('aideT', N.aideT, AIDES[2]); }
+    else if (etape >= 2 && (introT > 14 || etape === 3 && sim.power?.cd > 0)) { etape = -1; vu('aide', N.aide, false); }
   }
 
   function show(sim) {
@@ -108,16 +108,16 @@ export function creerHud(el, ui) {
     const u = sim.ult; if (u) { tour('uA', N.ult, u.active > 0 ? 1 : (u.charge || 0) / 100); cl('uR', N.ult.b, 'pret', u.charge >= 100 && !(u.active > 0)); cl('uE', N.ult.b, 'actif', u.active > 0); txt('uN', N.ult.n, u.charge >= 100 || u.active > 0 ? '' : Math.floor((u.charge || 0) / 5) * 5 + '\u00a0%'); }
     // vignette rouge des pertes
     if (tampon > 0) tampon = Math.max(0, tampon - dt * 1.7);
-    const v = Math.ceil(tampon * 14) / 14; if (R.hv !== v) { R.hv = v; N.hv.style.opacity = v * 0.62; N.hv.style.visibility = v ? 'visible' : 'hidden'; }
+    const v = Math.ceil(tampon * 14) / 14; if (R.hv !== v) { R.hv = v; N.hv.style.opacity = v * 0.5; N.hv.style.visibility = v ? 'visible' : 'hidden'; }
     if (sim.phase === 'run') aide(sim, dt);
   }
 
   function onEvents(events, sim) {
     if (!N) return;
     for (const ev of events) switch (ev.e) {
-      case 'perte': tampon = Math.min(1, tampon + 0.22 + 1.6 * (ev.n || 1) / Math.max(12, sim.squad?.count || 12)); break;
+      case 'perte': if (ev.cause !== 'porte') tampon = Math.min(1, tampon + 0.12 + 1.5 * (ev.n || 1) / Math.max(12, sim.squad?.count || 12)); break;
       case 'or': { const t = performance.now(); if (!(t - R.orT < 140)) { R.orT = t; pop(N.orIc); } break; }
-      case 'porte': if (ev.op === 'x' && ev.good !== false) annonce('×' + ev.val, '', { cls: 'bleu', ms: 800 }); break;
+      case 'chasse': if (ev.gap > 1 && performance.now() - tHorde > 9000) { tHorde = performance.now(); annonce('La horde vous rattrape !', 'Évitez ce qui ralentit, tirez les barils rouges', { cls: 'rouge petit', ms: 2400, prio: 2 }); } break;
       case 'arme': { const w = WEAPONS[ev.id]; if (w) note('arme:' + ev.id, w.nom, ev.lvl ? `Niveau ${ev.lvl}` : ''); pop(N.arme.rond); break; }
       case 'relique': { const r = RELICS.find((x) => x.id === ev.id); note(r ? 'relique:' + ev.id : 'reliques', r ? r.nom : 'Relique', 'Relique trouvée'); break; }
       case 'swap': pop(N.arme.rond, 1.14); break;
@@ -129,9 +129,10 @@ export function creerHud(el, ui) {
       case 'bossarrive': annonce(ev.nom || BOSSES[ev.id]?.nom || 'Boss', BOSSES[ev.id]?.tip || '', { cls: 'rouge', ms: 2400, prio: 3 }); break;
       case 'bossphase': annonce(ev.n >= 3 ? 'Il enrage !' : 'Phase ' + ev.n, '', { cls: 'rouge', prio: 2 }); break;
       case 'bossmort': annonce('Boss vaincu !', '', { cls: 'or', ms: 1600, prio: 3 }); break;
+      case 'embuscade': annonce('Embuscade !', 'Meutes sur les flancs', { cls: 'rouge', ms: 1500, prio: 2 }); break;
       case 'volteface': annonce('Volte-face !', 'La horde arrive, tenez bon', { cls: 'rouge', ms: 1600, prio: 3 }); break;
-      case 'combo': if (ev.n >= 50) annonce(`Série de ${ev.n} !`, '', { cls: 'or', ms: 900 }); break;
-      case 'bouclierbrise': annonce('Bouclier brisé', '', { cls: 'petit', ms: 700 }); break;
+      case 'combo': if (ev.n >= 200) annonce(`Série de ${ev.n} !`, '', { cls: 'or', ms: 900 }); break;
+      case 'bouclierbrise': if (!ev.ennemi) annonce('Bouclier brisé', '', { cls: 'petit', ms: 700 }); break;
       case 'barricade': annonce('Brèche ouverte !', '', { cls: 'or' }); break;
       case 'reveil': if (ev.n) annonce('+' + ev.n, 'morts relevés', { cls: 'vert' }); break;
       default:

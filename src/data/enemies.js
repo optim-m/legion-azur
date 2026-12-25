@@ -4,7 +4,7 @@
 export const ENEMIES = {
   fantassin: { nom: 'Fantassin', fam: 'leger', hp: 1.0, bite: 1, spd: 3.0, r: 0.34, ai: 'horde', gold: 1, h: 0.95, desc: 'La base de la horde rouge.' },
   rat:       { nom: 'Rat de guerre', fam: 'nuee', hp: 0.42, bite: 1, spd: 6.4, r: 0.26, ai: 'rush', gold: 1, h: 0.45, desc: 'Fonce dès qu’il vous voit, en meute.' },
-  loup:      { nom: 'Loup', fam: 'nuee', hp: 1.3, bite: 1, spd: 7.6, r: 0.36, ai: 'serpent', gold: 2, h: 0.7, desc: 'Zigzague et prend l’escouade de flanc.' },
+  loup:      { nom: 'Loup', fam: 'nuee', hp: 1.3, bite: 1, spd: 7.6, r: 0.36, ai: 'serpent', gold: 2, h: 0.7, desc: 'Zigzague et change de couloir jusqu’au contact.' },
   brute:     { nom: 'Brute', fam: 'leger', hp: 14, bite: 5, spd: 2.5, r: 0.68, ai: 'horde', gold: 8, h: 1.9, elite: 1, desc: 'Encaisse et écrase 5 soldats.' },
   bouclier:  { nom: 'Porte-bouclier', fam: 'bouclier', hp: 2.4, bite: 1, spd: 2.6, r: 0.42, ai: 'horde', gold: 2, h: 1.0, shield: 5, desc: 'Bouclier frontal. Explosifs et tirs plongeants passent outre.' },
   chevalier: { nom: 'Chevalier', fam: 'blinde', hp: 6, bite: 2, spd: 2.8, r: 0.46, ai: 'horde', gold: 4, h: 1.15, desc: 'Armure lourde : perçant, acide ou foudre.' },
