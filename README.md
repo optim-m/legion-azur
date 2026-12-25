@@ -6,7 +6,7 @@ Jeu de bataille 3D pour iPhone, en français, jouable dans Safari. Une escouade 
 
 ## Jouer depuis GitHub Pages
 
-1. Dans le dépôt : **Settings**, **Pages**, source **Deploy from a branch**, branche `main`, dossier `/docs`.
+1. Dans le dépôt : **Settings**, **Pages**, source **Deploy from a branch**, branche `main`, dossier `/ (root)` ou `/docs` : le jeu est aux deux endroits.
 2. Ouvrir <https://optim-m.github.io/legion-azur/> dans Safari sur l'iPhone, puis **Partager**, **Sur l'écran d'accueil** : le jeu s'ouvre en plein écran et marche hors ligne.
 
 Avec un compte GitHub gratuit, Pages demande un dépôt public.
@@ -18,7 +18,7 @@ npm ci
 npm run build
 ```
 
-`npm run build` écrit `docs/` (GitHub Pages) et `dist/artifact/index.html` (une seule page autonome).
+`npm run build` écrit `docs/` et sa copie à la racine (GitHub Pages), et `dist/artifact/index.html` (une seule page autonome).
 
 | Dossier | Contenu |
 | --- | --- |

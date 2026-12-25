@@ -1,0 +1,5 @@
+// Hors ligne : la page est mise en cache, la version la plus récente est prise dès que le réseau répond.
+const C='legion-965ec9d03b';
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.add('./').then(()=>Promise.allSettled(['manifest.webmanifest','icone-180.png','icone-192.png','icone-512.png'].map(u=>c.add(u))))).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('legion-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{const q=e.request;if(q.method!=='GET'||new URL(q.url).origin!==location.origin)return;const garde=()=>caches.match(q,{ignoreSearch:true}).then(m=>m||(q.mode==='navigate'?caches.match('./'):undefined));const net=fetch(q).then(r=>{if(r.ok){const k=r.clone();e.waitUntil(caches.open(C).then(c=>c.put(q,k)).catch(()=>{}))}return r});e.waitUntil(net.catch(()=>{}));e.respondWith(new Promise(ok=>{const t=setTimeout(()=>garde().then(m=>m&&ok(m)),2500);net.then(r=>{clearTimeout(t);ok(r)},()=>{clearTimeout(t);garde().then(m=>ok(m||Response.error()))})}))});
