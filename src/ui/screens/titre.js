@@ -1,6 +1,7 @@
 // Écran titre : logo dessiné, diorama 3D visible derrière, bouton Jouer.
 import { html, brut, ic, conseille } from '../util.js';
 import { WORLDS } from '../../data/worlds.js';
+import { VERSION } from '../../version.js';
 
 // Texte à trois couches : ombre portée franche, contour encre, liseré, puis remplissage en deux tons.
 const couches = (attr, txt, [fond, liser, encre]) => `<g font-family="'Lilita One',sans-serif" text-anchor="middle" stroke-linejoin="round"><g transform="translate(0 7)"><text ${attr} fill="#0a1030" stroke="#0a1030" stroke-width="${encre}">${txt}</text></g>
@@ -23,7 +24,7 @@ export default {
   racine: true, ouvert: true,
   rendre(ui) {
     const s = ui.save, id = conseille(s), [w, i] = id.split('-').map(Number), nom = WORLDS[w - 1].noms[i - 1], neuf = !s.s.stats.runs;
-    return html`<div class="titre-haut"><button class="btn-ic" data-a="aller" data-vers="reglages" aria-label="Réglages">${ic('reglages')}</button></div>
+    return html`<div class="titre-haut"><p class="version">v${VERSION}</p><button class="btn-ic" data-a="aller" data-vers="reglages" aria-label="Réglages">${ic('reglages')}</button></div>
       <h1 class="titre-logo">${brut(LOGO)}</h1>
       <div class="titre-bas"><button class="btn or geant" data-a="jouer" data-id="${id}" data-s="ok"><span>Jouer</span><small>${neuf ? 'Première bataille' : `${id}, ${nom}`}</small></button>
       <div class="titre-duo"><button class="btn bleu" data-a="aller" data-vers="carte">${ic('carte')}<span>Carte</span></button><button class="btn bleu" data-a="aller" data-vers="defis">${ic('defis')}<span>Défis</span></button></div></div>`;

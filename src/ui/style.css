@@ -1,7 +1,7 @@
 /* Légion Azur, interface. Matière : tôle laquée bleue, laiton, encre. Aplats et reliefs francs, pas de verre dépoli. */
 .la-ui{--encre:#141a33;--nuit:#0a1640;--fond:#12307f;--carte:#1d4bb3;--carte-h:#2f66dc;--creux:#0c2161;--azur:#1f6bff;--azur-c:#9cc6ff;--azur-f:#0b3fbf;
   --laiton:#f2b63c;--laiton-c:#ffe08f;--laiton-f:#a9690f;--carmin:#e3212f;--carmin-f:#8f0f1e;--pierre:#d8cdb8;--pierre-c:#f3ead8;--vert:#45c76a;--vert-f:#1f7d43;--doux:#c3d6ff;
-  --ht:env(safe-area-inset-top,0px);--bs:env(safe-area-inset-bottom,0px);--ga:env(safe-area-inset-left,0px);--dr:env(safe-area-inset-right,0px);
+  --ht:env(safe-area-inset-top,0px);--bs:max(0px,calc(env(safe-area-inset-bottom,0px) - var(--manque,0px)));--ga:env(safe-area-inset-left,0px);--dr:env(safe-area-inset-right,0px);
   --titre:'Lilita One','Rubik Variable',system-ui,sans-serif;
   position:fixed;inset:0;overflow:hidden;pointer-events:none;color:#fff;font:500 15px/1.35 'Rubik Variable',system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .la-ui *,.la-ui *::before,.la-ui *::after{box-sizing:border-box}
@@ -168,8 +168,9 @@
 
 /* --- titre */
 .ecran-titre{justify-content:space-between;align-items:center;background:linear-gradient(rgba(8,16,60,.55),rgba(8,16,60,0) 42%,rgba(8,16,60,0) 58%,rgba(8,16,60,.72))}
-.titre-haut{align-self:stretch;display:flex;justify-content:flex-end;padding:calc(var(--ht) + 10px) 12px 0}
-.titre-logo{width:min(86%,400px);margin:calc(-1*min(3vh,26px)) 0 auto!important}
+.titre-haut{align-self:stretch;display:flex;justify-content:space-between;padding:calc(var(--ht) + 10px) 12px 0}
+.version{font-size:13px;line-height:1;color:var(--doux);opacity:.85}.titre-haut .version{padding:7px 4px 0;text-shadow:0 1px 3px rgba(8,16,60,.9)}.pause .version{text-align:center}
+.titre-logo{pointer-events:none;width:min(86%,400px);margin:calc(-1*min(3vh,26px)) 0 auto!important}
 .logo{width:100%;display:block;overflow:visible}
 .entre .logo{animation:la-logo .5s cubic-bezier(.2,.9,.3,1.25)}
 @keyframes la-logo{from{opacity:0;transform:translateY(-40px) scale(1.12)}}

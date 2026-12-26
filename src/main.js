@@ -10,6 +10,7 @@ import { createRenderer } from './view/renderer.js';
 import { createUI } from './ui/ui.js';
 import { createAudio } from './audio/audio.js';
 import { clamp } from './sim/util.js';
+import { surveillerEcran } from './ecran.js';
 
 const st = document.createElement('style');
 st.textContent = `@font-face{font-family:'Lilita One';src:url(${lilita}) format('woff2');font-display:block}@font-face{font-family:'Rubik Variable';src:url(${rubik}) format('woff2');font-weight:300 900;font-display:swap}\n${css}`;
@@ -79,7 +80,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 let shownOffer = null;
 function frame(t) {
   requestAnimationFrame(frame); if (document.hidden) return; let dt = last ? Math.min(0.1, (t - last) / 1000) : STEP; last = t; if (Math.abs(dt - STEP) < 0.0015) dt = STEP; // Safari arrondit l'heure à la milliseconde
-  try { mode === 'jeu' && sim ? play(dt) : ui.opaque?.() || renderer.renderMenu(dt, menu); } catch (e) { fail(e); }
+  try { mode === 'jeu' && sim ? play(dt) : ui.opaque?.() || renderer.renderMenu(dt, menu); apresImage(t, mode + ui.current()); } catch (e) { fail(e); }
 }
 let errs = 0; function fail(e) { if (errs++ < 3) console.error(e); }
 function play(dt) {
@@ -98,11 +99,12 @@ function finish() {
 }
 
 // ---------------------------------------------------------------- démarrage
-function size() { const w = window.innerWidth, h = window.innerHeight; if (w && h) renderer.resize(w, h, Math.min(window.devicePixelRatio || 1, 2)); }
+let taille = ''; const size = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, d = Math.min(window.devicePixelRatio || 1, 2), c = [w, h, d].join(); if (w && h && c !== taille) { taille = c; renderer.resize(w, h, d); } };
+let apresImage = () => {};
 async function boot() {
   try { await Promise.race([Promise.all([document.fonts.load("40px 'Lilita One'"), document.fonts.load("16px 'Rubik Variable'")]), new Promise((r) => setTimeout(r, 2500))]); } catch { /* police de secours */ }
   try { renderer = createRenderer(canvas, { quality: save.s.settings.quality }); } catch (e) { console.error(e); splash.innerHTML = '<p>La 3D (WebGL) n’est pas disponible sur ce navigateur. Ouvrez le jeu dans Safari à jour.</p>'; return; }
-  size(); addEventListener('resize', size); window.visualViewport?.addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 250));
+  size(); addEventListener('resize', size); window.visualViewport?.addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 250)); apresImage = surveillerEcran(canvas, size);
   ui = createUI(root, app); if (window.__TEST__) window.__ui = ui; applySettings(); menu.world = +save.suggested().split('-')[0]; ui.show('titre', {}); audio.music('menu', { intensity: 0.5 }); requestAnimationFrame(frame); splash.classList.add('fini'); setTimeout(() => splash.remove(), 600);
   mirror();
 }

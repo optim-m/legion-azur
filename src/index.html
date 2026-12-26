@@ -11,6 +11,9 @@
 <!--PWA-->
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0a1540;color:#fff;overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+html,body{height:100dvh}
+/* Depuis l'icône de l'iPhone, iOS part d'un écran trop court de la hauteur de la barre d'état et ne le complète que si la page est plus haute que lui. Dans un onglet, 100vh dépasserait la partie visible. */
+@media (display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}}
 #jeu{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 #ui{position:fixed;inset:0;pointer-events:none}
 #chargement{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:#0a1540;font:700 17px system-ui,sans-serif;text-align:center;padding:24px;transition:opacity .5s;z-index:9}

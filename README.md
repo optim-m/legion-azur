@@ -28,9 +28,14 @@ npm run build
 | `src/view` | rendu 3D (three.js) |
 | `src/ui`, `src/audio` | écrans, commandes, musique et effets |
 | `src/meta` | progression, sauvegarde, récompenses |
+| `src/ecran.js`, `src/version.js` | plein écran depuis l'icône de l'iPhone, version affichée |
 | `tools` | robot joueur, films image par image (`film.mjs`), contrôle et réglage des niveaux |
 
 L'architecture détaillée est dans `CONTRACT.md`. Licences des composants : `docs/LICENCES.txt`.
+
+## Version
+
+Le numéro vient de `package.json` : l'augmenter avant `npm run build`. Il s'affiche sur l'écran titre, dans Réglages et dans Pause.
 
 ## Sauvegarde
 

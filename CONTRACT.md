@@ -180,3 +180,9 @@ export function buildWorld(level, quality) -> {
 - Cavaliers : un groupe charge dans une seule bande commune (`g.ch`), jamais un couloir par cavalier.
 - Portes : le choix se fait quand le premier rang touche la porte. Chaque soldat garde sa place `s.k` ; `s.lum` et `s.ton` donnent la lueur de passage. La valeur affichée sur une porte + est celle que l'escouade recevra (héros et reliques compris).
 - L'escouade n'occupe jamais plus de 70 % de la route (48 % en rangs serrés).
+
+## Plein écran et version (v1.2)
+- Depuis l'icône de l'iPhone, lancé téléphone droit, iOS donne un écran plus court que le vrai de la hauteur de la barre d'état (873 sur 932) ; rien ne peut être dessiné dans la bande, peinte avec le fond de `<html>`. La page doit être plus haute que cet écran pour qu'iOS le complète : règle `display-mode: standalone` de `src/index.html`, à ne pas remplacer par `100%`, `100dvh` ou des hauteurs sur `#jeu`. Mesures : https://github.com/LivingSparks10/ios-pwa-status-bar-gap
+- `src/ecran.js` : seconde tentative en pixels à 1,3 s, puis, si la bande reste, elle prend la couleur du bas de l'image et `--manque` réduit `--bs`. Sans effet hors de l'icône.
+- La taille du rendu suit `canvas.clientWidth/Height` à chaque `resize` : ne jamais figer une mesure prise au lancement.
+- `src/version.js` : `__VERSION__` et `__DATE__` posés par `build.mjs` ; « dev » dans les outils.
