@@ -41,7 +41,7 @@ export function createUI(root, app) {
     reduit: mouvementReduit,
     show, refresh, toast, feuille: ouvrirFeuille, fermerFeuille, confirmer, secouer, bondir,
     scene(p) { try { app.menuScene?.(p); } catch { /* diorama facultatif */ } },
-    sceneEquipe(world) { const e = app.save.s.equip; ui.scene({ world: world || +conseille(app.save).split('-')[0] || 1, heroId: e.hero, weaponId: e.weapons[0], count: app.save.stats().start }); },
+    sceneEquipe(world) { const e = app.save.s.equip; ui.scene({ world: world || +conseille(app.save).split('-')[0] || 1, heroId: e.hero, weaponId: e.weapons[0], count: Math.min(400, 40 + Math.round((app.save.s.stats.maxArmy || 0) / 4)) }); }, // la troupe des menus grandit avec votre plus grande armée
   };
   const hud = creerHud(elHud, ui);
 
@@ -131,6 +131,7 @@ export function createUI(root, app) {
   // --- messages brefs
   const ICT = { ok: 'coche', erreur: 'alerte', info: 'info', or: 'or', gemme: 'gemme', etoile: 'etoile', conseil: 'conseil' };
   function toast(txt, kind = 'info') {
+    if (!cur && hud.sim()) { hud.conseil(txt); return; } // en jeu, tout passe par la place unique des messages
     while (elToasts.children.length > 1) elToasts.firstChild.remove();
     const d = document.createElement('div'); d.className = 'toast ' + (ICT[kind] ? kind : 'info');
     d.innerHTML = String(html`${ic(ICT[kind] || 'info')}<span>${txt}</span>`); elToasts.append(d);

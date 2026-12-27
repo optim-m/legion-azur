@@ -375,47 +375,56 @@ function roue(a, n, R, r0, ep, r1, o = {}) {
 
 /* ------------------------------------------------------------------ Accessoires */
 
-const LARG = 10; // barricades et arche : dessinées pour une piste de 10 de large, ramenées à une largeur de 1
-const facade = (a) => { a.scaled(1 / LARG, 1, 1); a.push(0, 0, 0, 0, Math.PI, 0); }; // dessinées face à -z, retournées : le joueur les voit du côté +z
-const finFacade = (a, res) => { a.pop(); a.pop(); a.resAo = res; };
+// Pierre claire du muret : pose(o) dessine le volume avec la couleur et la patine communes
+const pierreTaillee = (a, pose) => { pose({ c: '#e6dabd', rough: 0.018, paint: (c, i) => { c.multiplyScalar(0.94 + 0.1 * h3(i.x, i.y, i.z)); if (i.ny > 0.6) lerpTo(c, '#fffaea', 0.55); else { if (i.nz > 0.4) lerpTo(c, '#a99c78', 0.35); if (i.y < 0.12) c.multiplyScalar(0.62); } } }); a.sansAo = true; };
 
 const PROPS = {
-  // Gros tonneau couché : axe x, rayon 1 au ventre, longueur 2
+  // Gros tonneau couché, axe x : demi-longueur 1, rayon 1 au ventre (posé à l'échelle 2,45 × 1,5 × 1,5).
+  // team = 1 : les fissures. Couleur du bois tant que la teinte est blanche, noires quand on l'assombrit.
   baril(a) {
-    const R = (x) => 0.8 + 0.2 * Math.cos(x * 1.45) ** 1.1 - 0.024, N = 14, X = [-1, -0.7, -0.36, 0, 0.36, 0.7, 1];
+    const R = (x) => 0.776 + 0.2 * Math.cos(x * 1.45) ** 1.1, N = 15, X = [-1, -0.93, -0.5, 0, 0.5, 0.93, 1], C = [[0, -0.05], [0.085, 0], [0.5, 0.008], [0.915, 0], [1, -0.05]];
     a.push(0, 0, 0, 0, 0, -Math.PI / 2);
-    for (let i = 0; i < N; i++) { const a0 = i / N * TAU, w = TAU / N, d = 0.065, tint = h1(i * 7.7), rows = X.map((x) => [[0, -0.04], [d, 0], [1 - d, 0], [1, -0.04]].map(([f, e]) => { const t = a0 + w * f, r = R(x) + e; return V(Math.cos(t) * r, x, Math.sin(t) * r); }));
-      a.add(grille(rows, { ferme: false, cos: 0.35 }), { shade: [1, 1], c: mix('#c07f30', '#f0bb5e', 0.2 + tint * 0.7), paint: (c, k) => { const j = Math.round(k.t * 6); c.multiplyScalar(0.95 + 0.1 * h1(i * 13.1 + j * 3.7) + 0.12 * (h1(i * 5.3 + Math.round(k.u * 3) * 9.1) - 0.5)); if (k.t < 0.01 || k.t > 0.99) c.multiplyScalar(0.8); if (k.u < 0.01 || k.u > 0.99) lerpTo(c, '#4a230c', 0.76); } }); }
-    // cerclages
-    for (const [x, w] of [[-0.88, 0.17], [-0.36, 0.15], [0.36, 0.15], [0.88, 0.17]]) { const r0 = R(x - w / 2), r1 = R(x + w / 2);
-      a.tour([[r0 - 0.03, x - w / 2], [r0 + 0.042, x - w / 2 + 0.012], [r1 + 0.042, x + w / 2 - 0.012], [r1 - 0.03, x + w / 2]], 20, { c: '#6b7483', cos: 0.8, paint: (c, k) => { if (k.t < 0.01 || k.t > 0.99) lerpTo(c, P.noir, 0.6); else c.multiplyScalar(0.85 + 0.3 * h1(Math.round(k.u * 20) * 1.7 + x)); } });
-      for (let i = 0; i < 5; i++) { const t = (i + 0.5) / 5 * TAU + (x > 0 ? 0.3 : 0), rr = R(x) + 0.04; a.push(Math.cos(t) * rr, x, Math.sin(t) * rr, 0, -t, -Math.PI / 2); a.rivet(0.045, { c: '#b9c3d0' }); a.pop(); } }
-    // fonds en planches, en retrait
-    for (const s of [-1, 1]) { a.push(0, 0, 0, s > 0 ? 0 : Math.PI, 0, 0);
-      a.tour([[R(1) - 0.004, 1], [R(1) - 0.13, 1.0], [R(1) - 0.15, 0.88], [0, 0.875]], N, { off: 0, c: '#a5682a', paint: (c, k) => { if (k.t > 0.5) c.multiplyScalar(0.3); } });
-      const r = R(1) - 0.145, M = 5; for (let j = 0; j < M; j++) { const y0 = -r + 2 * r * j / M, y1 = -r + 2 * r * (j + 1) / M, B = new Brut(), pts = [], n = V(0, 1, 0), g = 0.008; for (let q = 0; q <= 2; q++) { const y = y0 + g + (y1 - y0 - 2 * g) * q / 2; pts.push(V(Math.sqrt(Math.max(0, r * r - y * y)), 0.885, y)); } for (let q = 2; q >= 0; q--) { const y = y0 + g + (y1 - y0 - 2 * g) * q / 2; pts.push(V(-Math.sqrt(Math.max(0, r * r - y * y)), 0.885, y)); }
-        for (let q = 1; q < 5; q++) B.tri(pts[0], n, pts[q], n, pts[q + 1], n); a.add(B.geo(), { shade: [1, 1], c: mix('#b0702e', '#dba04e', h1(j * 3.3 + s)) }); }
-      a.rbox(0.13, 0.05, 1.12, 0.015, { y: 0.9, c: '#7a4719' }); a.pop(); }
+    for (let i = 0; i < N; i++) {
+      const a0 = i / N * TAU, w = TAU / N, tint = h1(i * 7.7), rows = X.map((x) => C.map(([f, e]) => { const t = a0 + w * f, r = R(x) + e; return V(Math.cos(t) * r, x, Math.sin(t) * r); }));
+      a.add(grille(rows, { ferme: false, cos: 0.35 }), { shade: [1, 1], c: mix('#a96a2a', '#dba550', 0.1 + tint * 0.8), paint: (c, k) => {
+        const s = Math.round(k.u * 4), j = Math.round(k.t * 6); c.multiplyScalar(0.8 + 0.36 * h1(i * 5.3 + s * 9.1) + 0.2 * (h1(i * 13.1 + j * 3.7 + s) - 0.5));
+        if (j === 0 || j === 6) c.multiplyScalar(0.62); if (s === 0 || s === 4) lerpTo(c, '#2e1405', 0.94); } });
+    }
+    for (const [x, w] of [[-0.9, 0.12], [-0.38, 0.1], [0.38, 0.1], [0.9, 0.12]]) { // cerclages
+      const r0 = R(x - w / 2), r1 = R(x + w / 2);
+      a.tour([[r0 - 0.03, x - w / 2], [r0 + 0.045, x - w / 2 + 0.01], [r1 + 0.045, x + w / 2 - 0.01], [r1 - 0.03, x + w / 2]], 22, { c: '#5f6d86', cos: 0.8, paint: (c, k) => { if (k.t < 0.01 || k.t > 0.99) lerpTo(c, '#1c2436', 0.8); else c.multiplyScalar(0.85 + 0.35 * h1(Math.round(k.u * 22) * 1.7 + x)); } });
+      for (let i = 0; i < 6; i++) { const t = (i + 0.5) / 6 * TAU + (x > 0 ? 0.3 : 0), rr = R(x) + 0.043; a.push(Math.cos(t) * rr, x, Math.sin(t) * rr, 0, -t, -Math.PI / 2); a.scaled(0.6, 1, 1); a.rivet(0.04, { c: '#2b3448' }); a.pop(); a.pop(); }
+    }
+    for (const s of [-1, 1]) { // fonds en planches, en retrait
+      a.push(0, 0, 0, s > 0 ? 0 : Math.PI, 0, 0);
+      a.tour([[R(1) - 0.004, 1], [R(1) - 0.12, 1.0], [R(1) - 0.14, 0.92], [0, 0.915]], N, { off: 0, c: '#a5682a', paint: (c, k) => { if (k.t > 0.5) c.multiplyScalar(0.3); } });
+      const r = R(1) - 0.135, M = 5, n = V(0, 1, 0);
+      for (let j = 0; j < M; j++) {
+        const y0 = -r + 2 * r * j / M, y1 = -r + 2 * r * (j + 1) / M, B = new Brut(), pts = [], bord = (q) => { const y = y0 + 0.008 + (y1 - y0 - 0.016) * q / 2; return [Math.sqrt(Math.max(0, r * r - y * y)), y]; };
+        for (let q = 0; q <= 2; q++) { const [x, y] = bord(q); pts.push(V(x, 0.925, y)); } for (let q = 2; q >= 0; q--) { const [x, y] = bord(q); pts.push(V(-x, 0.925, y)); }
+        for (let q = 1; q < 5; q++) B.tri(pts[0], n, pts[q], n, pts[q + 1], n); a.add(B.geo(), { shade: [1, 1], c: mix('#a8682a', '#d3954a', h1(j * 3.3 + s)) });
+      }
+      a.pop();
+    }
+    // fissures sur la face que l'on voit d'en haut
+    const fente = (pts, ep) => { const B = new Brut(), P3 = pts.map(([x, t]) => { const r = R(x) + 0.014; return [V(Math.cos(t) * r, x, Math.sin(t) * r), V(Math.cos(t), 0, Math.sin(t))]; }); for (let i = 0; i < P3.length - 1; i++) { const [p, n] = P3[i], [q, m] = P3[i + 1], d = V().subVectors(q, p), c = V().crossVectors(d, n).normalize(), e0 = i ? ep : 0.004, e1 = i === P3.length - 2 ? 0.004 : ep, A = p.clone().addScaledVector(c, e0), A2 = p.clone().addScaledVector(c, -e0), D = q.clone().addScaledVector(c, e1), D2 = q.clone().addScaledVector(c, -e1); B.tri(A, n, A2, n, D, m); B.tri(D, m, A2, n, D2, m); } a.add(B.geo(), { shade: [1, 1], c: '#b0762f', team: 1 }); };
+    fente([[-0.2, 2.95], [-0.12, 2.72], [-0.22, 2.55], [-0.08, 2.35], [-0.16, 2.1], [-0.02, 1.9], [-0.1, 1.65]], 0.034); fente([[-0.08, 2.35], [0.06, 2.42], [0.16, 2.3], [0.3, 2.38]], 0.024); fente([[-0.22, 2.55], [-0.34, 2.62], [-0.46, 2.5], [-0.6, 2.58]], 0.022);
+    fente([[0.62, 3.1], [0.54, 2.85], [0.66, 2.6], [0.56, 2.35], [0.68, 2.1], [0.6, 1.85]], 0.03); fente([[0.66, 2.6], [0.78, 2.66], [0.86, 2.55]], 0.02); fente([[-0.7, 2.35], [-0.62, 2.15], [-0.74, 1.95], [-0.64, 1.7]], 0.026);
     a.pop(); a.sansAo = true;
   },
-  // Cage de prisonniers : 1.2 de côté, 1.35 de haut, posée au sol
-  cage(a) {
-    a.rbox(1.3, 0.14, 1.3, 0.035, { y: 0.07, c: P.boisF }); a.rbox(1.18, 0.05, 1.18, 0.015, { y: 0.155, c: P.bois });
-    for (const x of [-0.56, 0.56]) for (const z of [-0.56, 0.56]) a.rbox(0.12, 1.12, 0.12, 0.03, { x, y: 0.7, z, c: P.fer });
-    for (let s = 0; s < 4; s++) { a.push(0, 0, 0, 0, s * Math.PI / 2, 0); for (let i = 0; i < 4; i++) a.tour([[0.028, 0.15], [0.028, 1.22]], 5, { x: -0.36 + i * 0.24, z: -0.56, c: P.acierF }); a.rbox(1.02, 0.07, 0.05, 0.015, { y: 0.66, z: -0.56, c: P.fer }); a.pop(); }
-    a.rbox(1.3, 0.12, 1.3, 0.035, { y: 1.28, c: P.ferF }); a.loft([[1.33, 0.56, 0.56], [1.52, 0.12, 0.12]], 4, { off: 0.5, c: P.carminF, cos: 0.9 });
-    a.add(new THREE.TorusGeometry(0.08, 0.022, 5, 10), { y: 1.6, c: P.laiton }); a.rbox(0.2, 0.2, 0.08, 0.03, { y: 0.66, z: -0.62, c: P.laiton }); a.add(new THREE.TorusGeometry(0.06, 0.018, 4, 6, Math.PI), { y: 0.75, z: -0.62, c: P.acier }); a.rbox(0.03, 0.07, 0.02, 0.005, { y: 0.65, z: -0.665, c: P.noir });
-  },
-  // Poteau de porte, 2.2 de haut
+  // Planche galbée de tonneau, 1 de long selon x : vole en éclats à la rupture
+  douve(a) { a.push(0, 0, 0, 0, 0, -Math.PI / 2); a.loft([[-0.5, 0.035, 0.15, 0.05, 0, 8], [0, 0.045, 0.2, -0.05, 0, 8], [0.5, 0.035, 0.15, 0.05, 0, 8]], 8, { cos: 0.6, c: '#d29a4a', paint: (c, i) => { c.multiplyScalar(0.82 + 0.3 * h1(Math.round(i.u * 8) * 3.3)); if (i.t < 0.01 || i.t > 0.99) lerpTo(c, '#6b3a12', 0.6); } }); a.pop(); a.sansAo = true; },
+  // Cercle de fer arraché : rayon 1, axe x
+  cercle(a) { a.push(0, 0, 0, 0, 0, Math.PI / 2); a.tour([[0.96, -0.05], [1.02, -0.05], [1.02, 0.05], [0.96, 0.05], [0.96, -0.05]], 14, { c: '#66748c', cos: 0.9 }); a.pop(); a.sansAo = true; },
+  // Poteau de porte, 2,5 de haut. team = 1 : le filet lumineux, à la couleur de la porte.
   poteau(a) {
-    a.tour([[0.17, 0], [0.17, 0.07], [0.13, 0.12], [0.085, 0.14], [0.075, 0.2], [0.072, 1.88], [0.09, 1.9]], 8, { c: '#262b3a', cos: 0.8, paint: (c, i) => { if (i.y < 0.13) lerpTo(c, '#3c4356', 0.8); } });
-    for (const y of [0.24, 1.0, 1.76]) a.tour([[0.074, y - 0.045], [0.096, y - 0.03], [0.096, y + 0.03], [0.074, y + 0.045]], 8, { c: P.laiton });
-    a.tour([[0.09, 1.88], [0.12, 1.92], [0.12, 1.97], [0.07, 2.0], [0.095, 2.06], [0.075, 2.12], [0, 2.2]], 8, { c: P.laiton, cos: 0.6 });
+    a.rbox(0.2, 2.42, 0.18, 0.035, { y: 1.25, c: '#1b2236', shade: [0.9, 1.25] }); a.rbox(0.4, 0.2, 0.42, 0.05, { y: 0.1, c: '#232c44' }); a.rbox(0.26, 0.1, 0.24, 0.03, { y: 2.47, c: '#2d3856' });
+    a.box(0.07, 2.02, 0.02, { y: 1.28, z: 0.095, c: '#ffffff', team: 1, shade: [1.6, 1.6] }); a.sansAo = true;
   },
-  // Pique d'acier : base 0.5, hauteur 1
+  // Pique d'acier : rayon 0,24, hauteur 1
   pic(a) {
-    a.rbox(0.56, 0.09, 0.56, 0.02, { y: 0.045, c: '#3a4150' }); a.loft([[0.08, 0.3, 0.3], [0.17, 0.27, 0.27]], 4, { off: 0.5, c: '#545d6e', cos: 0.9 });
-    a.loft([[0.1, 0.28, 0.28], [0.2, 0.235, 0.235], [0.72, 0.09, 0.09], [1, 0, 0]], 4, { off: 0.5, cos: 0.97, c: '#93a0b3', paint: (c, i) => { if (i.t > 0.6) lerpTo(c, '#ffffff', 0.8); else if (i.t < 0.1) c.multiplyScalar(0.6); if (i.nx < -0.3 || i.nz > 0.6) c.multiplyScalar(0.82); } });
+    a.tour([[0.3, 0], [0.3, 0.05], [0.24, 0.08]], 6, { c: '#2f3747', cos: 0.9 });
+    a.tour([[0.235, 0.06], [0.2, 0.16], [0.085, 0.62], [0, 1]], 6, { cos: 0.95, c: '#8e9bb0', paint: (c, i) => { if (i.t < 0.1) c.multiplyScalar(0.5); else if (i.t > 0.6) lerpTo(c, '#ffffff', i.t > 0.9 ? 1 : 0.55); if (i.nx < -0.4) c.multiplyScalar(0.72); else if (i.nx > 0.4) c.multiplyScalar(1.12); } });
     a.sansAo = true;
   },
   // Disque denté : rayon 1, à plat dans le plan yz (axe x)
@@ -434,8 +443,8 @@ const PROPS = {
     a.tour([[0.14, -0.1], [0.16, -0.08], [0.16, 0.08], [0.14, 0.1]], 10, { rz: Math.PI / 2, c: P.fer, capA: true, capB: true }); a.tour([[0.06, -0.2], [0.06, 0.2]], 8, { rx: Math.PI / 2, c: P.laiton, capA: true, capB: true });
     a.loft([[-1.7, 0.085, 0.085], [-0.1, 0.07, 0.07]], 8, { c: P.bois, paint: (c, i) => c.multiplyScalar(0.85 + 0.3 * h1(i.u * 40)) }); for (const y of [-0.35, -0.95, -1.4]) a.tour([[0.084, y - 0.05], [0.104, y - 0.04], [0.104, y + 0.04], [0.084, y + 0.05]], 8, { c: P.fer });
     a.push(0, -2, 0, 0, 0, Math.PI / 2);
-    a.tour([[0.45, -0.52], [0.5, -0.3], [0.5, 0.3], [0.45, 0.52]], 14, { c: P.bois, cos: 0.5, paint: (c, i) => c.multiplyScalar(0.8 + 0.4 * h1(Math.round(i.u * 14) * 2.3)) });
-    for (const s of [0, Math.PI]) { a.push(0, 0, 0, s); a.tour([[0.45, 0.44], [0.54, 0.46], [0.54, 0.66], [0.47, 0.75], [0, 0.75]], 14, { c: '#7d8797' }); a.tour([[0.5, 0.18], [0.525, 0.19], [0.525, 0.27], [0.5, 0.28]], 14, { c: P.laiton });
+    a.tour([[0.5, -0.52], [0.5, 0.52]], 8, { c: '#39415a', cos: 0.9, off: 0.5 });
+    for (const s of [0, Math.PI]) { a.push(0, 0, 0, s); a.tour([[0.5, 0.4], [0.62, 0.44], [0.62, 0.68], [0.52, 0.78], [0, 0.78]], 8, { c: '#596480', cos: 0.9, off: 0.5 }); a.tour([[0.5, 0.1], [0.53, 0.11], [0.53, 0.28], [0.5, 0.29]], 8, { c: P.carmin, off: 0.5, cos: 0.9 });
       for (let i = 0; i < 5; i++) { const t = i / 5 * TAU + 0.3; a.loft([[0.74, 0.09, 0.09], [0.93, 0, 0]], 4, { x: Math.cos(t) * 0.27, z: Math.sin(t) * 0.27, c: '#dfe6ef', cos: 0.95 }); a.push(Math.cos(t) * 0.535, 0.56, Math.sin(t) * 0.535, 0, -t, -Math.PI / 2); a.rivet(0.045, { c: '#c9d2dd' }); a.pop(); }
       a.loft([[0.74, 0.12, 0.12], [1.0, 0, 0]], 4, { c: P.carmin, cos: 0.95 }); a.pop(); }
     a.pop(); a.rbox(0.34, 0.16, 0.34, 0.04, { y: -1.5, c: P.fer }); a.rbox(0.3, 0.12, 0.3, 0.04, { y: -2.51, c: P.fer });
@@ -463,54 +472,52 @@ const PROPS = {
     for (const s of [1, -1]) { a.push(s * 0.2, 0.98, 0, 0, 0, -s * Math.PI / 2); a.tour([[0.17, 0], [0.17, 0.07], [0.12, 0.09], [0.1, 0.05]], 12, { c: P.acierF }); a.tour([[0.12, 0.05], [0.06, 0.1], [0, 0.115]], 10, { c: '#ff3a34', ...vif(1.9) }); a.pop(); }
     a.deux(() => { for (let i = 0; i < 3; i++) a.rbox(0.26, 0.025, 0.03, 0.006, { y: 0.88 + i * 0.09, z: 0.215 , x: 0, c: P.noir }); }); a.deux(() => a.rbox(0.05, 0.42, 0.05, 0.015, { x: 0.23, y: 0.36, z: -0.23, rz: 0.1, c: P.laitonF }));
   },
-  // Bloc de muret 1×1×1 : pierres appareillées, à répéter selon z (ou x)
-  muret(a) {
-    const st = (w, h, d, x, y, z, c, g) => { const b = 0.05, X = w / 2, Z = d / 2; a.loft([[-h / 2, X - b, Z - b, 0, 0, 14], [-h / 2 + b, X, Z, 0, 0, 14], [h / 2 - b, X, Z, 0, 0, 14], [h / 2, X - b * 1.2, Z - b * 1.2, 0, 0, 14]], 8, { x, y, z, c, flat: true, bosse: 0.03, graine: g, paint: (k, i) => { k.multiplyScalar(0.93 + 0.12 * h3(i.nx, i.ny, i.nz + g)); if (i.y < 0.05) k.multiplyScalar(0.75); if (i.ny > 0.7) lerpTo(k, '#fff3da', 0.3); } }); };
-    st(0.96, 0.5, 0.62, 0, 0.25, -0.19, '#d0c2a4', 1); st(0.95, 0.5, 0.37, 0, 0.25, 0.315, '#bfae8d', 2); // assise
-    st(0.97, 0.34, 0.4, 0.0, 0.66, -0.3, '#c6b796', 3); st(0.96, 0.34, 0.59, 0, 0.66, 0.205, '#d9cbae', 4);
-    st(1.0, 0.2, 0.52, 0, 0.9, -0.24, '#e3d7bd', 5); st(1.0, 0.19, 0.48, 0, 0.895, 0.26, '#d6c8a9', 6); // couverte
-    a.sansAo = false;
+  // Bloc du muret central, 1×1×1 : une pierre claire d'un seul tenant, arêtes abattues ; on les aligne selon z
+  muret(a) { pierreTaillee(a, (o) => a.rbox(1, 1, 0.985, 0.075, { y: 0.5, top: [0.95, 0.985], ...o })); },
+  // Pierre de tête du muret, en étrave : la pointe est à z = +1, l'arrière à z = -0,5
+  muretpointe(a) {
+    pierreTaillee(a, (o) => a.plaque([[-0.5, 0.5], [0.5, 0.5], [0.5, -0.12], [0, -1], [-0.5, -0.12]], 1, 0.06, { y: 0.5, rx: -Math.PI / 2, ...o }));
+    a.plaque([[-0.3, 0.1], [0, -0.42], [0.3, 0.1], [0.3, -0.16], [0, -0.72], [-0.3, -0.16]], 0.06, 0.012, { y: 1.02, rx: -Math.PI / 2, c: P.laiton });
   },
-  // Palissade ferrée : dessinée pour 10 de large, ramenée à 1 ; 2.3 de haut
+  // Vantail de bois de la porte intermédiaire : 3,5 de large, 2,5 de haut, identique des deux côtés
   barricade(a) {
-    facade(a); const n = 20;
-    for (let i = 0; i < n; i++) { const x = -4.75 + i * 0.5, porte = i >= 6 && i < 14, h = (porte ? 1.95 : 1.7) + h1(i * 4.1) * 0.26, r = 0.25, c = mix('#a2672f', '#d9a055', h1(i * 9.7));
-      a.tour([[r * 0.97, 0], [r, 0.5], [r * 0.96, h - 0.3], [r * 0.7, h - 0.22], [0, h + 0.1]], 7, { x, z: (h1(i * 2.2) - 0.5) * 0.07, ry: h1(i) * 3, c, cos: 0.8, paint: (k, q) => { k.multiplyScalar(0.8 + 0.4 * h1(Math.round(q.u * 7) % 7 * 3.1 + i)); if (q.y > h - 0.25) lerpTo(k, '#e9c48c', 0.75); if (q.y < 0.1) k.multiplyScalar(0.55); } }); }
-    for (const z of [-0.29, 0.29]) { for (const y of [0.5, 1.35]) { a.rbox(10, 0.2, 0.09, 0.025, { y, z, c: '#59616f', paint: metalVieux }); if (z < 0) for (let i = 0; i < 10; i++) { a.push(-4.5 + i, y, z - 0.045, -Math.PI / 2); a.rivet(0.07, { c: '#c0cad6' }); a.pop(); } } }
-    a.deux(() => { a.rbox(0.42, 2.45, 0.42, 0.07, { x: 4.75, y: 1.22, z: -0.12, c: P.boisF }); a.loft([[2.4, 0.3, 0.3, 4.75, -0.12], [2.75, 0, 0, 4.75, -0.12]], 4, { off: 0.5, c: '#aab4c2', cos: 0.95 }); a.rbox(0.48, 0.14, 0.48, 0.03, { x: 4.75, y: 2.1, z: -0.12, c: P.fer });
-      a.rbox(0.24, 2.2, 0.12, 0.03, { x: 2.05, y: 0.98, z: -0.36, rz: 0, c: P.boisF }); a.rbox(2.45, 0.2, 0.1, 0.03, { x: 1.05, y: 0.94, z: -0.37, rz: 0.36, c: P.bois });
-      for (const x of [2.9, 3.9]) { a.push(x, 0.92, -0.3, -Math.PI / 2 - 0.25); a.loft([[0, 0.1, 0.1], [0.62, 0, 0]], 5, { c: '#d6dde6', cos: 0.9 }); a.pop(); a.rbox(0.3, 0.3, 0.09, 0.03, { x, y: 0.92, z: -0.29, c: P.fer }); } });
-    a.push(0, 1.0, -0.44); ecusson(a, 0.52); a.pop(); finFacade(a, 74); a.forceAo = 0.55;
+    for (let i = 0; i < 7; i++) { const h = 2.02 + (i % 2 ? 0.1 : 0) + h1(i * 4.1) * 0.08, c = mix('#8a5426', '#c98f4c', h1(i * 9.7));
+      a.rbox(0.48, h, 0.2, 0.045, { x: -1.5 + i * 0.5, y: h / 2, c, paint: (k, q) => { k.multiplyScalar(0.86 + 0.2 * h1(Math.round(q.x * 9) * 1.7 + i)); if (q.y < 0.15) k.multiplyScalar(0.6); } }); a.loft([[h - 0.03, 0.31, 0.12], [h + 0.42, 0, 0]], 4, { off: 0.5, x: -1.5 + i * 0.5, c: mix(c, '#f0cf9a', 0.35), cos: 0.95 }); }
+    for (const z of [-0.14, 0.14]) { for (const y of [0.48, 1.62]) { a.rbox(3.5, 0.24, 0.09, 0.03, { y, z, c: '#4a5468', paint: metalVieux }); for (let i = 0; i < 4; i++) { a.push(-1.35 + i * 0.9, y, z + Math.sign(z) * 0.045, Math.sign(z) * Math.PI / 2); a.rivet(0.075, { c: '#c0cad6' }); a.pop(); } } a.rbox(3.3, 0.22, 0.08, 0.03, { y: 1.05, z, rz: z > 0 ? 0.33 : -0.33, c: P.boisF }); }
+    a.rbox(0.3, 2.5, 0.42, 0.06, { x: 1.66, y: 1.25, c: '#5a3416' }); a.loft([[2.48, 0.22, 0.28, 1.66], [2.92, 0, 0, 1.66]], 4, { off: 0.5, c: '#8f9bad', cos: 0.95 }); a.resAo = 60; a.forceAo = 0.6;
   },
-  // Grande porte de forteresse : deux battants rouge et noir, piliers de pierre, pointes ; 3.6 de haut
+  // Vantail de la forteresse : 3,5 de large, 3,2 de haut, lattes rouges dans un cadre de fer ; bord libre à x = -1,75, identique des deux côtés
   barricadefinale(a) {
-    facade(a); const top = (x) => 2.45 + 0.5 * Math.exp(-(x * x) / 1.6) , pr = '#59606b';
-    a.deux((s) => {
-      // pilier appareillé et créneau pointu
-      for (let j = 0; j < 5; j++) for (let k = 0; k < 2; k++) { const w = (j + k) % 2 ? 0.78 : 0.5; a.rbox(w, 0.56, 1.0, 0.05, { x: 4.36 + (k ? 0.32 + (0.64 - w / 2) - 0.32 : -0.64 + w / 2) + 0.0, y: 0.3 + j * 0.57, z: 0.05, c: mix('#5d646f', '#7b828d', h1(j * 3 + k * 7 + 1)), rough: 0.02 }); }
-      a.rbox(1.5, 0.22, 1.2, 0.06, { x: 4.33, y: 3.02, z: 0.05, c: '#6e7580' }); a.rbox(1.42, 0.3, 1.14, 0.06, { x: 4.33, y: 0.15, z: 0.05, c: '#4d545f' });
-      a.loft([[3.12, 0.66, 0.6, 4.33, 0.05], [3.36, 0.66, 0.6, 4.33, 0.05], [4.05, 0, 0, 4.33, 0.05]], 4, { off: 0.5, c: '#4d545f', cos: 0.95 });
-      a.rbox(0.2, 0.7, 0.05, 0.03, { x: 4.36, y: 1.95, z: -0.49, c: P.noir }); a.rbox(0.5, 0.24, 0.12, 0.03, { x: 4.36, y: 2.35, z: -0.5, c: P.laiton });
-      // battant : fond noir + cadre + lattes rouges
-      const pts = [[0.03, 0.06]]; pts.push([3.62, 0.06]); for (let i = 0; i <= 6; i++) { const x = 3.62 - (3.59 * i) / 6; pts.push([x, top(x)]); }
-      a.plaque(pts, 0.26, 0.03, { z: 0.02, c: '#343947' });
-      for (let j = 0; j < 6; j++) { const y = 0.48 + j * 0.335; a.rbox(2.7, 0.2, 0.12, 0.035, { x: 1.9, y, z: -0.14, c: P.carmin, paint: (c, i) => { c.multiplyScalar(0.86 + 0.2 * h1(j * 3.1 + Math.round(i.x * 9))); } }); }
-      a.rbox(0.42, 2.72, 0.2, 0.05, { x: 0.24, y: 1.44, z: -0.13, c: '#474e5e' }); a.rbox(0.42, 2.38, 0.2, 0.05, { x: 3.4, y: 1.26, z: -0.13, c: '#474e5e' }); a.rbox(3.5, 0.26, 0.2, 0.05, { x: 1.82, y: 0.2, z: -0.13, c: '#474e5e' });
-      // traverse haute qui suit l'arc
-      for (let i = 0; i < 4; i++) { const x0 = 0.05 + i * 0.9, x1 = x0 + 0.92, y0 = top(x0), y1 = top(x1); a.rbox(Math.hypot(x1 - x0, y1 - y0) + 0.04, 0.24, 0.24, 0.05, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 0.06, z: -0.12, rz: Math.atan2(y1 - y0, x1 - x0), c: '#4d5566' });
-        const xs = x0 + 0.45; a.loft([[0, 0.14, 0.13], [0.09, 0.15, 0.14], [0.5, 0, 0]], 4, { off: 0.5, x: xs, y: top(xs) + 0.03, z: -0.05, c: '#8a94a3', cos: 0.95, paint: (c, q) => { if (q.t > 0.8) lerpTo(c, '#ffffff', 0.5); } }); }
-      for (const y of [0.55, 1.95]) { a.rbox(1.2, 0.16, 0.08, 0.03, { x: 2.95, y, z: -0.25, c: '#6a7280' }); for (const x of [2.6, 3.3]) { a.push(x, y, -0.29, -Math.PI / 2); a.rivet(0.07, { c: P.laiton }); a.pop(); } }
-      for (const y of [0.35, 0.8, 1.85, 2.3]) { a.push(0.24, y, -0.23, -Math.PI / 2); a.rivet(0.075, { c: P.laiton }); a.pop(); }
-    });
-    // barre de verrou et tête de bélier
-    a.rbox(3.0, 0.3, 0.2, 0.07, { y: 1.32, z: -0.32, c: '#454c5a' }); a.deux(() => a.rbox(0.24, 0.5, 0.3, 0.05, { x: 1.2, y: 1.32, z: -0.3, c: P.laitonF }));
-    a.push(0, 1.36, -0.46); ecusson(a, 0.62); a.pop(); finFacade(a, 80);
+    const haut = (x) => 2.6 + 0.42 * (0.5 - x / 3.5) ** 1.6, F = '#363d4c', pts = [[-1.72, 0.04], [1.72, 0.04]]; for (let i = 0; i <= 5; i++) { const x = 1.72 - 3.44 * i / 5; pts.push([x, haut(x)]); }
+    a.plaque(pts, 0.2, 0.03, { c: '#1f2430' });
+    for (const z of [-0.13, 0.13]) {
+      for (let j = 0; j < 6; j++) a.rbox(2.74, 0.24, 0.1, 0.04, { y: 0.5 + j * 0.37, z, c: '#c01f22', paint: (c, i) => c.multiplyScalar(0.82 + 0.28 * h1(j * 3.1 + Math.round(i.x * 5))) });
+      for (const x of [-1.53, 1.55]) a.rbox(0.42, x < 0 ? 2.9 : 2.6, 0.16, 0.05, { x, y: x < 0 ? 1.47 : 1.32, z, c: F }); a.rbox(3.5, 0.3, 0.16, 0.05, { y: 0.18, z, c: F }); a.rbox(0.2, 2.4, 0.14, 0.04, { x: 0.05, y: 1.4, z, c: F });
+      a.rbox(1.15, 0.34, 0.16, 0.06, { x: -1.1, y: 1.42, z: z * 1.35, c: '#4a5264' });
+      for (const [x, y] of [[-1.53, 0.45], [-1.53, 0.95], [-1.53, 1.95], [-1.53, 2.5], [1.55, 0.6], [1.55, 1.4], [1.55, 2.2]]) { a.push(x, y, z + Math.sign(z) * 0.08, Math.sign(z) * Math.PI / 2); a.rivet(0.08, { c: '#8792a5' }); a.pop(); }
+    }
+    for (let i = 0; i < 4; i++) { const x0 = -1.72 + i * 0.86, x1 = x0 + 0.86, y0 = haut(x0), y1 = haut(x1), x = (x0 + x1) / 2; a.rbox(0.9, 0.26, 0.42, 0.05, { x, y: (y0 + y1) / 2 - 0.04, rz: Math.atan2(y1 - y0, x1 - x0), c: '#434b5c' }); a.loft([[0, 0.15, 0.15], [0.08, 0.16, 0.16], [0.6, 0, 0]], 4, { off: 0.5, x, y: haut(x) + 0.06, c: '#5b6476', cos: 0.95, paint: (c, q) => { if (q.t > 0.8) lerpTo(c, '#dfe6ef', 0.7); } }); }
+    a.resAo = 60; a.forceAo = 0.6;
   },
-  // Pioche de mineur, 1 de haut, centrée
-  pioche(a) {
-    a.loft([[-0.5, 0.04, 0.032], [-0.42, 0.034, 0.028], [0.34, 0.03, 0.026], [0.44, 0.036, 0.03]], 8, { c: P.bois, paint: (c, i) => c.multiplyScalar(0.85 + 0.3 * h1(i.u * 31)) });
-    a.deux(() => a.tube([[0, 0.36, 0], [0.18, 0.37, 0], [0.34, 0.3, 0], [0.46, 0.17, 0]], [0.062, 0.056, 0.042, 0.004], 4, { seg: 6, off: 0.5, plat: 0.75, cos: 0.9, c: '#aab5c4', paint: (c, i) => { if (i.t > 0.75) lerpTo(c, '#ffffff', 0.7); } }));
-    a.rbox(0.13, 0.15, 0.12, 0.025, { y: 0.36, c: P.fer }); a.rbox(0.09, 0.06, 0.08, 0.02, { y: 0.45, c: P.laiton }); for (let i = 0; i < 3; i++) a.tour([[0.038, 0], [0.043, 0.012], [0.038, 0.024]], 8, { y: -0.42 + i * 0.05, c: P.azur }); a.solAo = false;
+  // Mur crénelé de la forteresse : 3,1 de large, 3,3 de haut
+  courtine(a) {
+    a.box(3.1, 2.5, 0.8, { y: 1.25, c: '#2c313c' });
+    for (const z of [-0.36, 0.36]) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) { const d = j % 2 ? 0 : 0.39, x0 = Math.max(-1.55, -1.55 + k * 0.78 - d), x1 = Math.min(1.55, -1.55 + (k + 1) * 0.78 - d + (k === 3 && d ? d : 0)); a.rbox(x1 - x0 - 0.035, 0.585, 0.3, 0.045, { x: (x0 + x1) / 2, y: 0.32 + j * 0.62, z, c: mix('#454c59', '#6a727f', h1(j * 3 + k * 7 + (z > 0 ? 1 : 5))) }); }
+    a.rbox(3.14, 0.2, 1.2, 0.05, { y: 2.56, c: '#5a616e' }); for (let i = 0; i < 3; i++) { a.rbox(0.62, 0.62, 1.12, 0.06, { x: -1.03 + i * 1.03, y: 2.94, c: mix('#4d5461', '#666e7b', h1(i * 5.1)) }); a.loft([[3.23, 0.32, 0.5], [3.52, 0, 0]], 4, { off: 0.5, x: -1.03 + i * 1.03, c: '#3b424f', cos: 0.95 }); }
+    a.resAo = 56; a.forceAo = 0.6;
+  },
+  // Pilier de la forteresse coiffé d'une pyramide : 1,3 de large, 5 de haut
+  pilier(a) {
+    for (let j = 0; j < 6; j++) a.rbox(j % 2 ? 1.18 : 1.26, 0.58, j % 2 ? 1.36 : 1.28, 0.06, { y: 0.31 + j * 0.6, c: mix('#4b525f', '#717986', h1(j * 4.3)), rough: 0.02 });
+    a.rbox(1.44, 0.24, 1.54, 0.06, { y: 3.72, c: '#5f6673' }); a.loft([[3.84, 0.92, 0.98], [5.05, 0, 0]], 4, { off: 0.5, c: '#3a414e', cos: 0.95, paint: (c, i) => { if (i.nx < -0.3) c.multiplyScalar(0.7); else if (i.nz > 0.4) c.multiplyScalar(1.25); } });
+    for (const s of [-1, 1]) a.rbox(0.42, 1.3, 0.08, 0.03, { y: 2.3, z: s * 0.67, c: '#a51a20' }); a.resAo = 46; a.forceAo = 0.6;
+  },
+  // Tas d'or derrière la forteresse : 5 de large, 2 de haut, 3 de profond
+  tasdor(a) {
+    a.loft([[0, 2.5, 1.5], [0.35, 2.15, 1.3, 0.05], [0.95, 1.45, 0.9, -0.05], [1.5, 0.75, 0.5], [1.85, 0.25, 0.2], [1.95, 0, 0]], 18, { c: '#d98f12', cos: 0.99, vary: 0.9, rough: 0.2 });
+    for (let i = 0; i < 60; i++) { const t = i * 2.39996, y = 1.85 * h1(i * 3.7) ** 1.2, k = 1 - y / 2.05, x = Math.cos(t) * 2.4 * k, z = Math.sin(t) * 1.42 * k; a.tour([[0.17, -0.025], [0.17, 0.025], [0, 0.03]], 8, { x, y: y + 0.05, z, rx: h1(i * 7) * 1.3 - 0.4, rz: h1(i * 5) * 1.3 - 0.65, c: i % 3 ? '#ffc42e' : '#ffe98a', shade: [1, 1] }); }
+    for (const [x, y, z, c] of [[-0.9, 1.05, 0.75, P.carmin], [0.75, 1.2, 0.62, '#39b6ff'], [1.5, 0.6, 0.85, '#43d67a'], [-1.75, 0.5, 0.8, '#39b6ff']]) a.ico(0.17, 0, { x, y, z, c, ...vif(1.3) });
+    a.sansAo = true;
   },
   // Coffre entrouvert plein d'or : 1.2 × 0.8 × 0.95, ouverture vers -z
   coffre(a) {
@@ -554,7 +561,7 @@ const PROPS = {
   },
   // Autel : arche dorée sur toute la largeur (dessinée pour 10, ramenée à 1) ; 4.4 de haut
   arche(a) {
-    facade(a); const or = (c, i) => { c.multiplyScalar(0.92 + 0.14 * h3(i.x, i.y, i.z)); };
+    a.scaled(0.1, 1, 1); a.push(0, 0, 0, 0, Math.PI, 0); const or = (c, i) => { c.multiplyScalar(0.92 + 0.14 * h3(i.x, i.y, i.z)); };
     a.deux(() => { a.push(4.45, 0, 0);
       a.rbox(1.0, 0.24, 1.0, 0.06, { y: 0.12, c: '#efe5d0' }); a.rbox(0.82, 0.22, 0.82, 0.05, { y: 0.34, c: '#e2d5ba' }); a.tour([[0.36, 0.44], [0.4, 0.5], [0.36, 0.58], [0.3, 0.62]], 12, { c: P.laiton, cos: 0.4 });
       const R = []; for (let i = 0; i < 20; i++) R.push(i % 2 ? 1 : 0.86); const rows = [[0.6, 0.27], [1.5, 0.285], [2.6, 0.24]].map(([y, r]) => R.map((k, i) => V(Math.cos(i / 20 * TAU) * r * k, y, Math.sin(i / 20 * TAU) * r * k))); a.add(grille(rows, { cos: 0.9 }), { shade: [1, 1], c: '#fbf3e2', paint: (c, i) => { if (Math.round(i.u * 20) % 2 === 0) lerpTo(c, '#d8a24a', 0.55); } });
@@ -567,15 +574,7 @@ const PROPS = {
     // soleil en clef de voûte
     a.push(0, 4.42, -0.34); a.push(0, 0, 0, -Math.PI / 2); a.tour([[0.44, -0.12], [0.5, 0], [0.42, 0.1], [0.36, 0.08], [0.3, 0.14], [0, 0.22]], 16, { c: P.laiton, paint: (c, i) => { if (i.t > 0.7) c.set('#fff0a8').multiplyScalar(1.7); }, capA: true }); a.pop();
     for (let i = 0; i < 12; i++) { const t = i / 12 * TAU; a.push(Math.cos(t) * 0.46, Math.sin(t) * 0.46, 0, 0, 0, t - Math.PI / 2); a.loft([[0, 0.1, 0.06], [i % 2 ? 0.28 : 0.5, 0, 0]], 4, { c: i % 2 ? P.laitonF : '#ffd15a', cos: 0.95, shade: [1.15, 1.15] }); a.pop(); }
-    a.pop(); finFacade(a, 80);
-  },
-  // Pavois azur : 1 de haut, centré, bombé vers -z
-  bouclier(a) {
-    const W = (y) => (y > 0 ? 0.38 : 0.38 * Math.sqrt(Math.max(0, 1 - (y / 0.5) ** 2 * 0.98))), Y = [-0.5, -0.4, -0.2, 0.0, 0.25, 0.46], nC = 8;
-    const nappe = (k, dz, o) => { const rows = Y.map((y) => Array.from({ length: nC + 1 }, (_, i) => { const x = (2 * i / nC - 1); return V(x * W(y) * k, y * k, -0.13 * (1 - x * x) * Math.min(1, W(y) / 0.3) + dz); })); a.drap(rows, { ep: 0.03, ...o }); };
-    nappe(1, 0.02, { c: P.laiton, cb: P.boisF }); nappe(0.88, -0.022, { c: P.azur, ep: 0.001 });
-    a.push(0, 0.06, -0.15, -Math.PI / 2); a.tour([[0.13, 0], [0.15, 0.02], [0.11, 0.06], [0, 0.09]], 12, { c: P.laiton }); a.pop();
-    a.rbox(0.06, 0.8, 0.03, 0.01, { y: -0.0, z: -0.145, c: P.laiton }); a.rbox(0.62, 0.06, 0.03, 0.01, { y: 0.06, z: -0.1, c: P.laiton }); a.sansAo = true;
+    a.pop(); a.pop(); a.pop(); a.resAo = 80;
   },
   /* Projectiles : pointe vers -z, centrés */
   fleche(a) { a.tourz([[0.014, 0], [0.014, 0.62]], 4, { z: 0.36, c: '#d9b77e' }); a.loft([[0, 0.012, 0.012], [0.02, 0.045, 0.022], [0.16, 0, 0]], 4, { rx: -Math.PI / 2, z: -0.26, c: '#e6edf5', cos: 0.95 }); for (let i = 0; i < 3; i++) { a.push(0, 0, 0.3, 0, 0, i / 3 * TAU + Math.PI / 2); a.box(0.075, 0.008, 0.15, { x: 0.036, c: P.carmin }); a.pop(); } a.sansAo = true; },
@@ -619,4 +618,3 @@ export function buildProp(name) {
   const a = new Atelier(), f = PROPS[name]; if (!f) { console.warn('buildProp : accessoire inconnu', name); a.box(0.5, 0.5, 0.5, { y: 0.25, c: '#ff00ff' }); return a.build(); }
   f(a); const g = finir(a); g.computeBoundingBox(); return g;
 }
-export const PROP_NAMES = Object.keys(PROPS);

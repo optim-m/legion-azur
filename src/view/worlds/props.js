@@ -135,11 +135,6 @@ export function crypte(k, x, y, z, s = 1, o = {}) {
   k.add(G.extrude('porteogive', [[-0.45, 0], [0.45, 0], [0.45, 1.1], [0.3, 1.45], [0, 1.65], [-0.3, 1.45], [-0.45, 1.1]], 0.06), 0, 0.52, 1.12, { c: o.lueur || '#1f2430', g: o.lueur ? 1.1 : 0, sh: [0.9, 0.9] });
   k.add(G.tore(0.2, 4, 10), 0, 3.15, 1.86, { s: 0.22, c: c2 }); k.cone(0, 3.65, 1.7, 0.1, 0.7, 5, { c: c2 }); if (o.lueur) k.halo(0, 1.3, 1.6, 2.6, o.lueur, 1, 0.1); k.pop();
 }
-export function grille(k, x, len, h, o = {}) { // grille de fer le long de z
-  const c = o.c || '#2b303c', n = Math.round(len / (o.pas || 0.42)); k.boite(x, 0, 0, 0.36, 0.28, len, { c: o.muret || '#8a909d', m: M.moellon, jit: 0 });
-  for (const y of [0.42, h * 0.82]) k.boite(x, y, 0, 0.06, 0.06, len, { c, jit: 0 });
-  for (let i = 0; i < n; i++) { const z = (i + 0.5) * len / n - len / 2; k.cyl(x, 0.26, z, 0.028, h - 0.26, 4, { c }); k.cone(x, h, z, 0.065, 0.2, 4, { c }); }
-}
 export function cristaux(k, x, y, z, s = 1, o = {}) {
   const r = k.rng, n = o.n || 5; for (let i = 0; i < n; i++) { const a = i === 0 ? 0 : r() * 6.28, inc = i === 0 ? r() * 0.15 : 0.25 + r() * 0.45, h = (i === 0 ? 1.7 : 0.7 + r() * 0.7) * s, w = h * (0.17 + r() * 0.06); k.push(x, y - 0.1, z, a, 1, inc, 0); k.add(G.cyl(6, 0.82, true), 0, 0, 0, { sx: w, sy: h * 0.75, sz: w, c: o.c || '#5fb7dd', c2: o.c2 || '#d3f4ff', g: o.g || 0, sh: [0.6, 1] }); k.add(G.cyl(6, 0, true), 0, h * 0.75, 0, { sx: w * 0.82, sy: h * 0.32, sz: w * 0.82, c: o.c2 || '#d3f4ff', g: o.g || 0, sh: [0.95, 1.15] }); k.pop(); }
   if (o.halo) k.halo(x, y + 0.8 * s, z, 2.6 * s, o.halo, 1, y + 0.05);
@@ -176,10 +171,6 @@ export function maison(k, x, y, z, w, h, d, o = {}) { // corps + toit à deux pa
 export function tente(k, x, y, z, s = 1, o = {}) {
   k.push(x, y, z, o.ry || 0, s); k.add(G.toit(), 0, 0, 0, { sx: 1.9, sy: 1.45, sz: 2.5, c: o.c || '#d9c69c', c2: o.c2 || '#efe2c0', sh: [0.72, 1.06], top: o.top, seuil: 0.4 }); for (const u of [-1.27, 1.27]) { k.cyl(0, 0, u, 0.04, 1.65, 5, { c: '#6b4a2e' }); }
   k.add(G.extrude('fente', [[-0.35, 0], [0.35, 0], [0, 1.05]], 0.03), 0, 0, 1.26, { c: '#6a5638' }); k.add(G.drap(2, 1, 0), 0.32, 1.72, 1.27, { sx: 0.6, sy: 0.3, sz: 1, c: o.fanion || '#c9a03a', ag: 0.05 }); k.pop();
-}
-export function palissade(k, x, len, h, o = {}) {
-  const r = k.rng, n = Math.round(len / 0.46); for (let i = 0; i < n; i++) { const z = (i + 0.5) * len / n - len / 2, hh = h * (0.88 + r() * 0.2); k.cyl(x + (r() - 0.5) * 0.07, -0.1, z, 0.21, hh, 6, { c: o.c || '#7b5a3a', c2: o.c2 || '#9a734a', m: M.ecorce, sh: [0.6, 1] }); k.cone(x, hh - 0.1, z, 0.21, 0.36, 6, { c: '#c79a62', c2: '#e0b97e', top: o.top }); }
-  for (const y of [h * 0.32, h * 0.72]) k.boite(x - 0.2, y, 0, 0.1, 0.14, len, { c: '#5d4229', jit: 0 });
 }
 export function tourGuet(k, x, y, z, s = 1, o = {}) {
   k.push(x, y, z, o.ry || 0, s); const b = { c: o.c || '#7b5836', c2: o.c2 || '#9b7448', m: M.ecorce }; for (const a of [-1, 1]) for (const c of [-1, 1]) k.poutre(a * 0.95, -0.2, c * 0.95, a * 0.7, 3.2, c * 0.7, 0.1, 5, b);

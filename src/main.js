@@ -30,17 +30,17 @@ const app = {
     lastId = id; level = id === 'infini' ? endless(endlessSeed || ((Date.now() / 1000) | 0), endlessTier()) : getLevel(id, clamp(save.wins(), 6, 110)); endlessSeed = 0;
     const s = save.s, campagne = /^\d+-\d+$/.test(id);
     sim = new Sim(level, { stats: save.stats(), equip: s.equip, weaponLv: s.weapons, diff: campagne ? s.settings.diff : 'normal', morale: campagne ? save.morale(id) : 0, seed: (Math.random() * 1e9) | 0 });
-    renderer.setLevel(level); mode = 'jeu'; paused = false; acc = 0; ended = 0; drag = null; keys.clear();
+    renderer.setLevel(level); mode = 'jeu'; paused = false; acc = 0; ended = 0; lent = 0; drag = null; keys.clear();
     ui.show(null); ui.hud.show(sim); audio.resume(); audio.ui('ok'); audio.music(WORLDS[level.world - 1].music, { intensity: 0.35 }); audio.preload?.('boss'); awake(true);
   },
-  pause() { if (mode !== 'jeu' || paused || ended) return; paused = true; drag = null; if (sim) sim.setMove(0, 0); ui.show('pause', {}); audio.setIntensity(0.1); audio.pause(); },
+  pause() { if (mode !== 'jeu' || paused || ended) return; paused = true; drag = null; ui.show('pause', {}); audio.setIntensity(0.1); audio.pause(); },
   resume() { if (mode !== 'jeu') return; paused = false; last = 0; ui.show(sim && sim.phase === 'autel' ? 'autel' : null, sim && sim.phase === 'autel' ? { offer: sim.offer } : undefined); audio.resume(); audio.setIntensity(0.4); },
   stop() { if (mode === 'jeu') leave(); }, // partie effacée en cours de combat : rien n'est compté
   quit() { if (mode === 'jeu' && sim && !sim.result && level.id === 'infini') { paused = false; audio.resume(); ui.show(null); sim.finish(false); return; } const w = level ? level.world : 1, special = level && !/^\d+-\d+$/.test(level.id); leave(); ui.show(special ? 'defis' : 'carte', { world: w }); },
   retry() { app.start(lastId); },
   next() { const m = /^(\d+)-(\d+)$/.exec(lastId); const id = m ? save.nextLevel(+m[1], +m[2]) : null; const w = level ? level.world : 1; leave(); if (id) { ui.show('carte', { world: +id.split('-')[0] }); ui.show('mission', { id }); } else ui.show('carte', { world: w }); },
   cmd: {
-    swap() { if (sim && !paused && sim.swap()) audio.ui('tap'); }, form() { if (sim && !paused) sim.toggleForm(); }, power() { if (sim && !paused) sim.usePower(); }, ult() { if (sim && !paused) sim.useUlt(); },
+    swap() { if (sim && !paused && sim.swap()) audio.ui('tap'); }, power() { if (sim && !paused) sim.usePower(); }, ult() { if (sim && !paused) sim.useUlt(); },
     pick(i) { if (!sim || sim.phase !== 'autel') return; if (sim.pick(i)) { audio.ui('carte'); drag = null; last = 0; if (sim.phase !== 'autel' && !paused) ui.show(null); } },
     reroll() { if (sim && sim.reroll()) ui.show('autel', { offer: sim.offer }); },
   },
@@ -60,37 +60,41 @@ canvas.addEventListener('pointermove', (e) => {
   if (!doigts.has(e.pointerId)) return; doigts.set(e.pointerId, [e.clientX, e.clientY]);
   if (!drag && mode === 'jeu' && sim && !paused && sim.phase !== 'autel') saisir(e.pointerId, e.clientX, e.clientY); // doigt resté posé pendant l'autel ou la pause
   if (!drag || e.pointerId !== drag.id || !sim) return; const s = save.s.settings.sens;
-  if (sim.free) { let dx = e.clientX - drag.ox, dy = e.clientY - drag.oy; const R = 52, L = Math.hypot(dx, dy); if (L > R) { drag.ox += dx * (1 - R / L); drag.oy += dy * (1 - R / L); dx *= R / L; dy *= R / L; } const m = Math.min(1, Math.hypot(dx, dy) / (R * 0.55)), a = Math.atan2(dx, -dy); if (Math.hypot(dx, dy) < 5) sim.setMove(0, 0); else sim.setMove(Math.sin(a) * m, Math.cos(a) * m); return; }
   const q = sim.squad; if (drag.tr !== q.turned) { drag.tr = q.turned; drag.x = e.clientX; drag.base = q.x; } // volte-face : le geste repart de la position actuelle
-  const k = (sim.width / Math.min(canvas.clientWidth, canvas.clientHeight * 0.62)) * s * (q.turned ? -1 : 1); const lim = sim.width / 2 - Math.min(q.halfW * 0.72, sim.width / 2 - 0.8); let t = drag.base + (e.clientX - drag.x) * k;
+  const k = ((sim.width * 1.3) / Math.min(canvas.clientWidth, canvas.clientHeight * 0.62)) * s * (q.turned ? -1 : 1); const lim = Math.max(0.5, sim.width / 2 - q.halfW); let t = drag.base + (e.clientX - drag.x) * k;
   if (t > lim || t < -lim) { t = clamp(t, -lim, lim); drag.x = e.clientX; drag.base = t; } // pas de zone morte quand on revient
   sim.setTarget(t);
 });
-const drop = (e) => { doigts.delete(e.pointerId); if (drag && e.pointerId === drag.id) { drag = null; if (sim && sim.free) sim.setMove(0, 0); const r = [...doigts].pop(); if (r && sim && mode === 'jeu') saisir(r[0], ...r[1]); } };
+const drop = (e) => { doigts.delete(e.pointerId); if (drag && e.pointerId === drag.id) { drag = null; const r = [...doigts].pop(); if (r && sim && mode === 'jeu') saisir(r[0], ...r[1]); } };
 canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop); canvas.addEventListener('lostpointercapture', drop);
-addEventListener('keydown', (e) => { if (mode !== 'jeu' || e.repeat || e.target.closest?.('input,textarea')) return; keys.add(e.code); const c = app.cmd; if (e.code === 'Space') { c.ult(); e.preventDefault(); } else if (e.code === 'KeyE') c.power(); else if (e.code === 'KeyQ' || e.code === 'KeyA' && e.shiftKey) c.swap(); else if (e.code === 'KeyF') c.form(); else if (e.code === 'Escape') paused ? app.resume() : app.pause(); else if (/^Digit[1-4]$/.test(e.code)) c.pick(+e.code[5] - 1); });
+addEventListener('keydown', (e) => { if (mode !== 'jeu' || e.repeat || e.target.closest?.('input,textarea')) return; keys.add(e.code); const c = app.cmd; if (e.code === 'Space') { c.ult(); e.preventDefault(); } else if (e.code === 'KeyE') c.power(); else if (e.code === 'KeyQ' || e.code === 'KeyA' && e.shiftKey) c.swap(); else if (e.code === 'Escape') paused ? app.resume() : app.pause(); else if (/^Digit[1-4]$/.test(e.code)) c.pick(+e.code[5] - 1); });
 addEventListener('keyup', (e) => keys.delete(e.code));
-function keyboard(dt) { if (!keys.size || !sim) return; const x = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0), z = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0); if (sim.free) sim.setMove(x, z); else if (x) sim.setTarget(clamp(sim.squad.tx + x * 16 * dt * (sim.squad.turned ? -1 : 1), -sim.width / 2, sim.width / 2)); }
+function keyboard(dt) { if (!keys.size || !sim) return; const x = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0); if (x) sim.setTarget(clamp(sim.squad.tx + x * 18 * dt * (sim.squad.turned ? -1 : 1), -sim.width / 2, sim.width / 2)); }
 for (const ev of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu']) document.addEventListener(ev, (e) => { if (ev !== 'contextmenu' || !e.target.closest?.('textarea')) e.preventDefault(); });
 document.addEventListener('touchmove', (e) => { if (e.cancelable && (e.touches.length > 1 || e.target === canvas)) e.preventDefault(); }, { passive: false }); // les menus gardent leur défilement
 addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'jeu' && sim && sim.result && ended < 100) { ended = 100; finish(); } app.pause(); audio.pause(); } else { audio.resume(); if (paused) audio.pause(); last = 0; if (mode === 'jeu') awake(true); } });
 
 // ---------------------------------------------------------------- boucle
-let shownOffer = null;
+let shownOffer = null, lent = 0; // lent : secondes de ralenti restantes (contact avec la dernière armée, mort d'un boss)
 function frame(t) {
   requestAnimationFrame(frame); if (document.hidden) return; let dt = last ? Math.min(0.1, (t - last) / 1000) : STEP; last = t; if (Math.abs(dt - STEP) < 0.0015) dt = STEP; // Safari arrondit l'heure à la milliseconde
-  try { mode === 'jeu' && sim ? play(dt) : ui.opaque?.() || renderer.renderMenu(dt, menu); apresImage(t, mode + ui.current()); } catch (e) { fail(e); }
+  try { mode === 'jeu' && sim ? play(dt) : ui.opaque?.() || renderer.renderMenu(dt, menu); apresImage(t, mode + ui.current()); veillerImage(dt); } catch (e) { fail(e); }
+}
+// iOS ne rend pas toujours l'image qu'il a reprise (mémoire) : après 8 s d'écran vide, la page repart d'elle-même, au plus une fois par minute. La partie enregistrée n'y perd rien.
+let aveugle = 0; function veillerImage(dt) {
+  aveugle = renderer.lost ? aveugle + dt : 0; if (aveugle < 8) return; aveugle = 0;
+  try { if (Date.now() - (+window.sessionStorage.getItem('legion-image') || 0) < 60000) return; window.sessionStorage.setItem('legion-image', String(Date.now())); } catch { return; } location.reload();
 }
 let errs = 0; function fail(e) { if (errs++ < 3) console.error(e); }
 function play(dt) {
   if (renderer.lost && !paused && !ended) app.pause(); // image perdue (mémoire du téléphone) : le combat attend
   if (!paused) {
-    keyboard(dt); acc = Math.min(acc + dt, STEP * 5); while (acc >= STEP) { sim.step(STEP); acc -= STEP; }
-    if (sim.phase === 'autel') { if (shownOffer !== sim.offer) { shownOffer = sim.offer; drag = null; sim.setMove(0, 0); if (ui.current() !== 'autel') ui.show('autel', { offer: sim.offer }); } acc = 0; } else shownOffer = null;
+    keyboard(dt); if (lent > 0) { lent -= dt; dt *= 0.38; } acc = Math.min(acc + dt, STEP * 5); while (acc >= STEP) { sim.step(STEP); acc -= STEP; }
+    if (sim.phase === 'autel') { if (shownOffer !== sim.offer) { shownOffer = sim.offer; drag = null; if (ui.current() !== 'autel') ui.show('autel', { offer: sim.offer }); } acc = 0; } else shownOffer = null;
   }
   const ev = sim.events; try { renderer.render(sim, paused || sim.phase === 'autel' ? 1 : acc / STEP, paused ? 0 : dt); } catch (e) { fail(e); } ui.hud.update(sim, paused ? 0 : dt);
-  if (ev.length) { ui.hud.onEvents(ev, sim); audio.onEvents(ev, sim); for (const x of ev) if (x.e === 'conseil') ui.toast(x.txt, 'conseil'); else if (x.e === 'bossarrive') audio.music('boss', { intensity: 0.9 }); else if (x.e === 'bossmort' && level.mode !== 'boss') audio.music(WORLDS[level.world - 1].music, { intensity: 0.5 }); else if (x.e === 'ultpret' && !save.s.seen.ult) { save.s.seen.ult = 1; ui.toast('Ultime prêt : gardez-le pour une grosse horde ou un boss', 'conseil'); } ev.length = 0; }
+  if (!paused) audio.onEvents(ev, sim); if (ev.length) { ui.hud.onEvents(ev, sim); for (const x of ev) if (x.e === 'conseil') ui.toast(x.txt, 'conseil'); else if (x.e === 'bossarrive') audio.music('boss', { intensity: 0.9 }); else if (x.e === 'choc' && x.debut && x.finale && x.n > 8) lent = 0.45; else if (x.e === 'bossmort') { lent = 0.8; if (level.mode !== 'boss') audio.music(WORLDS[level.world - 1].music, { intensity: 0.5 }); } else if (x.e === 'ultpret' && !save.s.seen.ult) { save.s.seen.ult = 1; ui.toast('Ultime prêt : gardez-le pour une grosse armée rouge ou un boss', 'conseil'); } ev.length = 0; }
   if (!paused) { let n = sim.boss ? 0.95 : clamp(0.3 + sim.enemies.length / 160 + (sim.chaser ? 0.3 : 0), 0.3, 0.95); audio.setIntensity(n); }
   if ((sim.phase === 'gagne' || sim.phase === 'perdu') && !paused) { ended += dt; if (ended > (sim.phase === 'gagne' ? 1.7 : 1.3) && ended < 100) { ended = 100; finish(); } }
 }

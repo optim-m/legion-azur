@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { ENEMIES } from '../../data/enemies.js';
+import { WEAPONS } from '../../data/weapons.js';
 
 const TAU = Math.PI * 2, { sin, cos, PI } = Math;
 const SIDES = [-1, 1];
@@ -156,7 +157,6 @@ class Unit extends Kit {
 const tm = (c = T1, o) => ({ c, team: 1, ...o }); // matière teintée par l'équipe
 
 // ---------------------------------------------------------------- morceaux communs aux humanoïdes
-function ring(k, r = 0.31, n = 10, o) { return k.rev([[r, 0], [r * 0.84, 0.04]], n, tm(T1, { part: 4, shade: [0.85, 1.1], ...o })); }
 function legs(k, o = {}) {
   const hip = o.hip ?? 0.36, gap = o.gap ?? 0.088, r = o.r ?? 0.066, b = o.boot || [0.125, 0.1, 0.21], n = o.n || 4;
   for (const s of SIDES) {
@@ -165,34 +165,33 @@ function legs(k, o = {}) {
     k.block(b[0], b[1], b[2], { x: s * (gap + 0.008), y: b[1] / 2, z: -b[2] * 0.14, tx: 0.78, tz: 0.72, oz: b[2] * 0.08, skip: 'd', c: INK, ...o.bootO, part });
   }
 }
-function pauldrons(k, x, y, r, n = 5, o = {}) { for (const s of SIDES) k.rev([[r, -r * 0.42], [r * 0.86, r * 0.42], [0, r * 0.86]], n, tm(T1, { x: s * x, y, rz: -s * (o.tilt ?? 0.42), a0: PI / n, a1: TAU + PI / n, sz: 1.08, ...o })); }
+function pauldrons(k, x, y, r, n = 5, o = {}) { for (const s of SIDES) k.rev([[r, -r * 0.42], [r * 0.86, r * 0.42], [0, r * 0.86]], n, tm(T1, { x: s * x, y, rz: -s * (o.tilt ?? 0.42), a0: PI / n, a1: TAU + PI / n, sz: 1.08, shade: [0.66, 1.14], ...o })); }
 function arm(k, a, b, r = 0.05, o = {}) { return k.limb([[...a, r], [...b, r * 0.86]], o.n || 4, tm(T2, { part: 3, ph: PI / 4, ...o })); }
 
 // ================================================================ SOLDAT
-function trooper(k, armed, hn, rn) {
-  ring(k, 0.31, rn);
+function trooper(k, armed, hn) {
   legs(k);
   k.rev([[0.188, 0.285], [0.148, 0.41]], 7, tm(T2, { sz: 0.86, a0: PI / 7, a1: TAU + PI / 7 }));             // tassette
-  k.rev([[0.15, 0.395], [0.2, 0.525], [0.1, 0.635]], 7, tm(T1, { sz: 0.9, a0: PI / 7, a1: TAU + PI / 7 })); // plastron bombé
-  k.rev([[0.1, 0.6], [0.135, 0.74]], 5, { c: SKIN, a0: PI / 5, a1: TAU + PI / 5 });                          // tête
-  k.push(0, 0.722, 0.004, 0.15);                                                                                    // casque à rebord, un peu relevé
-  k.rev([[0.244, -0.014], [0.174, 0.036, 1], [0.143, 0.15], [0, 0.225]], hn, tm(T1, { shade: [0.84, 1.06] }));
-  k.comb([[0.05, -0.2, 0], [0.205, -0.142, 0.038], [0.268, 0, 0.044], [0.205, 0.142, 0.038], [0.05, 0.2, 0]], { c: BRASS, shade: [0.9, 1.08] }); // cimier de laiton
+  k.rev([[0.165, 0.39], [0.236, 0.53], [0.1, 0.665]], 7, tm(T1, { sz: 0.94, a0: PI / 7, a1: TAU + PI / 7, shade: [0.58, 1.02] })); // plastron bombé, large carrure
+  k.rev([[0.09, 0.62], [0.112, 0.74]], 5, { c: SKIN, a0: PI / 5, a1: TAU + PI / 5 });                        // tête
+  k.push(0, 0.735, 0.004, 0.15, 0, 0, 0.83);                                                                        // petit casque à rebord, un peu relevé
+  k.rev([[0.244, -0.014], [0.174, 0.036, 1], [0.143, 0.15], [0, 0.225]], hn, tm(T1, { shade: [0.56, 1.24] })); // rebord sombre, sommet clair : chaque tête se détache de la masse
+  k.comb([[0.05, -0.2, 0], [0.205, -0.142, 0.038], [0.268, 0, 0.044], [0.205, 0.142, 0.038], [0.05, 0.2, 0]], tm(T1, { shade: [1.05, 1.3] })); // cimier clair : une foule reste franchement bleue
   k.pop();
-  pauldrons(k, 0.212, 0.562, 0.104);
+  pauldrons(k, 0.25, 0.562, 0.12);
   if (!armed) for (const q of SIDES) arm(k, [q * 0.225, 0.55, 0], [q * 0.25, 0.36, -0.05]);
 }
 const grip = (k, o = {}) => { arm(k, [0.225, 0.55, 0], o.r || [0.25, 0.43, -0.14]); arm(k, [-0.215, 0.55, -0.02], o.l || [0.16, 0.44, -0.33]); };
 const pack = (k, o = {}) => { // sac à dos à rabat
-  k.block(0.215, 0.185, 0.12, { y: 0.495, z: 0.205, tx: 0.84, tz: 0.7, oz: -0.018, skip: 'fd', c: LEATHER, ...o });
-  if (!o.bare) k.mark([[-0.08, 0.505, 0.258], [0, 0.472, 0.263], [0.08, 0.505, 0.258], [0.084, 0.588, 0.234], [-0.084, 0.588, 0.234]], [0, 0.25, 1], { c: o.flap || '#a5673a' });
+  k.block(0.215, 0.185, 0.12, { y: 0.495, z: 0.205, tx: 0.84, tz: 0.7, oz: -0.018, skip: 'fd', c: T3, team: o.c ? 0 : 1, ...o });
+  if (!o.bare) k.mark([[-0.08, 0.505, 0.258], [0, 0.472, 0.263], [0.08, 0.505, 0.258], [0.084, 0.588, 0.234], [-0.084, 0.588, 0.234]], [0, 0.25, 1], o.flap ? { c: o.flap } : tm(T2));
 };
 
 // Une fonction par arme : l'objet tenu (part 3) et ce qui se porte sur le dos (part 0), très visible depuis la caméra arrière.
 const GX = 0.255, GY = 0.465; // axe de l'arme tenue au côté droit
 const SOLDIER_WEAPONS = {
   mousquet(k) {
-    grip(k); pack(k); k.limb([[-0.135, 0.625, 0.2, 0.05], [0.135, 0.625, 0.2, 0.05]], 5, { c: CLOTH, cap: 'ab' });
+    grip(k); pack(k); k.limb([[-0.135, 0.625, 0.2, 0.05], [0.135, 0.625, 0.2, 0.05]], 5, tm(T2, { cap: 'ab' }));
     k.block(0.05, 0.085, 0.36, { x: GX, y: GY - 0.02, z: -0.06, c: WOOD, part: 3, rx: 0.1, skip: 'd' });
     k.limb([[GX, GY + 0.02, -0.12, 0.028], [GX, GY + 0.05, -0.68, 0.024]], 4, { c: IRON, part: 3, cap: 'b', ph: PI / 4 });
   },
@@ -203,7 +202,7 @@ const SOLDIER_WEAPONS = {
     k.limb([[GX, GY + 0.035, -0.495, 0.112], [GX, GY + 0.03, -0.4, 0.0]], 6, { c: INK, part: 3 });
   },
   arbalete(k) {
-    grip(k); pack(k, { c: DLEATHER, sx: 0.7, bare: 1 });
+    grip(k); pack(k, { sx: 0.7, bare: 1 });
     k.block(0.055, 0.075, 0.5, { x: GX, y: GY, z: -0.2, c: WOOD, part: 3, skip: 'db' });
     k.limb([[GX - 0.27, GY + 0.04, -0.28, 0.012], [GX, GY + 0.04, -0.46, 0.034], [GX + 0.27, GY + 0.04, -0.28, 0.012]], 4, { c: STEEL, part: 3, ref: [0, 1, 0] });
     k.sheet([[[GX - 0.26, GY + 0.045, -0.29], [GX, GY + 0.055, -0.12], [GX + 0.26, GY + 0.045, -0.29]], [[GX - 0.26, GY + 0.045, -0.275], [GX, GY + 0.055, -0.095], [GX + 0.26, GY + 0.045, -0.275]]], [0, 1, 0], { c: BONE, part: 3 });
@@ -212,7 +211,7 @@ const SOLDIER_WEAPONS = {
   },
   flammes(k) {
     grip(k, { l: [0.18, 0.44, -0.3] });
-    for (const s of SIDES) k.rev([[0.068, 0.37], [0.08, 0.6], [0, 0.7]], 6, { x: s * 0.085, z: 0.2, c: s < 0 ? '#ff6a2a' : '#e24a1c' });
+    for (const s of SIDES) { k.rev([[0.062, 0.38], [0.074, 0.57]], 5, tm(T2, { x: s * 0.08, z: 0.2 })); k.rev([[0.074, 0.57], [0, 0.66]], 5, { x: s * 0.08, z: 0.2, c: '#ff7a2a' }); }
     k.limb([[GX, GY, 0.0, 0.045], [GX, GY + 0.01, -0.5, 0.034]], 4, { c: IRON, part: 3, ph: PI / 4 });
     k.gem(0.05, 0.05, { x: GX, y: GY + 0.02, z: -0.53, rx: -PI / 2, up: 0.14, c: '#ffb02e', glow: 1.25, part: 3 });
   },
@@ -289,20 +288,51 @@ const SOLDIER_WEAPONS = {
   },
 };
 const SOLDIER_MAX = 260;
-export function buildSoldier(weaponId) {
+// detail : 0 complète, 1 moyenne (≤ 120 triangles), 2 simple (≤ 60). Mêmes hauteurs, carrures et tons : le passage de l'une à l'autre ne se voit pas dans une foule.
+export function buildSoldier(weaponId, detail = 0) {
   const w = SOLDIER_WEAPONS[weaponId];
-  // On affine le casque et le socle tant que le budget de triangles le permet.
+  if (detail) { const k = new Unit(); trouper(k, w ? '#' + new THREE.Color(STEEL).lerp(new THREE.Color(WEAPONS[weaponId].color), 0.4).getHexString() : STEEL, detail > 1, DOS[weaponId]); return k.done(w ? weaponId : 'soldat', 0.95); }
+  // On affine le casque tant que le budget de triangles le permet.
   for (let hn = 12; ; hn--) {
-    const k = new Unit(); trooper(k, !!w, hn, Math.min(12, hn + 1));
+    const k = new Unit(); trooper(k, !!w, hn);
     if (w) w(k); else pack(k);
     if (k.pos.length / 9 <= SOLDIER_MAX || hn <= 8) return k.done(w ? weaponId : 'soldat', 0.95);
   }
 }
 
+// ================================================================ FIGURINES DE FOULE (détail 1 et 2)
+// Le casque est clair, le corps plus sombre : dans une masse serrée, chaque tête se détache encore.
+const jambes = (k, o = {}) => { for (const s of SIDES) k.limb([[s * (o.gap ?? 0.09), o.hip ?? 0.36, 0, o.r ?? 0.085], [s * (o.gap ?? 0.09) * 1.05, 0, -0.01, (o.r ?? 0.085) * 0.95]], 3, { c: T3, team: 1, ph: -PI / 2, shade: [0.55, 0.9], ...o.mat, part: s < 0 ? 1 : 2 }); };
+const epaules = (k, x, y, r, o = {}) => { for (const s of SIDES) k.rev([[r, -r * 0.42], [r * 0.8, r * 0.5], [0, r * 0.9]], 4, tm(T1, { x: s * x, y, rz: -s * 0.42, a0: PI / 4, a1: TAU + PI / 4, shade: [0.62, 1.16], ...o })); };
+const pique = (k, a, b, r, o = {}) => k.limb([[...a, r], [...b, 0]], 3, { c: '#e6edf8', part: 3, ph: PI / 2, ...o }); // lame ou hampe : trois faces
+// Buste d'une figurine simple : sombre en bas, clair à la carrure, et deux épaules à facettes.
+const carrure = (k, n, m, o = {}) => {
+  k.rev([[0.17, 0.26], [0.245, 0.55], [0, 0.74]], n, tm(T1, { sz: 0.9, shade: [0.4, 1.02], ...o }));
+  for (const s of SIDES) k.rev([[0.185, -0.09], [0, 0.11]], m, tm(T1, { x: s * 0.23, y: 0.575, sz: 0.95, flat: true, shade: [0.5, 1.15] })); // facettes en diagonale : aucune n'accroche le reflet du ciel
+};
+// Ce que chaque arme met dans le dos, repris en une touche de couleur sur les modèles légers : l'armée garde ses accents quand elle grossit.
+const DOS = { flammes: '#ff7a2a', gatling: '#8d6a2c', givre: '#9fe9ff', tesla: '#b3622c', boomerang: '#8edcf4', mortier: '#76839f', laser: '#ff7be0', acide: '#a6f03c', essaim: '#65748f', disques: '#12b98a', rail: '#8ff4ff', vide: '#5f43a6' };
+function trouper(k, arme, simple, dos) {
+  jambes(k);
+  if (simple) {
+    carrure(k, 6, 4);
+    k.rev([[0.168, 0.7], [0.142, 0.8], [0, 0.93]], 6, tm(T1, { rx: 0.1, a0: PI / 6, a1: TAU + PI / 6, shade: [0.56, 1.36] }));
+    k.limb([[GX, GY, 0.02, 0.045], [GX, GY + 0.05, -0.62, 0]], 3, { c: arme, part: 3, ph: PI / 2 });
+    if (dos) k.mark([[-0.1, 0.6, 0.232], [0.1, 0.6, 0.232], [0, 0.4, 0.25]], [0, 0.25, 1], { c: dos });
+    return;
+  }
+  k.rev([[0.185, 0.285], [0.236, 0.53], [0.1, 0.665]], 6, tm(T1, { sz: 0.94, shade: [0.52, 0.98] }));
+  k.push(0, 0.735, 0.004, 0.12, 0, 0, 0.83); k.rev([[0.244, -0.014], [0.176, 0.04, 1], [0.143, 0.15], [0, 0.225]], 8, tm(T1, { shade: [0.56, 1.3] })); k.pop();
+  epaules(k, 0.25, 0.562, 0.122);
+  k.block(0.215, 0.185, 0.12, { y: 0.495, z: 0.205, tx: 0.84, tz: 0.7, oz: -0.018, skip: 'fd', c: T3, team: 1 });
+  if (dos) k.mark([[-0.085, 0.505, 0.268], [0.085, 0.505, 0.268], [0.085, 0.58, 0.246], [-0.085, 0.58, 0.246]], [0, 0.25, 1], { c: dos });
+  k.limb([[GX, GY - 0.01, 0.1, 0.045], [GX, GY + 0.05, -0.66, 0.028]], 3, { c: arme, part: 3, ph: PI / 2 });
+}
+
 // ================================================================ ENNEMIS
 // Le joueur les voit de face, en plongée : visages, yeux et emblèmes sont orientés vers l'avant et le haut.
 const EYE = '#ffe066', DARK = '#231626';
-const cuirass = (k, n = 7, o = {}) => { k.rev([[0.19, 0.285], [0.15, 0.41]], n, tm(T3, { sz: 0.86, a0: PI / n, a1: TAU + PI / n, ...o.low })); k.rev([[0.152, 0.395], [0.2, 0.53], [0.1, 0.64]], n, tm(T1, { sz: 0.9, a0: PI / n, a1: TAU + PI / n, ...o })); };
+const cuirass = (k, n = 7, o = {}) => { k.rev([[0.19, 0.285], [0.15, 0.41]], n, tm(T3, { sz: 0.86, a0: PI / n, a1: TAU + PI / n, ...o.low })); k.rev([[0.165, 0.39], [0.232, 0.535], [0.1, 0.655]], n, tm(T1, { sz: 0.92, a0: PI / n, a1: TAU + PI / n, shade: [0.74, 1.06], ...o })); };
 // Lame plate effilée de a vers b, dos dans la direction ref.
 const blade = (k, a, b, w, o = {}) => k.limb([[...a, w], [...a.map((v, i) => lerp(v, b[i], 0.72)), w * 0.9], [...b, 0]], 4, { c: '#e6edf8', part: 3, t: 0.3, ...o });
 const horn = (k, pts, n = 5, o = {}) => { for (const s of SIDES) k.limb(pts.map(([x, y, z, r]) => [s * x, y, z, r]), n, { c: BONE, ...o }); };
@@ -329,8 +359,8 @@ function slime(k, r, h, n, c, helm) {
 
 const FOES = {
   fantassin(k) {
-    ring(k); legs(k, { leg: { c: T3 }, bootO: { c: '#33202a' } }); cuirass(k); pauldrons(k, 0.212, 0.56, 0.1);
-    k.push(0, 0.6, 0, 0.12); // barbute pointue inclinée vers l'arrière : le regard reste visible d'en haut
+    legs(k, { leg: { c: T3 }, bootO: { c: '#33202a' } }); cuirass(k); pauldrons(k, 0.248, 0.56, 0.115);
+    k.push(0, 0.61, 0, 0.12, 0, 0, 0.9); // barbute pointue inclinée vers l'arrière : le regard reste visible d'en haut
     k.rev([[0.155, -0.02], [0.182, 0.12], [0.135, 0.26], [0, 0.385, 1]], 8, tm(T1, { a0: PI / 8, a1: TAU + PI / 8, shade: [0.85, 1.05] }));
     k.mark([[-0.075, -0.015, -0.158], [0.075, -0.015, -0.158], [0.092, 0.12, -0.18], [0.06, 0.165, -0.172], [-0.06, 0.165, -0.172], [-0.092, 0.12, -0.18]], [0, 0, -1], { c: DARK });
     k.mark([[-0.016, 0.02, -0.19], [0.016, 0.02, -0.19], [0.02, 0.175, -0.184], [-0.02, 0.175, -0.184]], [0, 0, -1], { c: STEEL }); for (const s of SIDES) k.mark([[s * 0.022, 0.08, -0.185], [s * 0.078, 0.095, -0.186], [s * 0.074, 0.138, -0.186], [s * 0.022, 0.105, -0.185]], [0, 0, -1], { c: EYE, glow: 1.15 });
@@ -375,7 +405,7 @@ const FOES = {
   },
   brute(k) {
     const S = '#e0a070', S2 = '#c98455';
-    ring(k, 0.64, 16); legs(k, { hip: 0.62, gap: 0.24, r: 0.18, n: 6, boot: [0.36, 0.22, 0.5], leg: { c: S2, team: 0 }, bootO: { c: '#3b2a33' } });
+    legs(k, { hip: 0.62, gap: 0.24, r: 0.18, n: 6, boot: [0.36, 0.22, 0.5], leg: { c: S2, team: 0 }, bootO: { c: '#3b2a33' } });
     for (const s of SIDES) k.rev([[0.2, 0.24], [0.21, 0.4]], 7, tm(T2, { x: s * 0.245, part: s < 0 ? 1 : 2 }));
     k.rev([[0.36, 0.52], [0.5, 0.86], [0.47, 1.12]], 11, { c: S, sz: 0.88, z: -0.02 });                                      // ventre
     k.rev([[0.47, 0.66], [0.515, 0.8]], 11, { c: DLEATHER, sz: 0.9, z: -0.02 }); k.block(0.2, 0.17, 0.06, { y: 0.74, z: -0.475, c: BRASS, skip: 'b' });
@@ -402,7 +432,7 @@ const FOES = {
     horn(k, [[0.17, 0.12, 0, 0.065], [0.32, 0.17, 0, 0.05], [0.38, 0.34, -0.04, 0]], 5); k.pop();
   },
   bouclier(k) {
-    ring(k, 0.36, 10); legs(k, { leg: { c: T3 }, bootO: { c: '#33202a' } }); cuirass(k, 6); pauldrons(k, 0.215, 0.56, 0.105);
+    legs(k, { leg: { c: T3 }, bootO: { c: '#33202a' } }); cuirass(k, 6); pauldrons(k, 0.25, 0.56, 0.115);
     k.push(0, 0.62, 0, 0.1);
     k.rev([[0.15, -0.02], [0.175, 0.13], [0.13, 0.28], [0, 0.345]], 8, tm(T1, { a0: PI / 8, a1: TAU + PI / 8 }));
     k.mark([[-0.1, 0.1, -0.172], [0.1, 0.1, -0.172], [0.095, 0.165, -0.168], [-0.095, 0.165, -0.168]], [0, 0, -1], { c: DARK });
@@ -418,7 +448,7 @@ const FOES = {
   },
   chevalier(k) {
     k.push(0, 0, 0, 0, 0, 0, 1.12);
-    ring(k, 0.36, 10); legs(k, { r: 0.078, leg: { c: STEEL, team: 0 }, bootO: { c: IRON }, boot: [0.14, 0.11, 0.23] });
+    legs(k, { r: 0.078, leg: { c: STEEL, team: 0 }, bootO: { c: IRON }, boot: [0.14, 0.11, 0.23] });
     k.rev([[0.215, 0.27], [0.155, 0.42]], 7, tm(T1, { sz: 0.88, a0: PI / 7, a1: TAU + PI / 7 })); k.rev([[0.158, 0.4], [0.222, 0.545], [0.11, 0.66]], 7, { c: STEEL, sz: 0.9, a0: PI / 7, a1: TAU + PI / 7 });
     k.sheet([[-0.075, 0.075].map((x) => [x, 0.6, -0.168]), [-0.09, 0.09].map((x) => [x, 0.5, -0.215]), [-0.1, 0.1].map((x) => [x, 0.2, -0.225])], [0, 0, -1], tm(T1));
     pauldrons(k, 0.245, 0.58, 0.135, 6, { tilt: 0.5 });
@@ -431,7 +461,7 @@ const FOES = {
     k.pop();
   },
   archer(k) {
-    ring(k); legs(k, { leg: { c: '#8a6a4a', team: 0 }, bootO: { c: DLEATHER } });
+    legs(k, { leg: { c: '#8a6a4a', team: 0 }, bootO: { c: DLEATHER } });
     k.rev([[0.2, 0.27], [0.15, 0.42]], 7, tm(T2, { sz: 0.86, a0: PI / 7, a1: TAU + PI / 7 })); k.rev([[0.152, 0.4], [0.185, 0.53], [0.09, 0.64]], 7, { c: LEATHER, sz: 0.9, a0: PI / 7, a1: TAU + PI / 7 });
     k.rev([[0.245, 0.52], [0.16, 0.64]], 7, tm(T1, { a0: PI / 7, a1: TAU + PI / 7 })); // capeline
     k.limb([[0, 0.6, 0.0, 0.15], [0, 0.73, -0.02, 0.182], [0, 0.88, 0.05, 0.125], [0, 0.96, 0.2, 0.05], [0, 0.93, 0.29, 0]], 7, tm('#b4bdcf', { ph: PI / 14 * 3 }));
@@ -448,7 +478,7 @@ const FOES = {
   },
   bombeur(k) {
     k.push(0, 0, 0, 0, 0, 0, 0.86);
-    ring(k, 0.32, 9); legs(k, { hip: 0.2, gap: 0.08, r: 0.06, boot: [0.13, 0.08, 0.2], leg: { c: '#8a6a4a', team: 0 }, bootO: { c: '#33202a' } });
+    legs(k, { hip: 0.2, gap: 0.08, r: 0.06, boot: [0.13, 0.08, 0.2], leg: { c: '#8a6a4a', team: 0 }, bootO: { c: '#33202a' } });
     k.rev([[0.14, 0.15], [0.175, 0.25], [0.1, 0.38]], 7, tm(T1, { a0: PI / 7, a1: TAU + PI / 7 }));
     k.push(0, 0.42, -0.05, 0.34); // tête ronde, bonnet et grosses lunettes
     k.rev([[0.09, -0.08], [0.135, 0.03]], 7, { c: SKIN, a0: PI / 7, a1: TAU + PI / 7 }); k.rev([[0.146, 0.02], [0.125, 0.1], [0, 0.16]], 7, tm(T1, { a0: PI / 7, a1: TAU + PI / 7 }));
@@ -462,7 +492,7 @@ const FOES = {
     k.pop();
   },
   chaman(k) {
-    ring(k, 0.4, 14); const FE = ['#ffb02e', '#2fc79a', '#ff6a2a', '#2fc79a', '#ffb02e'];
+    const FE = ['#ffb02e', '#2fc79a', '#ff6a2a', '#2fc79a', '#ffb02e'];
     for (const s of SIDES) k.block(0.13, 0.08, 0.2, { x: s * 0.1, y: 0.04, z: -0.15, tz: 0.7, skip: 'd', c: DLEATHER, part: s < 0 ? 1 : 2 });
     k.rev([[0.3, 0.05], [0.2, 0.34], [0.19, 0.56], [0.1, 0.7]], 12, tm(T1));                                      // robe
     k.rev([[0.325, 0.03], [0.285, 0.12]], 12, { c: DLEATHER }); k.rev([[0.292, 0.12], [0.272, 0.17]], 12, { c: BONE });
@@ -487,7 +517,7 @@ const FOES = {
     k.ico(0.088, 1, { x: 0.38, y: 1.1, z: -0.24, c: '#3dff6e', glow: 1.15, part: 3 });
   },
   chauvesouris(k) {
-    const F = '#5a3b78', W = '#8b4fb0';
+    const F = '#5a3b78';
     k.rev([[0, 0.02], [0.12, 0.1], [0.145, 0.24], [0, 0.4]], 8, { c: F, z: 0.02 }); k.rev([[0.03, 0.05], [0.09, 0.13], [0.09, 0.19], [0, 0.24]], 5, { z: -0.045, c: '#a57fc4', flat: true, a0: -1.2, a1: 1.2 });
     for (const s of SIDES) {
       k.limb([[s * 0.075, 0.33, 0.01, 0.06], [s * 0.15, 0.52, 0.0, 0]], 4, { c: F, t: 0.6 }); k.mark([[s * 0.05, 0.36, -0.035], [s * 0.115, 0.35, -0.03], [s * 0.137, 0.47, -0.012]], [0, 0.2, -1], { c: '#ff8fb8' });
@@ -495,7 +525,7 @@ const FOES = {
       k.mark([[s * 0.012, 0.215, -0.135], [s * 0.042, 0.215, -0.13], [s * 0.027, 0.155, -0.14]], [0, 0, -1], { c: '#ffffff' });
       // aile : bord d'attaque osseux, bord de fuite festonné
       const top = [[0.09, 0.27, 0.0], [0.3, 0.4, -0.06], [0.44, 0.37, -0.02], [0.6, 0.27, 0.05], [0.72, 0.14, 0.1]], bot = [[0.08, 0.14, 0.05], [0.24, 0.08, 0.1], [0.36, 0.17, 0.08], [0.5, 0.05, 0.13], [0.72, 0.13, 0.1]], m = (p) => [s * p[0], p[1], p[2]];
-      k.sheet([top.map(m), bot.map(m)], [0, 0.2, -1], { c: W, back: '#6d3b8d', part: 5, shade: [0.75, 1.1] });
+      k.sheet([top.map(m), bot.map(m)], [0, 0.2, -1], { c: T1, team: 1, back: T3, backTeam: 1, part: 5, shade: [0.75, 1.1] });
       k.limb([m([0.08, 0.27, -0.01]), m([0.3, 0.41, -0.065]), m([0.72, 0.14, 0.095])].map((p, i) => [...p, [0.028, 0.024, 0][i]]), 3, { c: F, part: 5 });
       k.limb([[s * 0.05, 0.08, 0, 0.02], [s * 0.06, 0.0, -0.03, 0.0]], 3, { c: INK });
     }
@@ -526,22 +556,21 @@ const FOES = {
   gelee(k) { slime(k, 0.55, 0.62, 13, '#46c832', true); },
   geleette(k) { slime(k, 0.29, 0.4, 9, '#8fe02e', false); },
   spectre(k) {
-    const C1 = '#c4e8ff', C2 = '#8cc9f0';
-    // drapé sans jambes, ourlet déchiré qui flotte au-dessus du sol
+    const C1 = '#ffffff', C2 = '#dcd2d8';
+    // drapé sans jambes, ourlet déchiré qui flotte au-dessus du sol ; teinté comme les autres : pâle mais rouge, jamais pris pour l'un des vôtres
     const N = 12, rows = [[0.33, 0.1, 0.12], [0.24, 0.32, 0.04], [0.19, 0.55, 0], [0.13, 0.72, 0]];
     const t = new Tris(), P = (i, j) => { const [r, y, z] = rows[i], a = j / N * TAU, q = i === 0 && j % 2; return [sin(a) * r * (q ? 0.86 : 1.06), y + (q ? 0.13 : -0.04), -cos(a) * r * (q ? 0.86 : 1.06) + z]; }, M = (i, j) => { const a = j / N * TAU; return norm([sin(a), i > 2 ? 0.8 : 0.3, -cos(a)]); };
     for (let i = 0; i < 3; i++) for (let j = 0; j < N; j++) t.quad(P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), M(i, j), M(i, j + 1), M(i + 1, j + 1), M(i + 1, j));
-    k.add(t.geo(), { c: C2, shade: [0.72, 1.3] });
-    k.limb([[0, 0.62, 0.0, 0.16], [0, 0.78, -0.03, 0.205], [0, 0.95, 0.03, 0.15], [0, 1.04, 0.16, 0]], 8, { c: C1, ph: PI / 8 });
-    k.push(0, 0.78, -0.03, 0.12); k.mark([[-0.07, -0.13, -0.2], [0.07, -0.13, -0.2], [0.125, 0.0, -0.205], [0.075, 0.12, -0.19], [-0.075, 0.12, -0.19], [-0.125, 0.0, -0.205]], [0, 0, -1], { c: '#16264d' });
-    for (const s of SIDES) k.mark([[s * 0.022, -0.012, -0.212], [s * 0.09, -0.03, -0.212], [s * 0.1, 0.04, -0.21], [s * 0.03, 0.075, -0.21]], [0, 0, -1], { c: '#7df3ff', glow: 1.25 }); k.mark([[-0.028, -0.1, -0.21], [0.028, -0.1, -0.21], [0.034, -0.05, -0.212], [0, -0.03, -0.212], [-0.034, -0.05, -0.212]], [0, 0, -1], { c: '#7df3ff', glow: 1.1 }); k.pop();
+    k.add(t.geo(), tm(C2, { shade: [0.72, 1.3] }));
+    k.limb([[0, 0.62, 0.0, 0.16], [0, 0.78, -0.03, 0.205], [0, 0.95, 0.03, 0.15], [0, 1.04, 0.16, 0]], 8, tm(C1, { ph: PI / 8 }));
+    k.push(0, 0.78, -0.03, 0.12); k.mark([[-0.07, -0.13, -0.2], [0.07, -0.13, -0.2], [0.125, 0.0, -0.205], [0.075, 0.12, -0.19], [-0.075, 0.12, -0.19], [-0.125, 0.0, -0.205]], [0, 0, -1], { c: '#2a1230' });
+    for (const s of SIDES) k.mark([[s * 0.022, -0.012, -0.212], [s * 0.09, -0.03, -0.212], [s * 0.1, 0.04, -0.21], [s * 0.03, 0.075, -0.21]], [0, 0, -1], { c: '#ffe9a8', glow: 1.25 }); k.mark([[-0.028, -0.1, -0.21], [0.028, -0.1, -0.21], [0.034, -0.05, -0.212], [0, -0.03, -0.212], [-0.034, -0.05, -0.212]], [0, 0, -1], { c: '#ffe9a8', glow: 1.1 }); k.pop();
     for (const s of SIDES) { // manches tendues et griffes
-      k.limb([[s * 0.14, 0.6, -0.02, 0.07], [s * 0.27, 0.6, -0.2, 0.075], [s * 0.29, 0.55, -0.36, 0.1]], 5, { c: C2, part: 3, shade: [0.8, 1.2] });
-      for (const q of [-1, 0, 1]) k.limb([[s * 0.29 + q * 0.04, 0.58, -0.33, 0.026], [s * 0.29 + q * 0.065, 0.55, -0.52, 0]], 3, { c: '#f2fbff', part: 3 });
+      k.limb([[s * 0.14, 0.6, -0.02, 0.07], [s * 0.27, 0.6, -0.2, 0.075], [s * 0.29, 0.55, -0.36, 0.1]], 5, tm(C2, { part: 3, shade: [0.8, 1.2] }));
+      for (const q of [-1, 0, 1]) k.limb([[s * 0.29 + q * 0.04, 0.58, -0.33, 0.026], [s * 0.29 + q * 0.065, 0.55, -0.52, 0]], 3, { c: '#fff3ea', part: 3 });
     }
   },
   squelette(k) {
-    ring(k, 0.31, 10);
     for (const s of SIDES) { const part = s < 0 ? 1 : 2; k.limb([[s * 0.075, 0.36, 0, 0.034], [s * 0.085, 0.2, -0.03, 0.026], [s * 0.085, 0.03, 0.01, 0.034]], 4, { c: BONE, part, ph: PI / 4 }); k.block(0.09, 0.05, 0.17, { x: s * 0.09, y: 0.025, z: -0.04, tz: 0.6, skip: 'db', c: BONE, part }); }
     k.block(0.2, 0.08, 0.12, { y: 0.37, c: BONE, tx: 0.75, skip: 'd' }); k.limb([[0, 0.4, 0.02, 0.032], [0, 0.6, 0.02, 0.028]], 4, { c: '#d8caa4' });
     for (const [y, r] of [[0.445, 0.12], [0.515, 0.15], [0.585, 0.135]]) k.rev([[r * 0.9, -0.024], [r, 0.024]], 6, { y, sz: 0.8, c: BONE });
@@ -557,7 +586,7 @@ const FOES = {
   },
   necro(k) {
     const R1 = '#3b2a5c', R2 = '#2a1d44', G = '#3dffa0';
-    k.push(0, 0, 0, 0, 0, 0, 0.92); ring(k, 0.45, 14); for (const s of SIDES) k.block(0.13, 0.07, 0.2, { x: s * 0.1, y: 0.035, z: -0.2, tz: 0.7, skip: 'd', c: '#1b1230', part: s < 0 ? 1 : 2 });
+    k.push(0, 0, 0, 0, 0, 0, 0.92); for (const s of SIDES) k.block(0.13, 0.07, 0.2, { x: s * 0.1, y: 0.035, z: -0.2, tz: 0.7, skip: 'd', c: '#1b1230', part: s < 0 ? 1 : 2 });
     k.rev([[0.34, 0.03], [0.22, 0.42], [0.2, 0.66], [0.11, 0.84]], 12, { c: R1 }); k.rev([[0.352, 0.02], [0.32, 0.11]], 12, tm(T1));                  // robe, ourlet rouge
     k.sheet([[0.83, 0.07, -0.13], [0.62, 0.075, -0.225], [0.42, 0.085, -0.245], [0.12, 0.1, -0.335]].map(([y, w, z]) => [-w, w].map((x) => [x, y, z])), [0, 0.2, -1], tm(T1)); // étole
     k.mark([[0, 0.52, -0.247], [0.045, 0.46, -0.252], [0, 0.4, -0.258], [-0.045, 0.46, -0.252]], [0, 0, -1], { c: GOLD });
@@ -603,14 +632,14 @@ const FOES = {
     k.sheet([[0.5, 0.14], [0.36, 0.13], [0.16, 0.0]].map(([y, w]) => [-1, 0, 1].map((u) => [-0.31 + u * w, y, -0.29 + u * u * 0.05])), [0, 0, -1], tm(T1, { back: DWOOD, part: 3 })); k.mark([[-0.33, 0.24, -0.297], [-0.29, 0.24, -0.297], [-0.29, 0.49, -0.297], [-0.33, 0.49, -0.297]], [0, 0, -1], { c: '#fff4e0', part: 3 }); k.pop();
   },
   mage(k) {
-    const R = '#e4f4ff', I = '#52d6ff';
-    ring(k, 0.38, 10); for (const s of SIDES) k.block(0.12, 0.07, 0.2, { x: s * 0.09, y: 0.035, z: -0.16, tz: 0.7, skip: 'db', c: '#8a5a3a', part: s < 0 ? 1 : 2 });
-    k.rev([[0.3, 0.04], [0.19, 0.36], [0.18, 0.55]], 8, { c: R, shade: [0.72, 1.05] }); k.rev([[0.318, 0.03], [0.285, 0.11]], 8, { c: I });
+    const R = '#fff1dc', I = '#52d6ff';
+    for (const s of SIDES) k.block(0.12, 0.07, 0.2, { x: s * 0.09, y: 0.035, z: -0.16, tz: 0.7, skip: 'db', c: '#8a5a3a', part: s < 0 ? 1 : 2 });
+    k.rev([[0.3, 0.04], [0.19, 0.36], [0.18, 0.55]], 8, { c: R, shade: [0.72, 1.05] }); k.rev([[0.318, 0.03], [0.285, 0.11]], 8, tm(T1));
     k.rev([[0.26, 0.48], [0.1, 0.66]], 8, tm(T1));                                       // mantelet rouge
     k.rev([[0.13, 0.62], [0.13, 0.78]], 6, { c: '#f2c3a0' });
     k.limb([[0, 0.72, -0.12, 0.09], [0, 0.56, -0.2, 0.085], [0, 0.36, -0.24, 0]], 5, { c: '#ffffff', w: 1.15 });          // barbe
     for (const s of SIDES) k.mark([[s * 0.03, 0.735, -0.135], [s * 0.085, 0.725, -0.115], [s * 0.085, 0.765, -0.11], [s * 0.03, 0.755, -0.132]], [0, 0, -1], { c: '#0f6fd0', glow: 1.1 });
-    k.push(0, 0.775, 0, 0.14, 0, 0.05); k.rev([[0.28, -0.03], [0.15, 0.03, 1]], 9, { c: '#f1fbff' }); k.limb([[0, 0.03, 0, 0.16], [0, 0.2, 0.02, 0.1], [0.03, 0.34, 0.09, 0.05], [0.1, 0.38, 0.17, 0]], 6, { c: '#8bd9f7' }); k.rev([[0.168, 0.02], [0.15, 0.095]], 7, tm(T1)); k.pop();
+    k.push(0, 0.775, 0, 0.14, 0, 0.05); k.rev([[0.28, -0.03], [0.15, 0.03, 1]], 9, tm(T1)); k.limb([[0, 0.03, 0, 0.16], [0, 0.2, 0.02, 0.1], [0.03, 0.34, 0.09, 0.05], [0.1, 0.38, 0.17, 0]], 6, tm(T1)); k.rev([[0.168, 0.02], [0.15, 0.095]], 7, { c: '#ffc94a' }); k.pop();
     for (const s of SIDES) { k.gem(0.055, 0.02, { x: s * 0.25, y: 0.58, z: 0.02, rz: -s * 0.55, up: 0.24, c: I, glow: 1.1 }); }
     arm(k, [0.2, 0.55, 0], [0.33, 0.56, -0.22], 0.06, { c: R, team: 0 }); arm(k, [-0.2, 0.55, 0], [-0.32, 0.6, -0.24], 0.06, { c: R, team: 0 });
     k.limb([[0.34, 0.03, -0.22, 0.022], [0.35, 0.95, -0.25, 0.024]], 4, { c: '#dfe9f7', part: 3 });
@@ -843,8 +872,91 @@ const LEGENDS = {
 
 const CAPED = { drake: { wings: true }, chauvesouris: { wings: true }, tour: { cape: true }, baliste: { cape: true } };
 const HIPS = { brute: 0.62, loup: 0.38, rat: 0.14, bombeur: 0.17, cavalier: 0.62, golem: 0.85, drake: 0.5, gobelin: 0.26, chevalier: 0.4, chaman: 0.3, mage: 0.3, necro: 0.3 };
-export function buildEnemy(type) {
-  const t = FOES[type] ? type : 'fantassin', k = new Unit(); FOES[t](k);
+// Ennemis courants en foule. Un guerrier est décrit par son casque, sa carrure et ce qu'il tient ; les bêtes ont leur propre silhouette.
+const guerrier = (o) => (k, simple) => {
+  const leger = simple && !!(o.plus || o.bouclier === 'ecu'), n = leger ? 5 : simple ? 6 : 7; if (o.s) k.push(0, 0, 0, 0, 0, 0, o.s);
+  jambes(k, { mat: o.jambes });
+  if (simple) carrure(k, 5, leger ? 3 : 4, o.torse); else k.rev([[0.19, 0.285], [0.232, 0.535], [0.1, 0.655]], 6, tm(T1, { sz: 0.92, shade: [0.6, 1.04], ...o.torse }));
+  k.rev((simple && o.casqueS) || o.casque || [[0.145, 0.6], [0.165, 0.74], [0, 0.96]], n, tm(T1, { rx: 0.09, a0: PI / n, a1: TAU + PI / n, shade: [0.62, 1.28], ...o.tete }));
+  if (!simple) epaules(k, 0.248, 0.56, 0.118, o.epaules);
+  const z = -0.19; k.mark([[-0.08, 0.675, z], [0.08, 0.675, z], [0.07, 0.765, z + 0.015], [-0.07, 0.765, z + 0.015]], [0, 0.2, -1], { c: DARK }); // fente du casque
+  if (o.arme !== null) pique(k, [0.31, 0.5, -0.12], o.arme || [0.4, 1.08, -0.37], simple ? 0.045 : 0.05, o.lame);
+  if (o.bouclier === 'rond' && !simple) k.rev([[0.155, 0], [0, 0.055]], 6, { x: -0.23, y: 0.42, z: -0.2, rx: -PI / 2, c: '#c9d2e2', part: 3, flat: true, ...o.ecu });
+  if (o.bouclier === 'ecu') { // grand écu rouge à croix claire
+    k.sheet([[0.76, -0.36], [0.05, -0.36]].map(([y, z0]) => [-0.34, 0, 0.34].map((x) => [x, y, z0 + x * x * 1.2])), [0, 0, -1], tm(T1, { part: 3, shade: [0.8, 1.08] }));
+    k.mark([[-0.04, 0.09, -0.372], [0.04, 0.09, -0.372], [0.04, 0.74, -0.372], [-0.04, 0.74, -0.372]], [0, 0, -1], { c: '#fff4e0', part: 3 });
+    if (!simple) k.sheet([0.51, 0.42].map((y) => [-0.32, 0, 0.32].map((x) => [x, y, -0.374 + x * x * 1.2])), [0, 0, -1], { c: '#fff4e0', part: 3 });
+  }
+  if (o.plus) o.plus(k, simple); if (o.s) k.pop();
+};
+const goutte = (r, h, n, c) => (k, simple) => {
+  const m = simple ? n - 2 : n; k.rev([[r * 0.8, 0], [r, h * 0.2], [r * 0.86, h * 0.6], [0, h]], m, { c, shade: [1.3, 0.95] });
+  for (const s of SIDES) k.mark([[s * r * 0.12, h * 0.42, -r * 1.02], [s * r * 0.5, h * 0.42, -r * 0.9], [s * r * 0.44, h * 0.7, -r * 0.74], [s * r * 0.12, h * 0.7, -r * 0.84]], [0, 0.3, -1], { c: '#ffffff', glow: 1.05 });
+};
+const SIMPLES = {
+  fantassin: guerrier({ bouclier: 'rond', jambes: { c: T3 } }),
+  bouclier: guerrier({ bouclier: 'ecu', casque: [[0.17, 0.58], [0.175, 0.76], [0, 0.965]], arme: [0.36, 1.3, -0.18], lame: { c: WOOD } }),
+  chevalier: guerrier({ s: 1.12, casque: [[0.16, 0.6], [0.172, 0.86], [0, 0.95]], tete: { c: '#c6cfde', team: 0 }, epaules: { sx: 1.25, sy: 1.25, sz: 1.25 }, jambes: { c: STEEL, team: 0 }, plus: (k, simple) => k.limb([[0, 0.86, -0.12, 0], [0, 1.0, 0.0, 0.085], [0, 0.72, 0.28, 0]], simple ? 3 : 4, tm(T1, { w: 0.7 })) }),
+  archer: guerrier({ casque: [[0.24, 0.53], [0.18, 0.74], [0, 0.96]], torse: { c: '#9a6238', team: 0 }, jambes: { c: '#8a6a4a', team: 0 }, epaules: { sx: 0.8, sy: 0.8, sz: 0.8 }, arme: null, plus: (k) => { const B = (u, z) => [-0.1 + u * 0.4, 0.53 + u * 0.3, z]; k.limb([[...B(-1, -0.18), 0], [...B(0, -0.42), 0.04], [...B(1, -0.18), 0]], 3, { c: '#d99a4e', part: 3, ref: [0, 0, 1] }); } }),
+  squelette: guerrier({ bouclier: 'rond', ecu: { c: WOOD }, casque: [[0.12, 0.64], [0.16, 0.79], [0, 0.965]], tete: { c: BONE, team: 0 }, torse: { c: '#d8caa4', team: 0, sx: 0.82 }, jambes: { c: BONE, team: 0, r: 0.05 }, epaules: { sx: 0.8, sy: 0.8, sz: 0.8 }, lame: { c: '#b98f6a' }, plus: (k, simple) => { if (simple) k.rev([[0.13, -0.05], [0, 0.1]], 4, tm(T1, { x: -0.2, y: 0.6 })); } }),
+  bombeur: guerrier({ s: 0.86, casque: [[0.15, 0.36], [0.15, 0.48], [0, 0.6]], casqueS: [[0.17, 0.36], [0, 0.62]], arme: null, plus: (k, simple) => { k.rev([[0.1, 0.57], [0.22, 0.74], [0, 0.98]], simple ? 4 : 7, { c: '#2b2f45', part: 3, shade: [0.8, 1.2] }); k.gem(0.09, 0, { y: 1.02, z: -0.03, up: 0.17, n: 3, c: '#ff8a1c', glow: 1.25, part: 3 }); } }),
+  spectre(k, simple) {
+    const n = simple ? 6 : 8; k.rev([[0.35, 0.06], [0.2, 0.52], [0.13, 0.7]], n, tm('#dcd2d8', { shade: [0.72, 1.3] })); k.rev([[0.17, 0.62], [0.205, 0.78], [0.13, 0.95], [0, 1.03]], n, tm('#ffffff', { rx: 0.05 }));
+    k.mark([[-0.09, 0.66, -0.225], [0.09, 0.66, -0.225], [0.09, 0.86, -0.215], [-0.09, 0.86, -0.215]], [0, 0.2, -1], { c: '#2a1230' });
+    if (!simple) for (const s of SIDES) { k.limb([[s * 0.14, 0.6, -0.02, 0.07], [s * 0.29, 0.55, -0.38, 0.09]], 4, tm('#dcd2d8', { part: 3, shade: [0.8, 1.2] })); k.mark([[s * 0.022, 0.75, -0.232], [s * 0.08, 0.74, -0.232], [s * 0.08, 0.81, -0.228], [s * 0.022, 0.8, -0.228]], [0, 0, -1], { c: '#ffe9a8', glow: 1.25 }); }
+  },
+  rat(k, simple) {
+    const F = '#7d6a66', n = simple ? 4 : 6; k.limb([[0, 0.2, 0.28, 0.04], [0, 0.22, 0.12, 0.14], [0, 0.22, -0.16, 0.115], [0, 0.18, -0.4, 0]], n, { c: F, w: 1.1, ph: PI / n });
+    k.sheet([[0.2, 0.14], [0.02, 0.17], [-0.1, 0.15]].slice(0, simple ? 2 : 3).map(([z, r]) => [-1.1, 0, 1.1].map((a) => [sin(a) * r * 1.16, 0.22 + cos(a) * r, z])), [0, 1, 0], tm(T1));
+    for (const s of SIDES) { k.mark([[s * 0.05, 0.3, -0.13], [s * 0.18, 0.31, -0.13], [s * 0.13, 0.42, -0.12]], [0, 0.3, -1], { c: '#ff9fae' }); for (const [z, q] of [[-0.15, 1], [0.13, -1]]) k.limb([[s * 0.1, 0.16, z, 0.045], [s * 0.11, 0, z - 0.02, 0.03]], 3, { c: '#6a5653', part: s * q < 0 ? 1 : 2 }); }
+    k.limb([[0, 0.18, 0.26, 0.035], [0.02, 0.2, 0.64, 0]], 3, { c: '#ff9fae' });
+  },
+  loup(k, simple) {
+    const F = '#5e3440', n = simple ? 4 : 6; k.limb([[0, 0.4, 0.38, 0.09], [0, 0.4, 0.1, 0.15], [0, 0.44, -0.2, 0.19]], n, { c: F, ph: PI / n });
+    if (!simple) k.rev([[0.235, -0.15], [0.2, 0.04], [0, 0.16]], 7, tm(T1, { y: 0.47, z: -0.2, rx: -1.0 }));
+    k.limb([[0, 0.6, -0.26, 0.13], [0, 0.56, -0.46, 0.1], [0, 0.5, -0.66, 0]], n, { c: F, ph: PI / n });
+    for (const s of SIDES) { k.mark([[s * 0.04, 0.68, -0.3], [s * 0.13, 0.66, -0.29], [s * 0.12, 0.84, -0.28]], [0, 0.2, -1], { c: '#ffd23e' }); for (const [z, q] of [[-0.17, 1], [0.28, -1]]) k.limb([[s * 0.11, 0.38, z, 0.075], [s * 0.125, 0, z - 0.02, simple ? 0 : 0.05]], 3, { c: F, part: s * q < 0 ? 1 : 2 }); }
+    k.limb([[0, 0.44, 0.36, 0.07], [0, 0.7, 0.64, 0]], 3, tm(T1)); k.sheet([0.28, -0.06].map((z) => [-1.3, 0, 1.3].map((a) => [sin(a) * 0.18, 0.41 + cos(a) * 0.19, z])), [0, 1, 0], tm(T1));
+  },
+  chauvesouris(k, simple) {
+    k.rev([[0, 0.02], [0.145, 0.2], [0, 0.42]], simple ? 5 : 7, { c: '#5a3b78', z: 0.02 }); if (!simple) k.rev([[0.13, 0.08], [0.155, 0.14]], 7, tm(T1, { z: 0.02 }));
+    for (const s of SIDES) {
+      k.mark([[s * 0.02, 0.24, -0.125], [s * 0.085, 0.25, -0.11], [s * 0.08, 0.32, -0.09], [s * 0.02, 0.29, -0.11]], [0, 0.3, -1], { c: '#ffe066', glow: 1.15 }); k.mark([[s * 0.04, 0.32, 0], [s * 0.14, 0.3, 0], [s * 0.15, 0.52, 0]], [0, 0.2, -1], { c: '#8b4fb0' });
+      k.sheet([[[0.09, 0.27, 0], [0.4, 0.4, -0.05], [0.72, 0.14, 0.1]], [[0.08, 0.13, 0.05], [0.36, 0.1, 0.1], [0.7, 0.12, 0.1]]].map((r) => r.map(([x, y, z]) => [s * x, y, z])), [0, 0.2, -1], { c: T1, team: 1, back: T3, backTeam: 1, part: 5, shade: [0.75, 1.1] });
+    }
+  },
+  chaman(k, simple) {
+    const n = simple ? 5 : 7; k.rev(simple ? [[0.31, 0.04], [0.12, 0.68]] : [[0.3, 0.04], [0.25, 0.5], [0.1, 0.7]], n, tm(T1, { shade: [0.62, 1.1] }));
+    if (!simple) k.rev([[0.29, 0.5], [0.12, 0.72]], n, { c: '#8a6a4a' });
+    k.push(0, 0.78, -0.06, 0.16); k.rev([[0.12, -0.18], [0.18, 0.06], [0, 0.26]], n, { c: '#c98238', shade: [0.8, 1.15] });
+    for (const q of SIDES) k.mark([[q * 0.03, 0.02, -0.19], [q * 0.12, 0.05, -0.15], [q * 0.11, 0.12, -0.14], [q * 0.03, 0.09, -0.18]], [0, 0, -1], { c: '#5dff7a', glow: 1.2 });
+    ['#ffb02e', '#2fc79a', '#ff6a2a', '#2fc79a', '#ffb02e'].forEach((c, i) => { const a = (i - 2) * 0.42, x = sin(a), y = cos(a); k.mark([[x * 0.13 - y * 0.05, 0.14 + y * 0.08, -0.08], [x * 0.13 + y * 0.05, 0.14 + y * 0.08, -0.08], [x * 0.34, 0.16 + y * 0.32, -0.02]], [0, 0.3, -1], { c }); }); // plumes
+    k.pop(); if (!simple) { arm(k, [0.2, 0.6, -0.02], [0.36, 0.6, -0.2], 0.055, { c: SKIN, team: 0, n: 3 }); horn(k, [[0.11, 0.98, -0.06, 0.05], [0.32, 1.04, -0.06, 0.04], [0.33, 1.24, -0.08, 0]], 3); }
+    k.limb([[0.37, 0.05, -0.24, 0.03], [0.38, 1.05, -0.24, 0.03]], 3, { c: WOOD, part: 3 }); k.gem(0.09, 0.07, { x: 0.38, y: 1.1, z: -0.24, n: simple ? 3 : 4, c: '#38e04f', glow: 1.15, part: 3 });
+  },
+  gelee: goutte(0.55, 0.66, 9, '#46c832'),
+  geleette: goutte(0.29, 0.4, 7, '#8fe02e'),
+  cavalier(k, simple) {
+    const H = '#6b4a3a', H2 = '#4a3129', n = simple ? 4 : 6;
+    k.limb([[0, 0.7, 0.62, 0.12], [0, 0.72, 0.1, 0.27], [0, 0.76, -0.4, 0.2]], n, tm(T1, { ph: PI / n, shade: [0.7, 1.05] })); k.limb([[0, 0.8, -0.34, 0.17], [0, 1.24, -0.6, 0.12], [0, 1.02, -0.94, 0]], n - 1, { c: H, w: 0.85, ph: PI / (n - 1) });
+    for (const s of SIDES) for (const [z, q] of [[-0.28, 1], [0.38, -1]]) k.limb([[s * 0.13, 0.62, z, 0.085], [s * 0.14, 0, z, 0]], 3, { c: H2, part: s * q < 0 ? 1 : 2 });
+    k.rev([[0.17, 0.9], [0.25, 1.14], [0, 1.32]], n - 1, tm(T2, { z: 0.1, sz: 0.8 })); k.rev([[0.15, 1.24], [0.16, 1.38], [0, 1.6]], n - 1, { c: STEEL, z: 0.1 });
+    pique(k, [0.36, 1.02, 0.4], [0.28, 1.05, -1.3], 0.05, { c: '#fff1dc' }); if (!simple) epaules(k, 0.23, 1.2, 0.12, { z: 0.1 });
+  },
+  brute(k, simple) {
+    const P = '#e0a070', n = simple ? 5 : 6; jambes(k, { hip: 0.62, gap: 0.24, r: 0.21, mat: { c: T2 } });
+    if (!simple) k.rev([[0.4, 0.5], [0.5, 0.86], [0.48, 1.05]], n, { c: P, sz: 0.88 });
+    k.rev(simple ? [[0.42, 0.5], [0.6, 1.16], [0.2, 1.52]] : [[0.5, 1.0], [0.55, 1.18], [0.2, 1.5]], n, tm(T1, { sz: 0.86, shade: [0.72, 1.05] }));
+    if (!simple) for (const s of SIDES) k.rev([[0.35, -0.13], [0.31, 0.09], [0, 0.32]], 5, tm(T1, { x: s * 0.6, y: 1.34, rz: -s * 0.35 }));
+    k.rev([[0.2, 1.42], [0.2, 1.64], [0, 1.86]], n - (simple ? 1 : 2), tm(T1, { z: -0.28, shade: [0.9, 1.2] })); k.mark([[-0.13, 1.5, -0.5], [0.13, 1.5, -0.5], [0.12, 1.6, -0.49], [-0.12, 1.6, -0.49]], [0, 0.2, -1], { c: DARK });
+    k.limb([[0.8, 0.9, -0.42, 0.07], [0.96, 1.86, -0.58, 0.24]], simple ? 3 : 4, { c: WOOD, part: 3, cap: 'b' }); if (!simple) k.limb([[0.66, 1.2, 0, 0.17], [0.8, 1.0, -0.4, 0.13]], 3, { c: P, part: 3 });
+  },
+};
+
+// Les ennemis rares n'ont qu'un modèle : detail est alors sans effet.
+export const allegeable = (type) => !!SIMPLES[type];
+export function buildEnemy(type, detail = 0) {
+  const t = FOES[type] ? type : 'fantassin', k = new Unit(); if (detail && SIMPLES[t]) SIMPLES[t](k, detail > 1); else FOES[t](k);
   return k.done(t, ENEMIES[t].h, { hip: HIPS[t] ?? 0.36, ...CAPED[t] });
 }
 export function buildHero(heroId) {

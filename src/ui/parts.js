@@ -4,6 +4,7 @@ import { WEAPONS, WEAPON_IDS } from '../data/weapons.js';
 import { ELEMENTS } from '../data/elements.js';
 import { HEROES, POWERS } from '../data/heroes.js';
 import { RELICS } from '../data/relics.js';
+import { BOSSES } from '../data/enemies.js';
 
 export const etoiles = (n, cls = '') => html`<span class="etoiles ${cls}" role="img" aria-label="${n} étoile${n > 1 ? 's' : ''} sur 3">${[0, 1, 2].map((i) => ic(i < n ? 'etoile' : 'etoilevide'))}</span>`;
 export const prix = (n, sorte = 'or') => html`<span class="prix">${ic(sorte)}<b>${court(n)}</b></span>`;
@@ -28,14 +29,31 @@ export function listeArmes(ui, slot, level) {
   return html`<div class="liste">${ids.map((id) => ligneArme(ui, id, { actif: eq[slot] === id, autre: eq[1 - slot] === id, level }))}
     ${slot === 1 && eq[1] ? html`<button class="btn bleu" data-a="retirerArme">Retirer cette arme</button>` : ''}</div>`;
 }
-export function carteHeros(ui, id) {
+// Commandant : un portrait encadré, son bonus permanent, son ultime.
+export const portrait = (ui, id, cls = '') => html`<span class="portrait ${cls}" style="--h:${HEROES[id].color}">${ui.vig('heros', id)}</span>`;
+export function carteCommandant(ui, id) {
   const h = HEROES[id], ouvert = ui.save.heroOpen(id), actif = ui.save.s.equip.hero === id;
-  return html`<button class="heros ${actif ? 'actif' : ''} ${ouvert ? '' : 'ferme'}" data-a="choisirHeros" data-id="${id}" data-s="${ouvert ? 'ok' : 'erreur'}" style="--h:${h.color}">
-    <span class="heros-img">${ui.vig('heros', id)}${ouvert ? '' : ic('cadenas', { cls: 'verrou' })}</span>
-    <span class="heros-txt"><b>${h.nom}</b><small>${h.titre}</small><span class="effet">${h.passif}</span>
-    ${ouvert ? html`<span class="ult">${ic('ult:' + h.ult.id)}<span><b>${h.ult.nom}.</b> ${h.ult.desc}</span></span>` : html`<span class="cond">${ic('cadenas')}${victoires(h.unlock - ui.save.wins())}</span>`}</span></button>`;
+  return html`<button class="cmdt ${actif ? 'actif' : ''} ${ouvert ? '' : 'ferme'}" data-a="choisirCommandant" data-id="${id}" data-s="${ouvert ? 'ok' : 'erreur'}">
+    <span class="cmdt-g">${portrait(ui, id)}${actif ? html`<em>En poste</em>` : ''}${ouvert ? '' : ic('cadenas', { cls: 'verrou' })}</span>
+    <span class="cmdt-txt"><b>${h.nom}</b><small>${h.titre}</small><span class="cmdt-l">${ic('monter')}<span><b>Bonus.</b> ${h.passif}</span></span><span class="cmdt-l">${ic('ult:' + h.ult.id)}<span><b>${h.ult.nom}.</b> ${h.ult.desc}</span></span>
+    ${ouvert ? '' : html`<span class="cond">${ic('cadenas')}${victoires(h.unlock - ui.save.wins())}</span>`}</span></button>`;
 }
-export const listeHeros = (ui) => html`<div class="liste">${Object.keys(HEROES).map((id) => carteHeros(ui, id))}</div>`;
+export const listeCommandants = (ui) => html`<div class="liste">${Object.keys(HEROES).map((id) => carteCommandant(ui, id))}</div>`;
+
+// Ce qu'il faut battre dans un niveau : { nom, n, note }, avec la même majoration que le moteur selon la difficulté.
+const DURETE = { normal: 1, difficile: 1.1, cauchemar: 1.22 };
+export function aBattre(level, save) {
+  const k = /^\d+-\d+$/.test(level.id) ? DURETE[save.s.settings.diff] || 1 : 1, n = Math.round((level.mode === 'duel' ? level.rival : level.finale) * k);
+  if (level.infini) return { nom: 'Des armées toujours plus grandes', n: 0, note: 'Une garnison barre la route tous les cinq embranchements.' };
+  if (level.mode === 'duel') return { nom: 'Armée rouge', n, note: 'Et elle grossit de tout ce que vous laissez.' };
+  if (level.mode === 'poursuite') return { nom: 'La horde', n, note: 'Elle vous talonne. Au bout de la route, vous vous retournez.' };
+  if (level.mode === 'siege') return { nom: 'Garnison', n, note: 'Elle tient la dernière porte de la forteresse.' };
+  if (level.mode === 'boss') return { nom: level.bossName || BOSSES[level.boss]?.nom || 'Boss', n, note: 'Il se bat par manches, un soldat contre un.' };
+  return { nom: 'Dernière armée', n, note: 'Elle vous attend au bout de la route.' };
+}
+// Embranchements d'une partie, dans l'ordre : bon choix, mauvais choix, pas encore vu.
+export const pointsChoix = (forks) => html`<span class="points">${forks.map((f) => html`<i class="${f.pris ? (f.bon ? 'bon' : 'rate') : ''}"></i>`)}</span>`;
+
 export function lignePouvoir(ui, id) {
   const p = POWERS[id], ouvert = ui.save.powerOpen(id), actif = ui.save.s.equip.power === id;
   return html`<button class="ligne ${actif ? 'actif' : ''} ${ouvert ? '' : 'ferme'}" data-a="choisirPouvoir" data-id="${id}" data-s="${ouvert ? 'ok' : 'erreur'}"><span class="vig">${ic('pouvoir:' + id)}</span>

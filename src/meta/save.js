@@ -14,8 +14,11 @@ export const RESPEC_COST = 400;
 // Mondes 1 à 3 ouverts d'emblée ; ensuite, nombre de victoires (niveaux différents) requis.
 export const WORLD_REQ = [0, 0, 0, 0, 8, 15, 23, 32, 42, 53, 65];
 
+// Règles du jeu en vigueur. Une sauvegarde qui ne les mentionne pas vient d'une version 1 (jusqu'à v1.2.0).
+const REGLES = 2;
+
 export function freshState() {
-  return { v: 1, t: 0, or: 300, gemmes: 30, levels: {}, hard: {}, weapons: { mousquet: { lvl: 1, evo: null }, tromblon: { lvl: 1, evo: null }, arbalete: { lvl: 1, evo: null }, flammes: { lvl: 1, evo: null }, roquette: { lvl: 1, evo: null } },
+  return { v: 1, regles: REGLES, t: 0, or: 300, gemmes: 30, levels: {}, hard: {}, weapons: { mousquet: { lvl: 1, evo: null }, tromblon: { lvl: 1, evo: null }, arbalete: { lvl: 1, evo: null }, flammes: { lvl: 1, evo: null }, roquette: { lvl: 1, evo: null } },
     relics: {}, tech: {}, equip: { weapons: ['mousquet', 'roquette'], hero: 'azur', power: 'grenade', relics: [null, null, null] },
     endless: { best: 0, wave: 0 }, daily: { date: '', best: 0, won: false }, starChests: 0, fails: {}, ach: {}, seen: {},
     stats: { kills: 0, bosses: 0, crates: 0, gates: 0, maxArmy: 0, bestCombo: 0, recruits: 0, daily: 0, goblins: 0, time: 0, runs: 0, losses: 0 },
@@ -33,6 +36,10 @@ export class Save {
   sane(o) { // toute sauvegarde lue ou importée est ramenée à des valeurs valides : un code abîmé ne doit jamais bloquer le jeu
     const s = merge(freshState(), o), obj = (x) => !!x && typeof x === 'object', own = (T, k) => Object.prototype.hasOwnProperty.call(T, k);
     const ent = (x, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(x) ? Math.floor(x) : lo));
+    if (!(o && o.regles >= 2)) { // les vagues de la v1 rapportaient des millions de points : ce record resterait imbattable. Il est gardé à part et compte toujours pour les succès.
+      const e = s.endless, n = ent(e.wave, 0, 1e4); s.endless = { best: 0, wave: 0, ...(n ? { ancien: n } : {}) }; s.daily.best = 0; s.fails = {}; /* les niveaux ont changé : l'aide après plusieurs échecs repart de zéro */ s.regles = REGLES;
+    }
+    s.endless.best = ent(s.endless.best, 0, 1e9); s.endless.wave = ent(s.endless.wave, 0, 1e4);
     s.or = ent(s.or, 0, 1e9); s.gemmes = ent(s.gemmes, 0, 1e6); s.starChests = ent(s.starChests, 0, 36); s.ep = ent(s.ep, 0, 1e6);
     const lv = {}; for (const w of WORLDS) for (let i = 1; i <= LEVELS_PER_WORLD; i++) { const id = levelId(w.id, i), L = s.levels[id]; if (obj(L)) lv[id] = { st: ent(L.st, 0, 7), best: ent(L.best, 0, 9999), time: ent(L.time, 0, 1e6), tries: ent(L.tries, 0, 1e6) }; if (id in s.fails) s.fails[id] = ent(s.fails[id], 0, 99); } s.levels = lv;
     for (const id of Object.keys(s.weapons)) { const w = s.weapons[id]; if (!own(WEAPONS, id) || !obj(w)) delete s.weapons[id]; else s.weapons[id] = { lvl: ent(w.lvl, 1, WEAPON_MAX), evo: w.evo === 'A' || w.evo === 'B' ? w.evo : null }; }
@@ -113,7 +120,7 @@ export class Save {
   stats() { return computeStats(this.s); }
   power() { return powerScore(this.s); }
   // --- succès
-  achValue(id) { const s = this.s; switch (id) { case 'wins': return this.wins(); case 'stars': return this.stars(); case 'endless': return s.endless.wave; case 'weaponsMax': return Object.values(s.weapons).filter((w) => w.lvl >= 10).length; default: return s.stats[id] || 0; } }
+  achValue(id) { const s = this.s; switch (id) { case 'wins': return this.wins(); case 'stars': return this.stars(); case 'endless': return Math.max(s.endless.wave, s.endless.ancien || 0); case 'weaponsMax': return Object.values(s.weapons).filter((w) => w.lvl >= 10).length; default: return s.stats[id] || 0; } }
   achState() { return ACHIEVEMENTS.map((a) => { const got = this.s.ach[a.id] || 0, v = this.achValue(a.id), done = got >= a.tiers.length; return { ...a, got, v, done, target: done ? a.tiers[a.tiers.length - 1] : a.tiers[got], claimable: !done && v >= a.tiers[got], reward: done ? 0 : a.gems[got] }; }); }
   claimAch(id) { const a = this.achState().find((x) => x.id === id); if (!a || !a.claimable) return 0; this.s.ach[id] = a.got + 1; this.s.gemmes += a.reward; this.commit(); return a.reward; }
   claimables() { return this.achState().filter((a) => a.claimable).length + Math.max(0, this.starChestReady()); }

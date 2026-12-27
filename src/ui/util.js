@@ -8,8 +8,8 @@ import { relicPower } from '../data/relics.js';
 
 const NB = '\u00a0';
 const ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-// Espaces insécables avant la ponctuation double et le signe %.
-export const typo = (s) => String(s).replace(/ (?=[:;!?%»×÷](?:[\s.,)<]|$))/g, NB).replace(/« /g, '«' + NB);
+// Espaces insécables avant la ponctuation double et le signe %, et entre un nombre et son unité.
+export const typo = (s) => String(s).replace(/(\d) (?=(?:s|or|min)(?![\wÀ-ÿ’]))/g, '$1' + NB).replace(/ (?=[:;!?%»×÷](?:[\s.,)<]|$))/g, NB).replace(/« /g, '«' + NB);
 export const esc = (s) => typo(s ?? '').replace(/[&<>"']/g, (c) => ENT[c]);
 
 class Brut { constructor(s) { this.s = s; } toString() { return this.s; } }

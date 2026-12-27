@@ -1,10 +1,10 @@
 // Améliorations permanentes de l'armée, achetées en or. fx appliqué par niveau (a : ajout par niveau).
 export const TECH = [
-  { id: 'effectif', nom: 'Effectif de départ', ic: 'soldat', max: 25, base: 80, k: 1.22, desc: '+2 soldats au départ', fx: [{ s: 'start', a: 2 }] },
+  { id: 'effectif', nom: 'Effectif de départ', ic: 'soldat', max: 25, base: 80, k: 1.22, desc: '+2 % de soldats au départ', fx: [{ s: 'start', a: 2 }] },
   { id: 'poudrerie', nom: 'Poudrerie', ic: 'dmg', max: 30, base: 100, k: 1.2, desc: '+4 % de dégâts', fx: [{ s: 'dmg', a: 0.04 }] },
-  { id: 'armurerie', nom: 'Armurerie', ic: 'armure', max: 15, base: 140, k: 1.3, desc: '−2 % de pertes', fx: [{ s: 'loss', a: -0.02 }] },
+  { id: 'armurerie', nom: 'Armurerie', ic: 'armure', max: 15, base: 140, k: 1.3, desc: '−1 % de pertes', fx: [{ s: 'loss', a: -0.01 }] },
   { id: 'cadence', nom: 'Entraînement au tir', ic: 'rof', max: 20, base: 130, k: 1.25, desc: '+2,5 % de cadence', fx: [{ s: 'rof', a: 0.025 }] },
-  { id: 'recrutement', nom: 'Bureau de recrutement', ic: 'recrue', max: 15, base: 150, k: 1.28, desc: '+3 % de soldats aux portes + et prisonniers', fx: [{ s: 'gatePlus', a: 0.03 }, { s: 'recruit', a: 0.03 }] },
+  { id: 'recrutement', nom: 'Bureau de recrutement', ic: 'recrue', max: 15, base: 150, k: 1.28, desc: '+3 % de soldats : portes +, prisonniers, barils', fx: [{ s: 'gatePlus', a: 0.03 }, { s: 'recruit', a: 0.03 }] },
   { id: 'geometrie', nom: 'Génie des portes', ic: 'porte', max: 12, base: 160, k: 1.3, desc: 'Les portes grandissent 8 % plus vite sous le tir', fx: [{ s: 'gateGrow', a: 0.08 }] },
   { id: 'precision', nom: 'École de précision', ic: 'crit', max: 12, base: 170, k: 1.3, desc: '+1,5 % de critiques', fx: [{ s: 'crit', a: 0.015 }] },
   { id: 'commerce', nom: 'Comptoir commercial', ic: 'or', max: 15, base: 120, k: 1.3, desc: '+5 % d’or', fx: [{ s: 'gold', a: 0.05 }] },

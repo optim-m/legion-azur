@@ -1,8 +1,10 @@
 # Légion Azur
 
-Jeu de bataille 3D pour iPhone, en français, jouable dans Safari. Une escouade bleue avance, choisit ses portes, brise des barils, tient tête à des hordes rouges et affronte des boss.
+Jeu de bataille 3D pour iPhone, en français, jouable dans Safari. Une troupe bleue avance sur une route coupée en deux par un muret : à chaque embranchement, il faut choisir la voie qui fait grossir l'armée (portes ×, +, −, ÷, barils, recrues, hordes rouges, pièges), puis battre l'armée annoncée au départ.
 
-120 niveaux sur 10 mondes, 6 types de bataille, 16 armes, 22 ennemis, 10 boss, un mode infini et un défi par jour. Tout est dessiné et joué par le code : aucune image ni son externe, aucune connexion nécessaire une fois la page chargée.
+Un soldat dessiné par soldat compté, jusqu'à 2 000. Un nombre rouge coûte ce nombre de soldats, moins ceux abattus avant le contact.
+
+120 niveaux sur 10 mondes, 5 types de bataille (assaut, siège, duel, poursuite, boss), 16 armes, 22 ennemis, 10 boss, un mode infini et un défi par jour. Tout est dessiné et joué par le code : aucune image ni son externe, aucune connexion nécessaire une fois la page chargée.
 
 ## Jouer depuis GitHub Pages
 
@@ -29,7 +31,7 @@ npm run build
 | `src/ui`, `src/audio` | écrans, commandes, musique et effets |
 | `src/meta` | progression, sauvegarde, récompenses |
 | `src/ecran.js`, `src/version.js` | plein écran depuis l'icône de l'iPhone, version affichée |
-| `tools` | robot joueur, films image par image (`film.mjs`), contrôle et réglage des niveaux |
+| `tools` | robot joueur, captures et planches d'images (`vue.mjs` sans interface, `shot.mjs` complet), contrôle (`scan.mjs`, `ecarts.mjs`) et réglage des niveaux (`balance.mjs`) |
 
 L'architecture détaillée est dans `CONTRACT.md`. Licences des composants : `docs/LICENCES.txt`.
 

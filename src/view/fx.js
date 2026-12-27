@@ -49,6 +49,7 @@ export const D = {
   AURA: 17,
   HALO: 18,
   VENT: 19,
+  ABRI: 20,
 };
 // Palette par élément : [lueur, coeur clair, sombre]
 export const PAL = {
@@ -264,7 +265,6 @@ export function createFx(scene) {
     uSun: { value: new THREE.Vector3(0.3, 0.8, 0.4) },
     uSunC: { value: new THREE.Vector3(1, 0.95, 0.85) },
     uAmb: { value: new THREE.Vector3(0.45, 0.48, 0.55) },
-    uNight: { value: 0 },
   };
   const quad = new THREE.PlaneGeometry(1, 1);
 
@@ -293,8 +293,8 @@ uniform sampler2D uTex; uniform vec3 uFogC; varying vec2 vUv; varying vec4 vC; v
 void main(){
   vec4 t = texture2D(uTex, vUv); vec3 col; float a = t.r, cover = 1.0 - vAdd;
   if (vTile > 5.5 && vTile < 6.5) {              // feu : rampe de température, vire à la fumée en vieillissant
-    float h = clamp(t.r * 1.12 - vAge * 0.72 + (t.g - 0.5) * 0.35, 0.0, 1.0); a = smoothstep(vAge * 0.7, vAge * 0.7 + 0.34, t.r);
-    col = mix(vec3(0.34, 0.22, 0.19), vec3(0.80, 0.13, 0.02), smoothstep(0.0, 0.16, h)); col = mix(col, vec3(1.0, 0.40, 0.02), smoothstep(0.12, 0.36, h)); col = mix(col, vec3(1.0, 0.72, 0.13), smoothstep(0.34, 0.62, h)); col = mix(col, vec3(1.0, 0.97, 0.70), smoothstep(0.62, 0.95, h));
+    float h = clamp(t.r * 1.12 - vAge * 0.72 + (t.g - 0.5) * 0.35, 0.0, 1.0); a = smoothstep(vAge * 0.7, vAge * 0.7 + 0.46, t.r);
+    col = mix(mix(vec3(0.95, 0.30, 0.03), vec3(0.34, 0.22, 0.19), smoothstep(0.25, 0.7, vAge)), vec3(0.90, 0.20, 0.02), smoothstep(0.0, 0.16, h)); col = mix(col, vec3(1.0, 0.40, 0.02), smoothstep(0.12, 0.36, h)); col = mix(col, vec3(1.0, 0.72, 0.13), smoothstep(0.34, 0.62, h)); col = mix(col, vec3(1.0, 0.97, 0.70), smoothstep(0.62, 0.95, h));
     col *= vC.rgb; cover = mix(0.8, 0.95, vAge);
   } else if (vTile > 11.5 && vTile < 12.5) {     // trou noir : disque noir, couronne incandescente
     col = vC.rgb * t.g * 0.5 + mix(vC.rgb, vec3(1.0), 0.75) * t.b;
@@ -512,12 +512,15 @@ void main(){
   else if (kind == 18) { float f = max(0.0, 1.0 - length(p / h)); a = f * f * (3.0 - 2.0 * f); cover = 0.12; }
   else if (kind == 19) { // vent : filets qui filent latéralement
     float v = vn(vec2(p.x * 0.35 - t * 5.0 * k, p.y * 2.6 + vD.x)), e = box(p, h - 0.1); a = smoothstep(0.62, 0.8, v) * 0.5 * smoothstep(0.0, -1.0, e); cover = 0.5; }
+  else if (kind == 20) { // côté sûr : voie bleue, flèches qui montent
+    float e = box(p, h - 0.05), ae = fwidth(e) * 1.2 + 1e-4, in_ = smoothstep(ae, -ae, e), rim = smoothstep(ae, -ae, abs(e + 0.09) - 0.09), l = min(h.x * 0.55, 1.5), ch = fract(p.y * 0.3 + abs(p.x) * 0.3 - t * 0.9);
+    float fl = smoothstep(0.0, 0.05, ch) * smoothstep(0.34, 0.29, ch) * smoothstep(l + 0.04, l - 0.04, abs(p.x)); a = in_ * (0.34 + fl * 0.5); a = max(a, rim * 0.9); a *= smoothstep(0.0, 3.0, h.y - abs(p.y)); col = mix(col, vec3(0.86, 0.96, 1.0), max(fl * 0.85, rim * 0.5)); }
   a *= vC.a; if (a < 0.004) discard;
   col = mix(col, uFogC, vFog * cover); if (cover < 0.01) a *= 1.0 - vFog;
   gl_FragColor = vec4(col * a, a * cover);
 }`,
   });
-  const dec = new Batch(scene, ground, decMat, 900, 4, 10),
+  const dec = new Batch(scene, ground, decMat, 2400, 4, 10),
     dd = dec.data;
   function decal(kind, x, z, w, l, yaw, c, a, k = 0, seed = 0, y = 0.02, e0 = 0, e1 = 0, e2 = 0) {
     const o = dec.next();
@@ -689,7 +692,7 @@ void main(){ vec3 n = normalize(vN); float l = max(0.0, dot(n, uSun)); vec3 c = 
     deb.end();
   }
 
-  // ---------- 5. dômes (bouclier de l'escouade, bouclier de boss)
+  // ---------- 5. dômes (bouclier de la troupe, bouclier de boss)
   const domeGeo = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5);
   const domes = [0, 1, 2].map(() => {
     const m = new THREE.Mesh(
@@ -745,7 +748,6 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
     b.p[o + 1] = y;
     b.p[o + 2] = z;
   }
-  const WHITE = [1, 1, 1];
   function zig(x1, y1, z1, x2, y2, z2, w, amp, seed, c, a, depth) {
     const L = Math.hypot(x2 - x1, y2 - y1, z2 - z1),
       n = Math.max(2, Math.min(9, Math.ceil(L / 0.75)));
@@ -811,13 +813,6 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
     const n = Math.min(16, pts.length);
     for (let i = 0; i < n; i++) boltPt(b, pts[i][0], i ? 0.6 : 0.75, pts[i][1]);
   }
-  function strike(x, z, el, w = 0.2) {
-    const b = newBolt(0.26, w, palOf(el));
-    boltPt(b, x + (Math.random() - 0.5) * 3, 11, z + 2);
-    boltPt(b, x, 0.1, z);
-    ring(x, z, 0.4, 2.6, b.c[0], 0.9, 0.3);
-    sparks(x, 0.3, z, 8, b.c[0], 6);
-  }
 
   // ---------- recettes
   const R = Math.random,
@@ -877,7 +872,6 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
       );
   }
   const SM_D = rgb('#8a7f7c'),
-    SM_L = rgb('#d9d2c4'),
     POUSS = rgb('#d8c7a4'),
     CREME = rgb('#fff2cf'),
     FEUB = [1, 1, 1],
@@ -885,32 +879,33 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
     FER = rgb('#5b6478'),
     PIERRE = [rgb('#cfc4ae'), rgb('#a99e89'), rgb('#e6dcc6')];
   const POUDRE = rgb('#cfc3ad');
-  let foule = 0; // explosions récentes : plus il y en a, moins chacune est fournie (lisibilité et surdessin)
+  let foule = 0; // explosions récentes : plus il y en a, moins chacune est fournie. Les nombres et les portes restent lisibles.
   function explosion(x, z, r, el = 'explosif', big = false, y = 0.4) {
-    const dens = lite() / (1 + foule * 0.4);
-    foule += big ? 1.4 : 1;
-    const p = palOf(el),
-      S = Math.max(0.7, r),
+    const charge = foule,
+      dens = lite() / (1 + charge * 0.5),
+      p = palOf(el),
+      S = Math.max(0.7, Math.min(2.6, r)) * (charge > 5 ? 0.82 : 1),
       fire = el === 'explosif' || el === 'feu' || el === 'balle';
-    part(x, y + 0.5, z, 0, 0, 0, 0.13, S * 3.4, S * 4.2, T.LUEUR, p[0], 1, true);
-    part(x, y + 0.4, z, 0, 0, 0, 0.1, S * 1.7, S * 2.2, T.ECLAT, p[1], 1, true, 0, 0, R() * 6);
-    ring(x, z, S * 0.7, S * 2.5, p[1], big ? 1 : 0.85, 0.34);
-    if (big) ring(x, z, S * 0.7, S * 3.6, p[0], 0.7, 0.6, 0.07);
+    foule += big ? 1.4 : 1;
+    ring(x, z, S * 0.7, S * (big ? 2.8 : 2.1), p[1], big ? 0.95 : 0.75, 0.34);
+    if (charge > 9) return sparks(x, y + 0.3, z, 4, p[1], 7, 0.16); // au-delà d'une dizaine à la fois : une onde et des étincelles
+    part(x, y + 0.5, z, 0, 0, 0, 0.1, S * 2, S * 2.6, T.LUEUR, p[0], 0.8, true);
+    part(x, y + 0.4, z, 0, 0, 0, 0.09, S * 1.4, S * 1.8, T.ECLAT, p[1], 1, true, 0, 0, R() * 6);
     if (fire) {
-      const n = Math.ceil((big ? 13 : 7) * dens);
+      const n = Math.ceil((big ? 11 : 6) * dens);
       for (let i = 0; i < n; i++) {
         const a = R() * 6.28,
-          d = Math.sqrt(R()) * S * 0.62;
+          d = Math.sqrt(R()) * S * 0.6;
         part(
           x + Math.sin(a) * d,
-          y + R() * S * 0.5,
+          y + R() * S * 0.4,
           z + Math.cos(a) * d,
-          Math.sin(a) * S * 1.3,
-          1.1 + R() * 2.4,
-          Math.cos(a) * S * 1.3,
-          0.38 + R() * 0.38,
-          S * 0.65,
-          S * (1.15 + R() * 0.55),
+          Math.sin(a) * S,
+          1.1 + R() * 2.2,
+          Math.cos(a) * S,
+          0.32 + R() * 0.3,
+          S * 0.55,
+          S * (0.9 + R() * 0.4),
           T.FEU,
           FEUB,
           1,
@@ -923,10 +918,11 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
           R() * 0.05,
         );
       }
-      smoke(x, y + S * 0.5, z, (big ? 5 : 2) * dens, S * 1.05, SM_D, 0.34, big ? 1.0 : 0.7, S * 0.5);
-      if (big || R() < 0.4) splat(D.BRULURE, x, z, S * 1.4, S * 1.6, SM_D, big ? 0.42 : 0.26, big ? 4 : 1.8);
+      if (big || R() < dens) smoke(x, y + S * 0.4, z, (big ? 3 : 1) * dens, S * 0.8, SM_D, 0.26, big ? 0.8 : 0.55, S * 0.4);
+      if (big || R() < 0.4) splat(D.BRULURE, x, z, S * 1.3, S * 1.5, SM_D, big ? 0.4 : 0.24, big ? 3 : 1.5);
+      for (let i = 0; i < (big ? 9 : 4) * dens; i++) debris(x, 0.4, z, rs(5 + S), 4 + R() * 6, rs(5 + S), 0.09 + R() * 0.12, 1 + R(), i % 2 ? SM_D : PIERRE[i % 3]);
     } else {
-      const n = Math.ceil(8 * dens);
+      const n = Math.ceil(7 * dens);
       for (let i = 0; i < n; i++)
         part(
           x + rs(S * 0.6),
@@ -935,28 +931,24 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
           rs(2),
           1 + R() * 2.4,
           rs(2),
-          0.4 + R() * 0.3,
-          S * 0.4,
-          S * 1.1,
+          0.35 + R() * 0.25,
+          S * 0.35,
+          S * 0.85,
           T.FUMEE,
           p[0],
-          0.7,
+          0.6,
           false,
           0,
           2,
           R() * 6,
         );
       if (el === 'givre') {
-        shards(x, 0.4, z, 10, p[1], 0.85);
-        for (let i = 0; i < 6; i++)
-          part(x + rs(S), 0.5 + R(), z + rs(S), rs(1), 1 + R(), rs(1), 0.8, 0.35, 0.2, T.FLOCON, p[1], 0.95, true, 1.5, 1, R() * 6, rs(3));
+        shards(x, 0.4, z, 9 * dens, p[1], 0.85);
+        for (let i = 0; i < 5 * dens; i++) part(x + rs(S), 0.5 + R(), z + rs(S), rs(1), 1 + R(), rs(1), 0.8, 0.35, 0.2, T.FLOCON, p[1], 0.95, true, 1.5, 1, R() * 6, rs(3));
       }
-      if (el === 'acide') splash(x, 0.3, z, 9, p[0]);
+      if (el === 'acide') splash(x, 0.3, z, 8 * dens, p[0]);
     }
-    sparks(x, y + 0.3, z, (big ? 16 : 8) * dens, p[1], 7 + S * 1.6, 0.17);
-    const m = Math.ceil((big ? 12 : 5) * dens);
-    if (fire)
-      for (let i = 0; i < m; i++) debris(x, 0.4, z, rs(5 + S), 4 + R() * 6, rs(5 + S), 0.09 + R() * 0.12, 1 + R(), i % 2 ? SM_D : PIERRE[i % 3]);
+    sparks(x, y + 0.3, z, (big ? 14 : 7) * dens, p[1], 7 + S * 1.6, 0.17);
   }
   function shards(x, y, z, n, c, emis = 0.6) {
     n = Math.ceil(n * lite());
@@ -991,12 +983,10 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
     seg,
     part,
     decal,
-    splat,
     panel,
     debris,
     dome,
     bolt,
-    strike,
     newBolt,
     boltPt,
     explosion,
@@ -1004,7 +994,6 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
     sparks,
     smoke,
     shards,
-    splash,
     wood,
     stone,
     setBudget(k) {
@@ -1012,9 +1001,6 @@ void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); vec2 u = ve
     },
     get budget() {
       return budget;
-    },
-    get count() {
-      return pn;
     },
     begin() {
       spr.begin();

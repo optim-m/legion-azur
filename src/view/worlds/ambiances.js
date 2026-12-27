@@ -1,37 +1,35 @@
-// Lumières et ciels : une base par ambiance, colorée par thème.
-// ciel : [haut, horizon (= brume), bas] ; soleil : [couleur, force] ; hemi : [ciel, sol, force] ; brume : [début, fin] ; dir : vers le soleil ; lum : lumière reçue par les fluides ; clair : gain de clarté du sol, pour que les unités ressortent toujours
+// Lumières et ciels : une base par ambiance, colorée par thème. Même la nuit et l'orage restent clairs : on doit compter deux foules d'un coup d'œil.
+// ciel : [haut, horizon (= brume), bas] ; soleil : [couleur, force] ; hemi : [ciel, sol, force] ; brume : [début, fin], l'armée est à 45 de la caméra ;
+// dir : vers le soleil ; nuit : force des lampes ; lum : lumière reçue par les fluides ; sol : teinte propre au sol, qui garde la route neutre quand la lumière est colorée (les deux foules restent lisibles)
 const BASE = {
-  jour: { soleil: ['#fff0d2', 2.75], hemi: ['#d6e8ff', '#a89a86', 1.5], brume: [46, 135], dir: [0.62, 0.86, 0.2], nuit: 0.12, lum: [1, 1, 1], vent: 0.8, clair: 1 },
-  crepuscule: { soleil: ['#ffd6aa', 2.6], hemi: ['#c6cdea', '#a58474', 1.55], brume: [42, 128], dir: [0.86, 0.5, -0.1], nuit: 0.6, lum: [1, 0.84, 0.72], vent: 0.7, clair: 1.24 },
-  nuit: { soleil: ['#cddbff', 1.75], hemi: ['#97ace4', '#5a668e', 1.8], brume: [40, 122], dir: [0.55, 0.85, 0.12], nuit: 1, lum: [0.42, 0.52, 0.82], vent: 0.6, clair: 1.28 },
-  tempete: { soleil: ['#dfe8f0', 1.45], hemi: ['#bccbd8', '#7f8890', 1.75], brume: [30, 108], dir: [0.4, 0.9, 0.25], nuit: 0.7, lum: [0.68, 0.74, 0.8], vent: 2.2, clair: 1.12 },
+  jour: { soleil: ['#fff2d8', 2.95], hemi: ['#dbeaff', '#b8a88f', 1.5], brume: [64, 165], dir: [0.6, 0.86, 0.16], nuit: 0, lum: [1, 1, 1], vent: 0.8, sol: [1, 1, 1] },
+  crepuscule: { soleil: ['#ffd9a8', 2.95], hemi: ['#d9d6f2', '#c09a86', 1.65], brume: [62, 160], dir: [0.8, 0.66, -0.06], nuit: 0.55, lum: [1, 0.9, 0.82], vent: 0.7, sol: [0.98, 1.02, 1.08] },
+  nuit: { soleil: ['#dfe7ff', 2.3], hemi: ['#b4c4f4', '#7f8cba', 2], brume: [62, 155], dir: [0.52, 0.85, 0.1], nuit: 1, lum: [0.62, 0.72, 0.98], vent: 0.6, sol: [1.26, 1.15, 0.96] },
+  tempete: { soleil: ['#eef3f6', 1.95], hemi: ['#d3dee8', '#9aa1a6', 2.05], brume: [58, 145], dir: [0.42, 0.9, 0.2], nuit: 0.5, lum: [0.84, 0.88, 0.92], vent: 2.2, sol: [1.03, 1.02, 1.01] },
 };
 const C = { // [haut, horizon, bas]
-  pont: { jour: ['#3f8fd6', '#bfe0ee', '#a5d3e6'], crepuscule: ['#54649a', '#f6bd8c', '#eab08c'], nuit: ['#101d47', '#3a5590', '#33508c'], tempete: ['#4c5c6c', '#93a5b1', '#8598a5'] },
-  foret: { jour: ['#5aa3cf', '#cfe6cf', '#b4d3b4'], crepuscule: ['#5f6790', '#f4c288', '#d9a878'], nuit: ['#0f2145', '#31577a', '#2b4f70'], tempete: ['#4c5f62', '#93a8a0', '#82988f'] },
-  canyon: { jour: ['#4a9ad8', '#f6dfb8', '#efcf9f'], crepuscule: ['#5c6c98', '#f9b47c', '#ee9f68'], nuit: ['#141d48', '#4a5590', '#434e86'], tempete: ['#8a6a4c', '#d2ab78', '#c49c6a'] },
-  glacier: { jour: ['#4b93d8', '#dcedf8', '#cbe2f2'], crepuscule: ['#586aa4', '#f5c6b4', '#e3b6b4'], nuit: ['#0c1b45', '#33609a', '#2e578e'], tempete: ['#6f8395', '#c0cedb', '#b3c3d2'] },
-  volcan: { jour: ['#6f6a78', '#dcb298', '#c99a80'], crepuscule: ['#4e3a4e', '#ee9062', '#d87a50'], nuit: ['#1b1a3c', '#5a4668', '#6a4458'], tempete: ['#473c40', '#9a7a6c', '#8c6a5c'] },
-  marais: { jour: ['#7fa8a0', '#d3dfb8', '#bccf9f'], crepuscule: ['#5d6074', '#e8bf86', '#c9a878'], nuit: ['#10263c', '#35626c', '#2f5a62'], tempete: ['#4d5a52', '#98a586', '#86967a'] },
-  cite: { jour: ['#6d9ec4', '#dcd8cc', '#c9c4b6'], crepuscule: ['#5b5678', '#f3ae7a', '#d9966c'], nuit: ['#121b40', '#465a86', '#3f507a'], tempete: ['#4b545e', '#929ca4', '#838d96'] },
-  iles: { jour: ['#2f7fd2', '#c6e6f8', '#a9d6f2'], crepuscule: ['#5a62a6', '#ffc6a0', '#f2b0a4'], nuit: ['#101e50', '#4364a8', '#3a5a9e'], tempete: ['#465670', '#93a4bc', '#8294ae'] },
-  necropole: { jour: ['#7689a8', '#cfd6d6', '#b9c3c6'], crepuscule: ['#4f4a72', '#e4a68c', '#c48e86'], nuit: ['#0e1a40', '#3d6286', '#37587a'], tempete: ['#444c58', '#8a959c', '#7b878f'] },
-  citadelle: { jour: ['#5c8ac0', '#f0dac8', '#dfc3b0'], crepuscule: ['#5c3f5e', '#f79a6e', '#e08660'], nuit: ['#171a44', '#54558c', '#584a7c'], tempete: ['#4e444e', '#a28d8c', '#937c7c'] },
+  pont: { jour: ['#3f9be6', '#c9e8f4', '#aeddef'], crepuscule: ['#6478b4', '#fbcda0', '#f2bd9b'], nuit: ['#1b2f6a', '#5878bc', '#4f6fb4'], tempete: ['#667a8c', '#aebfca', '#a0b2be'] },
+  foret: { jour: ['#58b0dc', '#d3ecd0', '#bbdcb6'], crepuscule: ['#717ba8', '#f9d29a', '#e8bd8c'], nuit: ['#1a3568', '#4f7c9c', '#477390'], tempete: ['#66797c', '#adc0b6', '#9cb0a6'] },
+  canyon: { jour: ['#4aa6e4', '#fae6c2', '#f4d8ac'], crepuscule: ['#6d7fb0', '#fcc48e', '#f5b27c'], nuit: ['#202c66', '#6874b4', '#606cab'], tempete: ['#a5866a', '#e2c294', '#d6b484'] },
+  glacier: { jour: ['#4aa0e6', '#e2f1fa', '#d4e8f5'], crepuscule: ['#6a7eb8', '#f8d2c2', '#ebc4c2'], nuit: ['#182c66', '#5484c0', '#4c7ab4'], tempete: ['#8496a8', '#cddae4', '#c1d0dc'] },
+  volcan: { jour: ['#8a8496', '#ebc8ae', '#dcb296'], crepuscule: ['#6a5068', '#f6a878', '#e6906a'], nuit: ['#2c2a56', '#7a6490', '#86617a'], tempete: ['#645860', '#b89a8c', '#ab8a7c'] },
+  marais: { jour: ['#86b8b0', '#dce8c0', '#c8dbaa'], crepuscule: ['#74789a', '#f2d09a', '#dabb8c'], nuit: ['#1c3c58', '#4f828c', '#487a82'], tempete: ['#677668', '#b0bf9e', '#a0b090'] },
+  cite: { jour: ['#5fa8dc', '#e2e6e6', '#d0d6d8'], crepuscule: ['#6f6c92', '#f9c496', '#e8ae88'], nuit: ['#1f2d62', '#637cb2', '#5a72a6'], tempete: ['#66727e', '#abb7c0', '#9dabb5'] },
+  iles: { jour: ['#2f8ce0', '#cbeafa', '#b2dcf6'], crepuscule: ['#6c78bc', '#ffd2b0', '#f8c0b4'], nuit: ['#1c3070', '#6084c8', '#5678bc'], tempete: ['#62708e', '#adbdd2', '#9dafc6'] },
+  necropole: { jour: ['#7a9cc4', '#dde4e6', '#c9d4d8'], crepuscule: ['#66629a', '#f2bfa4', '#dcaaa0'], nuit: ['#1a2c60', '#5c84a8', '#54799c'], tempete: ['#606a78', '#a6b2ba', '#98a5ae'] },
+  citadelle: { jour: ['#5f9cd8', '#f6e4d2', '#e9d0be'], crepuscule: ['#7a5880', '#fcb48c', '#eca07c'], nuit: ['#26296a', '#7676b4', '#7268a4'], tempete: ['#6c6270', '#bca8a8', '#ae9898'] },
 };
 // Retouches par thème : soleil / hémisphère teintés
 const T = {
-  foret: { jour: { hemi: ['#d2ecd8', '#7f8a5c', 1.45] } },
-  canyon: { jour: { soleil: ['#ffe6b8', 2.85], hemi: ['#dfe4f0', '#c99468', 1.4] }, tempete: { soleil: ['#ffdcaa', 1.6], hemi: ['#e6cfa8', '#a87f58', 1.6], lum: [0.9, 0.8, 0.65] } },
-  glacier: { jour: { soleil: ['#fff3df', 2.35], hemi: ['#d3e6fb', '#a9bccb', 1.5] }, tempete: { soleil: ['#eef4fb', 1.4], hemi: ['#d3dfea', '#9fb0c0', 1.65] } },
-  volcan: { jour: { soleil: ['#ffdcb4', 2.6], hemi: ['#d9cbd0', '#b56e4e', 1.55], nuit: 0.4 }, crepuscule: { hemi: ['#cdbccc', '#b86a4c', 1.65], clair: 1.32 }, nuit: { hemi: ['#8c8fd6', '#a04c44', 1.75], brume: [38, 118] }, tempete: { hemi: ['#c3b2b0', '#a85a40', 1.75] } },
-  marais: { jour: { soleil: ['#f8f0c4', 2.45], hemi: ['#d8e6cc', '#7c8660', 1.5], brume: [32, 112], nuit: 0.4 }, crepuscule: { brume: [32, 112] }, nuit: { hemi: ['#7fb4d2', '#3f6a60', 1.75], brume: [30, 105] }, tempete: { hemi: ['#c0ccb4', '#6f7a5c', 1.75], brume: [22, 92] } },
-  cite: { jour: { hemi: ['#dce2ea', '#9a8878', 1.5], brume: [40, 125], nuit: 0.35 } },
-  iles: { jour: { soleil: ['#fff4dc', 2.8], hemi: ['#d6ebff', '#b9c6d6', 1.55], brume: [55, 150] } },
-  necropole: { jour: { soleil: ['#f0ecdf', 2.35], hemi: ['#d0dae6', '#8a8a92', 1.55], brume: [34, 112], nuit: 0.55 }, nuit: { soleil: ['#b6e0ff', 1.7], hemi: ['#7fb0de', '#3e5a80', 1.75], brume: [32, 112] }, crepuscule: { brume: [34, 112] } },
-  citadelle: { jour: { hemi: ['#e6e2ee', '#b08a78', 1.5], nuit: 0.4 }, nuit: { hemi: ['#959ae6', '#6a4a6c', 1.75] } },
+  canyon: { jour: { soleil: ['#ffecc6', 2.95], hemi: ['#e6e8f0', '#d0a478', 1.5] }, tempete: { soleil: ['#ffe8c4', 2.05], hemi: ['#eddcbc', '#bc9870', 1.95], lum: [0.95, 0.88, 0.76] } },
+  glacier: { jour: { soleil: ['#fff6e6', 2.45], hemi: ['#d3e6fb', '#b4c6d4', 1.5] }, crepuscule: { soleil: ['#ffdcb8', 2.5] }, nuit: { soleil: ['#e4ecff', 1.95] }, tempete: { soleil: ['#f4f8fc', 1.75], hemi: ['#dbe6f0', '#aebecb', 1.85] } },
+  volcan: { jour: { soleil: ['#fff0dc', 2.9], hemi: ['#e4dde4', '#c48c70', 1.55], nuit: 0.35 }, crepuscule: { hemi: ['#d8cada', '#c67e60', 1.7] }, nuit: { hemi: ['#b0b0ea', '#b0645a', 2] }, tempete: { hemi: ['#d4c6c4', '#b87658', 2] } },
+  marais: { jour: { soleil: ['#fdf5d0', 2.75], hemi: ['#deebd2', '#98a178', 1.55], nuit: 0.2 }, nuit: { hemi: ['#a4cfe4', '#6f9a92', 2] }, tempete: { hemi: ['#d2dcc8', '#8f997e', 2.05] } },
+  iles: { jour: { soleil: ['#fff6e2', 2.75], hemi: ['#d6ebff', '#c4d0de', 1.5] } },
+  necropole: { jour: { soleil: ['#f8f3e6', 2.7], hemi: ['#dae4f0', '#a0a0a8', 1.6], nuit: 0.4 }, nuit: { soleil: ['#d2ecff', 2.2], hemi: ['#a2c8ee', '#6c8ab4', 2] } },
+  citadelle: { jour: { hemi: ['#ebe6f0', '#c4a08e', 1.5], nuit: 0.2 }, nuit: { hemi: ['#bcbef2', '#9a7ea4', 2] } },
 };
 export function ambiance(theme, amb, brumeEpaisse) {
   const b = { ...BASE[amb] || BASE.jour, ...((T[theme] || {})[amb] || {}) }, ciel = (C[theme] || C.pont)[amb] || C.pont.jour;
-  const brume = brumeEpaisse ? [b.brume[0] * 0.42, b.brume[1] * 0.62] : b.brume;
-  return { ...b, ciel, brume };
+  return { ...b, ciel, brume: brumeEpaisse ? [50, 98] : b.brume };
 }

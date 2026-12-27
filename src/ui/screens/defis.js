@@ -22,8 +22,9 @@ export default {
       infos: html`${(lv.mutators || []).filter((m) => MUTATORS[m]).slice(0, 2).map((m) => html`<span class="puce">${ic('mut:' + m)}${MUTATORS[m].nom}</span>`)}<span class="puce forte">${ic('gemme')}${auj && d.won ? 'Gagné' : '25'}</span>` })}
       ${auj && d.best ? html`<p class="note">Meilleur score du jour : <b>${nb(d.best)}</b></p>` : ''}
       ${titre('Mode Infini')}
-      ${carteDefi(ui, { id: 'infini', art: 10, nom: 'Sans fin', texte: 'Des vagues de plus en plus dures. Tenez le plus longtemps possible.',
-      infos: inf.best ? html`<span class="puce">${ic('vague')}Vague ${inf.wave}</span><span class="puce">${ic('defis')}${nb(inf.best)}</span>` : html`<span class="puce forte">${ic('gemme')}2 toutes les 3 vagues</span>` })}
+      ${carteDefi(ui, { id: 'infini', art: 10, nom: 'Sans fin', texte: 'Les armées grossissent à chaque étape. Allez le plus loin possible.',
+      infos: inf.best ? html`<span class="puce">${ic('vague')}${pl(inf.wave, 'étape')}</span><span class="puce">${ic('defis')}${nb(inf.best)}</span>` : html`<span class="puce forte">${ic('gemme')}2 toutes les 3 étapes</span>` })}
+      ${inf.ancien ? html`<p class="note">Votre record avant la version 2 : <b>vague ${nb(inf.ancien)}</b></p>` : ''}
       ${titre('Succès', html`<small>${pl(liste.reduce((a, x) => a + x.got, 0), 'palier')}</small>`)}
       <div class="liste">${liste.map((a) => html`<div class="succes ${a.claimable ? 'pret' : ''} ${a.done ? 'fini' : ''}"><span class="vig">${ic(SUCCES_IC[a.id] || 'defis')}</span><div><b>${a.nom}</b><small>${(a.target === 1 && UN[a.id]) || a.desc.replace('{v}', nb(a.target))}</small>
         ${a.done ? '' : html`<span class="tech-niv">${jauge(a.v / a.target * 100, 'fine')}<small>${nb(Math.min(a.v, a.target))}/${nb(a.target)}</small></span>`}</div>

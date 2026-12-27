@@ -73,7 +73,7 @@ export function texCouches() {
       return [lerp(0.27, 0.47 + id * 0.13 + (b.moyen[i] - 0.5) * 0.24 + li, jo), 1];
     },
     // 2 planches verticales
-    (x, y, i) => { const c = Math.floor(x / 32), e = Math.min(x % 32, 32 - (x % 32)), id = hache(c * 17), g = ech(b.fin, x / T * 1.0 + id, y / T * 0.12 + id), v = Math.sin((x % 32) * 0.55 + g * 9) * 0.035; return [lerp(0.2, 0.42 + id * 0.15 + (g - 0.5) * 0.3 + v, doux(0.2, 2.2, e)), 1]; },
+    (x, y) => { const c = Math.floor(x / 32), e = Math.min(x % 32, 32 - (x % 32)), id = hache(c * 17), g = ech(b.fin, x / T * 1.0 + id, y / T * 0.12 + id), v = Math.sin((x % 32) * 0.55 + g * 9) * 0.035; return [lerp(0.2, 0.42 + id * 0.15 + (g - 0.5) * 0.3 + v, doux(0.2, 2.2, e)), 1]; },
     // 3 tuiles en écailles
     (x, y, i) => {
       const H = 32, r = Math.floor(y / H), u = ((x + (r & 1) * 16) % T), c = Math.floor(u / 32), fx = (u % 32) / 32 - 0.5, fy = (y % H) / H, cour = fy - 0.32 * (4 * fx * fx), id = hache(r * 19 + c * 5);
@@ -95,7 +95,7 @@ export function texCouches() {
       if (dans) return crois ? [0.3, 0] : [0.13 + (v - 14) / 36 * 0.1, id > 0.42 ? 0.6 + id * 0.4 : 0.04]; return [cadre ? 0.62 : 0.48 + (b.moyen[i] - 0.5) * 0.24 - (v < 5 ? 0.12 : 0), 0];
     },
     // 10 écorce
-    (x, y, i) => { const g = ech(b.fin, x / T * 0.9, y / T * 0.14), r = ech(b.moyen, x / T * 2, y / T * 0.3); return [0.22 + g * 0.36 + r * 0.28, 1]; },
+    (x, y) => { const g = ech(b.fin, x / T * 0.9, y / T * 0.14), r = ech(b.moyen, x / T * 2, y / T * 0.3); return [0.22 + g * 0.36 + r * 0.28, 1]; },
     // 11 pavés / galets
     (x, y, i) => { const w = b.w8, e = w.bord[i], id = hache(w.id[i] * 3 + 1); return [lerp(0.26, 0.4 + id * 0.16 + (1 - w.d1[i]) * 0.14 + (b.moyen[i] - 0.5) * 0.16, doux(0.04, 0.16, e)), 1]; },
     // 12 ossements empilés
@@ -111,22 +111,20 @@ export function texCouches() {
 }
 
 // ---------- sols ----------
-// Une tuile couvre 8 × 8 unités. Alpha = masque de lueur (veines de lave, runes, néons).
+// Une tuile couvre `per` unités (8 × 8 par défaut). Le dessin reste calme : dalles nettes, joints fins, chanfrein éclairé, nuances douces.
 const srgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
-// Découpe le tore en rectangles ; renvoie [{x,y,w,h}] en unités 0..8
-function decoupe(motif, rng) {
+// Découpe la tuile en rectangles ; renvoie [{x,y,w,h}] en unités
+function decoupe(motif, LX, LZ, rng) {
   const R = [];
-  if (motif.type === 'dalle') { const s = motif.s, sy = motif.sy || s, n = Math.round(8 / s), m = Math.round(8 / sy); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) R.push({ x: (i + (motif.dec ? (j % motif.dec) / motif.dec : 0)) * s, y: j * sy, w: s, h: sy }); }
-  else if (motif.type === 'opus') { // rangées de hauteurs et largeurs variables
-    let y = 0; const H = motif.h || [1.2, 0.8, 1.4, 1, 1.6, 0.8, 1.2]; const tot = H.reduce((a, c) => a + c, 0);
-    for (const h0 of H) { const h = h0 / tot * 8; let x = rng() * 2; const fin = x + 8; while (x < fin - 0.01) { let w = rng.range(motif.l0 || 0.9, motif.l1 || 2.2); if (fin - x - w < (motif.l0 || 0.9)) w = fin - x; const demi = motif.coupe && rng() < motif.coupe && h > 1; if (demi) { R.push({ x, y, w, h: h / 2 }, { x, y: y + h / 2, w, h: h / 2 }); } else R.push({ x, y, w, h }); x += w; } y += h; }
-  } else if (motif.type === 'planches') { // planches en travers de la piste
-    const n = motif.n || 16, h = 8 / n; for (let j = 0; j < n; j++) { const c = motif.joints === 0 ? 0 : rng() * 8; if (motif.joints === 0) R.push({ x: 0, y: j * h, w: 8, h, bout: false }); else { const l = rng.range(3, 5); R.push({ x: c, y: j * h, w: l, h, bout: true }, { x: c + l, y: j * h, w: 8 - l, h, bout: true }); } }
-  }
+  if (motif.type === 'dalle') { const s = motif.s, sz = motif.sz || s, n = Math.round(LX / s), m = Math.round(LZ / sz); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) R.push({ x: (i + (motif.dec ? (j % motif.dec) / motif.dec : 0)) * s, y: j * sz, w: s, h: sz }); }
+  else if (motif.type === 'opus') { // rangées de hauteurs et de largeurs variables
+    let y = 0; const H = motif.h, tot = H.reduce((a, c) => a + c, 0);
+    for (const h0 of H) { const h = h0 / tot * LZ; let x = rng() * 2; const fin = x + LX; while (x < fin - 0.01) { let w = rng.range(motif.l0, motif.l1); if (fin - x - w < motif.l0) w = fin - x; R.push({ x, y, w, h }); x += w; } y += h; }
+  } else if (motif.type === 'planches') { const n = motif.n, h = LZ / n; for (let j = 0; j < n; j++) R.push({ x: 0, y: j * h, w: LX, h, bout: false }); } // planches d'un seul tenant en travers de la route
   return R;
 }
 const cacheSol = new Map(), MAX_SOLS = 5;
-// spec : { cle, motif:{type,...}, c:[hex…] couleurs des dalles, joint, jl (demi-largeur du joint), relief, taches:[hex,force], fissures 0..1, grain, veines:{c,l,f}, filets:{c}, clous }
+// spec : { cle, per:[x,z], motif:{type,…}|null, c:[hex…] couleurs, joint, jl (demi-largeur du joint), relief, biseau, grain, taches:[hex, force], semis:[nombre, hex, r0, r1] (gravillons), fissures (nombre), rides, marbre }
 export function texSol(spec, taille = 1024) {
   const cle = spec.cle + '_' + taille; let tx = cacheSol.get(cle);
   if (tx) { cacheSol.delete(cle); cacheSol.set(cle, tx); return tx; }
@@ -136,93 +134,83 @@ export function texSol(spec, taille = 1024) {
   return tx;
 }
 function peindreSol(spec, N) {
-  const b = bruits(), rng = makeRng('sol' + spec.cle), px = 8 / N, out = new Uint8Array(N * N * 4), m = spec.motif;
+  const b = bruits(), rng = makeRng('sol' + spec.cle), [LX, LZ] = spec.per || [8, 8], ux = LX / N, uz = LZ / N, out = new Uint8Array(N * N * 4), m = spec.motif || {};
   const E = new Float32Array(N * N).fill(9), ID = new Uint16Array(N * N), DIR = new Float32Array(N * N); // distance au joint (unités), numéro de dalle, éclairage du chanfrein (-1..1)
-  const jl = spec.jl ?? 0.035, relief = spec.relief ?? 1;
-  if (m.type === 'dalle' || m.type === 'opus' || m.type === 'planches') {
-    const R = decoupe(m, rng); R.forEach((r, id) => {
-      const x0 = Math.round(r.x / px), x1 = Math.round((r.x + r.w) / px), y0 = Math.round(r.y / px), y1 = Math.round((r.y + r.h) / px), sansBout = r.bout === false;
-      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-        const l = sansBout ? 9 : (x - x0 + 0.5) * px, d = sansBout ? 9 : (x1 - x - 0.5) * px, h = (y - y0 + 0.5) * px, g = (y1 - y - 0.5) * px, e = Math.min(l, d, h, g), o = (y % N) * N + (x % N);
-        E[o] = e; ID[o] = id + 1; DIR[o] = e === g || e === d ? 1 : -1; // lumière du haut à droite (loin)
-      }
-    });
-  } else if (m.type === 'hexa') { // colonnes hexagonales
-    const nx = Math.round(8 / m.s), ny = Math.round(8 / (m.s * 0.866)) & ~1, sx = 8 / nx, sy = 8 / ny;
+  if (m.type === 'hexa') { // dalles hexagonales
+    const nx = Math.round(LX / m.s), ny = Math.round(LZ / (m.s * 0.866)) & ~1, sx = LX / nx, sy = LZ / ny;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const u = (x + 0.5) * px / sx, v = (y + 0.5) * px / sy; let a = 9, c = 9, k = 0, dy1 = 0, dx1 = 0;
-      for (let j = Math.floor(v) - 1; j <= Math.floor(v) + 2; j++) { const dec = (j & 1) * 0.5; for (let i = Math.floor(u - dec) - 0; i <= Math.floor(u - dec) + 1; i++) { const dx = u - (i + dec), dy = (v - j) * 0.866, d = dx * dx + dy * dy; if (d < a) { c = a; a = d; k = ((j + ny) % ny) * 40 + ((i + nx) % nx); dx1 = dx; dy1 = dy; } else if (d < c) c = d; } }
+      const u = (x + 0.5) * ux / sx, v = (y + 0.5) * uz / sy; let a = 9, c = 9, k = 0, dy1 = 0, dx1 = 0;
+      for (let j = Math.floor(v); j <= Math.floor(v) + 1; j++) { const dec = (j & 1) * 0.5; for (let i = Math.floor(u - dec); i <= Math.floor(u - dec) + 1; i++) { const dx = u - (i + dec), dy = (v - j) * 0.866, d = dx * dx + dy * dy; if (d < a) { c = a; a = d; k = ((j + ny) % ny) * 40 + ((i + nx) % nx); dx1 = dx; dy1 = dy; } else if (d < c) c = d; } }
       const o = y * N + x; E[o] = (Math.sqrt(c) - Math.sqrt(a)) * 0.5 * sx; ID[o] = k + 1; DIR[o] = borne((dy1 + dx1 * 0.6) * 1.6 + 0.5) * 2 - 1;
     }
-  } else if (m.type === 'cellules') { // pavés irréguliers, glace ou grès fracturé
-    const w = b[m.w || 'w8'], rep = m.rep || 1, dist = m.dist ?? 0.03, ech0 = 8 / rep / (m.n || 8);
+  } else if (m.type === 'cellules') { // grandes pierres irrégulières ; m.n cellules par tuile (4, 8 ou 16)
+    const w = b['w' + m.n], dist = m.dist ?? 0.03, ech0 = LX / m.n;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const u = x / N, v = y / N, du = (ech(b.moyen, u * 2, v * 2) - 0.5) * dist, dv = (ech(b.moyen, u * 2 + 0.37, v * 2 + 0.61) - 0.5) * dist, U = (u + du) * rep, V = (v + dv) * rep, o = y * N + x;
-      E[o] = ech(w.bord, U, V) * 0.5 * ech0; ID[o] = w.id[((Math.floor(V * T) & TM) * T) + (Math.floor(U * T) & TM)] + 1; DIR[o] = borne((ech(w.d1, U, V - 0.006) - ech(w.d1, U, V + 0.006)) * 6 + 0.5) * 2 - 1;
+      const u = x / N, v = y / N, U = u + (ech(b.moyen, u * 2, v * 2) - 0.5) * dist, V = v + (ech(b.moyen, u * 2 + 0.37, v * 2 + 0.61) - 0.5) * dist, o = y * N + x;
+      E[o] = ech(w.bord, U, V) * 0.5 * ech0; ID[o] = w.id[((Math.floor(V * T) & TM) * T) + (Math.floor(U * T) & TM)] + 1;
     }
-  }
-  const C = spec.c.map(srgb), J = srgb(spec.joint || '#6b6252'), tac = spec.taches ? srgb(spec.taches[0]) : null, tf = spec.taches ? spec.taches[1] : 0, fis = spec.fissures || 0, gr = spec.grain ?? 1, ve = spec.veines, vc = ve ? srgb(ve.c) : null, ma = spec.marbre ? srgb(spec.marbre) : null, bois = m.type === 'planches', bi = spec.biseau ?? 0.07;
+    const p = N >> 8, W = N - 1; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = y * N + x; if (E[o] < 0.25) DIR[o] = borne((E[((y - p) & W) * N + ((x - p) & W)] - E[((y + p) & W) * N + ((x + p) & W)]) * 9 + 0.5) * 2 - 1; } // pente vers le joint
+  } else decoupe(m, LX, LZ, rng).forEach((r, id) => {
+    const x0 = Math.round(r.x / ux), x1 = Math.round((r.x + r.w) / ux), y0 = Math.round(r.y / uz), y1 = Math.round((r.y + r.h) / uz), sansBout = r.bout === false;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const l = sansBout ? 9 : (x - x0 + 0.5) * ux, d = sansBout ? 9 : (x1 - x - 0.5) * ux, h = (y - y0 + 0.5) * uz, g = (y1 - y - 0.5) * uz, e = Math.min(l, d, h, g), o = (y % N) * N + (x % N);
+      E[o] = e; ID[o] = id + 1; DIR[o] = e === g || e === d ? 1 : -1; // lumière du haut à droite (loin)
+    }
+  });
+  const C = spec.c.map(srgb), nc = C.length, J = srgb(spec.joint || '#8f8672'), tac = spec.taches ? srgb(spec.taches[0]) : null, tf = spec.taches ? spec.taches[1] : 0, gr = spec.grain ?? 1, ma = spec.marbre ? srgb(spec.marbre) : null, bois = m.type === 'planches';
+  const jl = spec.jl ?? 0.03, bi = spec.biseau ?? 0.09, relief = (spec.relief ?? 1) * 0.11, rides = spec.rides || 0, d0 = Math.log2(N / T); // d0 : pas entre la texture et les bruits de 256
+  let maxId = 0; for (let i = 0; i < ID.length; i++) if (ID[i] > maxId) maxId = ID[i]; const H1 = new Float32Array(maxId + 1), H2 = new Float32Array(maxId + 1); for (let i = 0; i <= maxId; i++) { H1[i] = hache(i * 3 + 1); H2[i] = hache(i * 7 + 5); }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const o = y * N + x, u = x / N, v = y / N, e = E[o] + (bois ? 0 : (ech(b.fin, u * 4, v * 4) - 0.5) * 0.035 * (spec.erode ?? 1)), id = ID[o], h1 = hache(id * 3 + 1), h2 = hache(id * 7 + 5);
-    const a = ech(b.gros, u, v), f = ech(b.fin, u * 3, v * 3), g = b.grain[((y * 2) & TM) * T + ((x * 2) & TM)];
-    const c0 = C[Math.floor(h1 * C.length) % C.length], c1 = C[Math.floor(h2 * C.length) % C.length], mel = id ? h2 * 0.5 : doux(0.35, 0.65, a);
+    const o = y * N + x, u = x / N, v = y / N, id = ID[o], h1 = H1[id], h2 = H2[id], t0 = (y >> d0) * T + (x >> d0), a = b.gros[t0], f = b.fin[((y >> d0 - 1) & TM) * T + ((x >> d0 - 1) & TM)], g = b.grain[((y * 2) & TM) * T + ((x * 2) & TM)], e = E[o] + (bois ? 0 : (f - 0.5) * 0.03);
+    const c0 = C[(h1 * nc) | 0], c1 = C[(h2 * nc) | 0], mel = id ? h2 * 0.5 : doux(0.35, 0.65, a);
     let r = lerp(c0[0], c1[0], mel), V = lerp(c0[1], c1[1], mel), B = lerp(c0[2], c1[2], mel);
-    let k = 1 + (id ? (h1 - 0.5) * 0.12 * relief : 0) + (a - 0.5) * 0.26 + (f - 0.5) * 0.14 * gr + (g - 0.5) * 0.09 * gr;
-    if (bois) { const s = ech(b.fin, u * 0.16 + h1, v * 7 + h2), n = ech(b.moyen, u * 0.6 + h2, v * 9 + h1); k *= 0.84 + s * 0.24 + (Math.sin(n * 34) * 0.5 + 0.5) * 0.09; if (spec.clous) { const cx = Math.abs(((u * 8) % 4) - 2), cl = Math.hypot(Math.abs(cx - 1.4) * 1, Math.abs(E[o] - 0.25)); if (cl < 0.05) k *= cl < 0.032 ? 0.5 : 1.12; } }
-    if (tac) { const q = doux(0.5, 0.72, ech(b.moyen, u + 0.4, v + 0.2) * 0.6 + a * 0.4) * tf; r = lerp(r, tac[0], q); V = lerp(V, tac[1], q); B = lerp(B, tac[2], q); }
-    if (ma) { const w = (ech(b.gros, u + h1 * 3, v + h2 * 3) - 0.5) * 1.1, n = Math.abs(ech(b.moyen, u * 0.8 + w * 0.35 + h2, v * 0.8 + w * 0.2 + h1) - 0.5), q = (1 - doux(0, 0.045, n)) * 0.5 + (1 - doux(0, 0.012, n)) * 0.35; r = lerp(r, ma[0], q); V = lerp(V, ma[1], q); B = lerp(B, ma[2], q); }
-    if (spec.galets) { const gw = b.w24, U = u * 2, W = v * 2, d1 = ech(gw.d1, U, W), gi = gw.id[(Math.floor(W * T) & TM) * T + (Math.floor(U * T) & TM)], h = hache(gi * 5 + 3); if (h > 1 - spec.galets) { const R0 = 0.16 + ((h * 97) % 1) * 0.2, q = doux(R0, R0 - 0.08, d1), om = doux(R0 + 0.08, R0, d1) * (1 - q); k *= 1 - om * 0.09 + q * (0.03 + ((h * 31) % 1 - 0.5) * 0.16 + borne((ech(gw.d1, U, W - 0.02) - ech(gw.d1, U, W + 0.02)) * 3 + 0.5) * 0.12 - 0.06); } }
-    if (spec.ornieres) for (const xo of spec.ornieres) { let d = Math.abs(((x * px - xo + 12) % 8) - 4 + (ech(b.gros, 0.3, v) - 0.5) * 1.1) / 0.3; if (d < 2.2) { d = Math.exp(-d * d); k *= 1 - d * (0.13 + (ech(b.moyen, u * 2, v * 3) - 0.5) * 0.12); } }
-    if (spec.pierres) { const gw = b.w16, U = u + 0.21, W = v + 0.47, d1 = ech(gw.d1, U, W), gi = gw.id[(Math.floor(W * T) & TM) * T + (Math.floor(U * T) & TM)], h = hache(gi * 11 + 5); if (h > 1 - spec.pierres) { const rp = 0.26 + ((h * 53) % 1) * 0.12, dd = d1 + (f - 0.5) * 0.2, q = doux(rp + 0.03, rp - 0.03, dd), om = doux(rp + 0.13, rp, dd) * (1 - q); k = k * (1 - om * 0.16); if (q > 0) { const s0 = srgb(spec.pierreC || '#b9b7a6'), ec = borne((ech(gw.d1, U + 0.006, W - 0.012) - ech(gw.d1, U - 0.006, W + 0.012)) * 5 + 0.5) * 0.17 - 0.1; const kk = 0.95 + ((h * 29) % 1 - 0.5) * 0.14 + ec + (f - 0.5) * 0.14; r = lerp(r, s0[0] * kk / Math.max(0.3, k), q); V = lerp(V, s0[1] * kk / Math.max(0.3, k), q); B = lerp(B, s0[2] * kk / Math.max(0.3, k), q); } } }
-    if (fis) { const w = (ech(b.moyen, u * 2, v * 2) - 0.5) * 0.05, cr = ech(b.w4.bord, u + w, v - w), q = (1 - doux(0.004, 0.022 + f * 0.012, cr)) * doux(0.62 - fis * 0.4, 0.72 - fis * 0.3, ech(b.moyen, u + 0.13, v + 0.71)); k *= 1 - q * 0.42; const q2 = (1 - doux(0.004, 0.02, ech(b.w4.bord, u + w, v - w + 0.004))) * 0.1 * q; k += q2; }
-    // joint + chanfrein éclairé
-    if (id) { const jo = doux(jl * 0.35, jl * 1.15, e), ch = (1 - doux(jl, jl + bi, e)) * jo; k *= 1 + ch * DIR[o] * 0.17 * relief; r = lerp(J[0] * (0.85 + f * 0.3), r * k, jo); V = lerp(J[1] * (0.85 + f * 0.3), V * k, jo); B = lerp(J[2] * (0.85 + f * 0.3), B * k, jo); } else { r *= k; V *= k; B *= k; }
-    let lu = 0;
-    if (ve) { // veines lumineuses dans les joints, par plaques
-      const zone = doux(ve.f0 ?? 0.52, ve.f1 ?? 0.66, ech(b.gros, u + 0.31, v + 0.17)), q = (1 - doux(ve.l * 0.35, ve.l, e)) * zone, ha = (1 - doux(ve.l, ve.l * 4.5, e)) * zone; lu = q; r = lerp(r, vc[0], q); V = lerp(V, vc[1], q); B = lerp(B, vc[2], q); r = Math.min(255, r + vc[0] * ha * 0.22); V += vc[1] * ha * 0.1; }
-    const q = o * 4; out[q] = r < 0 ? 0 : r > 255 ? 255 : r; out[q + 1] = V < 0 ? 0 : V > 255 ? 255 : V; out[q + 2] = B < 0 ? 0 : B > 255 ? 255 : B; out[q + 3] = lu * 255;
+    let k = 1 + (a - 0.5) * 0.1 + (f - 0.5) * 0.08 * gr + (g - 0.5) * 0.07 * gr;
+    if (bois) { const s = ech(b.fin, u * 0.16 + h1, v * 5 + h2), n = ech(b.moyen, u * 0.6 + h2, v * 7 + h1); k *= 0.93 + (h1 - 0.5) * 0.07 + s * 0.12 + Math.sin(n * 30) * 0.018; }
+    if (rides) k += Math.sin((v * 9 + (a - 0.5) * 3 + (ech(b.moyen, u, v) - 0.5) * 1.6) * 6.2832) * 0.022 * rides;
+    if (tac) { const q = doux(0.5, 0.75, ech(b.moyen, u + 0.4, v + 0.2) * 0.6 + a * 0.4) * tf; r = lerp(r, tac[0], q); V = lerp(V, tac[1], q); B = lerp(B, tac[2], q); }
+    if (ma) { const w = (ech(b.gros, u + h1 * 3, v + h2 * 3) - 0.5) * 1.1, n = Math.abs(ech(b.moyen, u * 0.8 + w * 0.35 + h2, v * 0.8 + w * 0.2 + h1) - 0.5), q = (1 - doux(0, 0.045, n)) * 0.3 + (1 - doux(0, 0.012, n)) * 0.2; r = lerp(r, ma[0], q); V = lerp(V, ma[1], q); B = lerp(B, ma[2], q); }
+    if (id) { const jo = doux(jl * 0.35, jl * 1.15, e), ch = (1 - doux(jl, jl + bi, e)) * jo, q = 0.94 + f * 0.12; k *= 1 + ch * DIR[o] * relief; r = lerp(J[0] * q, r * k, jo); V = lerp(J[1] * q, V * k, jo); B = lerp(J[2] * q, B * k, jo); } else { r *= k; V *= k; B *= k; }
+    const q = o * 4; out[q] = r > 255 ? 255 : r; out[q + 1] = V > 255 ? 255 : V; out[q + 2] = B > 255 ? 255 : B; out[q + 3] = 255;
   }
+  // touches posées après coup : gravillons éclairés, fines fissures
+  const teinte = (px, py, f, c) => { const q = ((py + N) % N * N + (px + N) % N) * 4; for (let i = 0; i < 3; i++) out[q + i] = Math.min(255, c ? lerp(out[q + i], c[i], f) : out[q + i] * f); };
+  if (spec.semis) {
+    const [n, hex, r0, r1] = spec.semis, c0 = srgb(hex);
+    for (let i = 0; i < n; i++) { const cx = rng() * N, cy = rng() * N, R = rng.range(r0, r1) / ux, s = 0.86 + rng() * 0.28, c = c0.map((z) => z * s), k = Math.ceil(R * 1.5); for (let y = -k; y <= k; y++) for (let x = -k; x <= k; x++) { const d = Math.hypot(x, y * 1.2) / R, om = Math.hypot(x + R * 0.45, y * 1.2 + R * 0.4) / R, px = Math.floor(cx + x), py = Math.floor(cy + y); if (d < 1) teinte(px, py, 0.85, c.map((z) => z * (1 + (x + y) / R * 0.1))); else if (om < 1) teinte(px, py, 0.84); } }
+  }
+  for (let i = 0; i < (spec.fissures || 0); i++) { let px = rng() * N, py = rng() * N, a = rng() * 6.28; const l = rng.int(40, 90) * N / 1024; for (let j = 0; j < l; j++) { a += rng.range(-0.35, 0.35); px += Math.cos(a) * 1.6; py += Math.sin(a) * 1.6; const x = Math.floor(px), y = Math.floor(py); teinte(x, y, 0.7); teinte(x + 1, y, 0.82); teinte(x, y + 1, 1.06); } }
   return out;
 }
 
 // ---------- atlas canvas ----------
-function toile(n) { const c = document.createElement('canvas'); c.width = c.height = n; return [c, c.getContext('2d')]; }
+function toile(n, m = n) { const c = document.createElement('canvas'); c.width = n; c.height = m; return [c, c.getContext('2d')]; }
 function versTexture(c, srgbOui = true) { const t = new THREE.CanvasTexture(c); if (srgbOui) t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; }
-// Décalques de sol 4×4, blancs ou gris, teintés par instance.
-export const DEC = { fissure: 0, tache: 1, feuilles: 2, touffe: 3, cailloux: 4, rosace: 5, griffures: 6, flaque: 7, grille: 8, runes: 9, voile: 10, os: 11, racines: 12, eclats: 13, dalle: 14, petales: 15 };
+// Décalques 4×2, blancs ou gris, teintés par instance : petites touches le long des bords.
+export const DEC = { feuilles: 0, touffe: 1, cailloux: 2, eclats: 3, petales: 4, os: 5, voile: 6, racines: 7 };
 let _dec = null;
 export function texDecalques() {
   if (_dec) return _dec;
-  const S = 192, [c, x] = toile(S * 4), rng = makeRng('decalques'), H = S / 2;
+  const S = 192, [c, x] = toile(S * 4, S * 2), rng = makeRng('decalques'), H = S / 2;
   const cel = (i, f) => { x.save(); x.beginPath(); x.rect((i % 4) * S, Math.floor(i / 4) * S, S, S); x.clip(); x.translate((i % 4) * S + H, Math.floor(i / 4) * S + H); f(); x.restore(); };
-  const branche = (px, py, a, l, w) => { if (l < 6 || w < 0.5) return; const nx = px + Math.cos(a) * l, ny = py + Math.sin(a) * l; if (Math.hypot(nx, ny) > H * 0.92) return; x.lineWidth = w; x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); branche(nx, ny, a + rng.range(-0.6, 0.6), l * rng.range(0.7, 1), w * 0.82); if (rng() < 0.4) branche(nx, ny, a + rng.range(-1.3, 1.3), l * 0.6, w * 0.55); };
   const floue = (px, py, r, a) => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.55, `rgba(255,255,255,${a * 0.6})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); };
-  cel(0, () => { x.strokeStyle = '#fff'; x.lineCap = 'round'; for (let i = 0; i < 5; i++) branche(0, 0, i * 1.26 + rng() * 0.8, 24, 5); });
-  cel(1, () => { for (let i = 0; i < 16; i++) floue(rng.range(-34, 34), rng.range(-34, 34), rng.range(20, 46), 0.22); });
-  cel(2, () => { for (let i = 0; i < 46; i++) { const a = rng() * 6.28, d = Math.sqrt(rng()) * H * 0.86, g = rng.int(150, 255); x.save(); x.translate(Math.cos(a) * d, Math.sin(a) * d); x.rotate(rng() * 6.28); x.fillStyle = `rgb(${g},${g},${g})`; x.beginPath(); x.ellipse(0, 0, rng.range(6, 9), rng.range(3, 4.5), 0, 0, 7); x.fill(); x.strokeStyle = 'rgba(80,80,80,.7)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-7, 0); x.lineTo(9, 0); x.stroke(); x.restore(); } });
-  cel(3, () => { for (let i = 0; i < 260; i++) { const a = rng() * 6.28, d = Math.pow(rng(), 0.7) * H * 0.72, g = rng.int(120, 255), l = rng.range(10, 22), b = a + rng.range(-0.8, 0.8); x.strokeStyle = `rgb(${g},${g},${g})`; x.lineWidth = rng.range(1.6, 3.4); x.beginPath(); x.moveTo(Math.cos(a) * d, Math.sin(a) * d); x.lineTo(Math.cos(a) * d + Math.cos(b) * l, Math.sin(a) * d + Math.sin(b) * l); x.stroke(); } });
-  cel(4, () => { for (let i = 0; i < 34; i++) { const a = rng() * 6.28, d = Math.sqrt(rng()) * H * 0.82, r = rng.range(3, 9), px = Math.cos(a) * d, py = Math.sin(a) * d; x.fillStyle = 'rgba(30,30,30,.45)'; x.beginPath(); x.ellipse(px - r * 0.35, py + r * 0.4, r * 1.1, r * 0.8, 0, 0, 7); x.fill(); const g = rng.int(150, 235); x.fillStyle = `rgb(${g},${g},${g})`; x.beginPath(); x.ellipse(px, py, r, r * 0.75, rng() * 3, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.ellipse(px + r * 0.25, py - r * 0.25, r * 0.5, r * 0.3, 0, 0, 7); x.fill(); } });
-  cel(5, () => { x.strokeStyle = '#fff'; for (const [r, w] of [[88, 5], [78, 2], [48, 3], [16, 4]]) { x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); } for (let i = 0; i < 8; i++) { x.save(); x.rotate(i * Math.PI / 4); x.fillStyle = i % 2 ? 'rgba(255,255,255,.55)' : '#fff'; x.beginPath(); x.moveTo(0, -76); x.lineTo(13, -26); x.lineTo(0, -16); x.lineTo(-13, -26); x.fill(); x.restore(); } });
-  cel(6, () => { x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineCap = 'round'; for (let i = 0; i < 9; i++) { x.lineWidth = rng.range(1, 4); const o = rng.range(-60, 60); x.beginPath(); x.moveTo(o, -80 + rng() * 40); x.quadraticCurveTo(o + rng.range(-14, 14), 0, o + rng.range(-10, 10), 80 - rng() * 40); x.stroke(); } });
-  cel(7, () => { x.fillStyle = '#fff'; x.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.283, r = 62 + Math.sin(a * 3 + 1) * 12 + Math.sin(a * 5) * 7; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r * 1.25, Math.sin(a) * r * 0.85); } x.fill(); });
-  cel(8, () => { x.fillStyle = '#fff'; x.beginPath(); x.roundRect(-70, -70, 140, 140, 14); x.fill(); x.fillStyle = 'rgba(30,30,34,1)'; for (let i = -4; i <= 4; i++) { x.beginPath(); x.roundRect(i * 13 - 4, -54, 8, 108, 4); x.fill(); } });
-  cel(9, () => { x.strokeStyle = '#fff'; x.lineWidth = 4; for (const r of [86, 62]) { x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke(); } x.lineWidth = 3; for (let i = 0; i < 14; i++) { x.save(); x.rotate(i / 14 * 6.283); x.beginPath(); x.moveTo(-5, -82); x.lineTo(rng.range(-5, 5), -67); x.lineTo(6, rng.range(-82, -67)); if (i % 2) x.lineTo(-5, -74); x.stroke(); x.restore(); } x.beginPath(); for (let i = 0; i <= 5; i++) { const a = i * 2.513 - 1.571; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 58, Math.sin(a) * 58); } x.stroke(); });
-  cel(10, () => { for (let i = 0; i < 26; i++) { x.save(); x.translate(rng.range(-30, 30), rng.range(-58, 58)); x.scale(1, 0.24); floue(0, 0, rng.range(26, 56), 0.34); x.restore(); } });
-  cel(11, () => { x.lineCap = 'round'; for (let i = 0; i < 7; i++) { const a = rng() * 6.28, px = rng.range(-50, 50), py = rng.range(-50, 50), l = rng.range(16, 28); x.strokeStyle = '#eee'; x.lineWidth = 6; x.beginPath(); x.moveTo(px - Math.cos(a) * l, py - Math.sin(a) * l); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); x.fillStyle = '#fff'; for (const s of [-1, 1]) for (const t of [-0.5, 0.5]) { x.beginPath(); x.arc(px + Math.cos(a) * l * s + Math.cos(a + 1.57) * 5 * t * 2, py + Math.sin(a) * l * s + Math.sin(a + 1.57) * 5 * t * 2, 4.6, 0, 7); x.fill(); } } x.fillStyle = '#fff'; x.beginPath(); x.arc(6, 0, 17, 0, 7); x.fill(); x.fillRect(-3, 8, 18, 15); x.fillStyle = '#222'; for (const s of [-6.5, 6.5]) { x.beginPath(); x.arc(6 + s, 1, 4.6, 0, 7); x.fill(); } });
-  cel(12, () => { x.strokeStyle = '#fff'; x.lineCap = 'round'; for (let i = 0; i < 6; i++) { let px = -H * 0.9, py = rng.range(-60, 60), w = rng.range(5, 11); for (let j = 0; j < 14; j++) { x.lineWidth = w; const nx = px + 12, ny = py + rng.range(-8, 8); x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); px = nx; py = ny; w *= 0.88; } } });
-  cel(13, () => { for (let i = 0; i < 30; i++) { const a = rng() * 6.28, d = Math.sqrt(rng()) * 72, r = rng.range(4, 13); x.save(); x.translate(Math.cos(a) * d, Math.sin(a) * d); x.rotate(rng() * 6.28); const g = rng.int(140, 255); x.fillStyle = `rgb(${g},${g},${g})`; x.beginPath(); x.moveTo(-r, r * 0.4); x.lineTo(0, -r); x.lineTo(r, r * 0.5); x.fill(); x.restore(); } });
-  cel(14, () => { x.fillStyle = 'rgba(255,255,255,.95)'; for (const p of [[[-80, -80], [10, -82], [-6, -20], [-78, 0]], [[20, -82], [82, -78], [78, 6], [6, -14]], [[-80, 12], [-8, -8], [14, 78], [-76, 80]], [[4, -4], [80, 16], [78, 80], [26, 78]]]) { x.beginPath(); p.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](a, b)); x.fill(); } });
-  cel(15, () => { for (let i = 0; i < 40; i++) { const a = rng() * 6.28, d = Math.sqrt(rng()) * 78, g = rng.int(190, 255); x.fillStyle = `rgb(${g},${g},${g})`; x.beginPath(); x.ellipse(Math.cos(a) * d, Math.sin(a) * d, rng.range(3, 5.5), rng.range(2, 3.4), rng() * 3, 0, 7); x.fill(); } });
+  cel(0, () => { for (let i = 0; i < 46; i++) { const a = rng() * 6.28, d = Math.sqrt(rng()) * H * 0.86, g = rng.int(150, 255); x.save(); x.translate(Math.cos(a) * d, Math.sin(a) * d); x.rotate(rng() * 6.28); x.fillStyle = `rgb(${g},${g},${g})`; x.beginPath(); x.ellipse(0, 0, rng.range(6, 9), rng.range(3, 4.5), 0, 0, 7); x.fill(); x.strokeStyle = 'rgba(80,80,80,.7)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-7, 0); x.lineTo(9, 0); x.stroke(); x.restore(); } });
+  cel(1, () => { for (let i = 0; i < 260; i++) { const a = rng() * 6.28, d = Math.pow(rng(), 0.7) * H * 0.72, g = rng.int(120, 255), l = rng.range(10, 22), b = a + rng.range(-0.8, 0.8); x.strokeStyle = `rgb(${g},${g},${g})`; x.lineWidth = rng.range(1.6, 3.4); x.beginPath(); x.moveTo(Math.cos(a) * d, Math.sin(a) * d); x.lineTo(Math.cos(a) * d + Math.cos(b) * l, Math.sin(a) * d + Math.sin(b) * l); x.stroke(); } });
+  cel(2, () => { for (let i = 0; i < 34; i++) { const a = rng() * 6.28, d = Math.sqrt(rng()) * H * 0.82, r = rng.range(3, 9), px = Math.cos(a) * d, py = Math.sin(a) * d; x.fillStyle = 'rgba(30,30,30,.45)'; x.beginPath(); x.ellipse(px - r * 0.35, py + r * 0.4, r * 1.1, r * 0.8, 0, 0, 7); x.fill(); const g = rng.int(150, 235); x.fillStyle = `rgb(${g},${g},${g})`; x.beginPath(); x.ellipse(px, py, r, r * 0.75, rng() * 3, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.ellipse(px + r * 0.25, py - r * 0.25, r * 0.5, r * 0.3, 0, 0, 7); x.fill(); } });
+  cel(3, () => { for (let i = 0; i < 30; i++) { const a = rng() * 6.28, d = Math.sqrt(rng()) * 72, r = rng.range(4, 13); x.save(); x.translate(Math.cos(a) * d, Math.sin(a) * d); x.rotate(rng() * 6.28); const g = rng.int(140, 255); x.fillStyle = `rgb(${g},${g},${g})`; x.beginPath(); x.moveTo(-r, r * 0.4); x.lineTo(0, -r); x.lineTo(r, r * 0.5); x.fill(); x.restore(); } });
+  cel(4, () => { for (let i = 0; i < 40; i++) { const a = rng() * 6.28, d = Math.sqrt(rng()) * 78, g = rng.int(190, 255); x.fillStyle = `rgb(${g},${g},${g})`; x.beginPath(); x.ellipse(Math.cos(a) * d, Math.sin(a) * d, rng.range(3, 5.5), rng.range(2, 3.4), rng() * 3, 0, 7); x.fill(); } });
+  cel(5, () => { x.lineCap = 'round'; for (let i = 0; i < 7; i++) { const a = rng() * 6.28, px = rng.range(-50, 50), py = rng.range(-50, 50), l = rng.range(16, 28); x.strokeStyle = '#eee'; x.lineWidth = 6; x.beginPath(); x.moveTo(px - Math.cos(a) * l, py - Math.sin(a) * l); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); x.fillStyle = '#fff'; for (const s of [-1, 1]) for (const t of [-0.5, 0.5]) { x.beginPath(); x.arc(px + Math.cos(a) * l * s + Math.cos(a + 1.57) * 5 * t * 2, py + Math.sin(a) * l * s + Math.sin(a + 1.57) * 5 * t * 2, 4.6, 0, 7); x.fill(); } } x.fillStyle = '#fff'; x.beginPath(); x.arc(6, 0, 17, 0, 7); x.fill(); x.fillRect(-3, 8, 18, 15); x.fillStyle = '#222'; for (const s of [-6.5, 6.5]) { x.beginPath(); x.arc(6 + s, 1, 4.6, 0, 7); x.fill(); } });
+  cel(6, () => { for (let i = 0; i < 26; i++) { x.save(); x.translate(rng.range(-30, 30), rng.range(-58, 58)); x.scale(1, 0.24); floue(0, 0, rng.range(26, 56), 0.34); x.restore(); } });
+  cel(7, () => { x.strokeStyle = '#fff'; x.lineCap = 'round'; for (let i = 0; i < 6; i++) { let px = -H * 0.9, py = rng.range(-60, 60), w = rng.range(5, 11); for (let j = 0; j < 14; j++) { x.lineWidth = w; const nx = px + 12, ny = py + rng.range(-8, 8); x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); px = nx; py = ny; w *= 0.88; } } });
   return (_dec = versTexture(c, true));
 }
-// Sprites 4×4 : bouffées de brume, nuages, lune, soleil, halo, éclair, fumée, aurore, rayon
-export const SPR = { brume: 0, nuage: 1, nuage2: 2, lune: 3, soleil: 4, halo: 5, eclair: 6, fumee: 7, aurore: 8, rayon: 9, nuage3: 10, etoiles: 11, oiseau: 12 };
+// Sprites 4×4 : bouffées de brume, nuages, lune, soleil, halo, éclair, fumée, aurore, étoiles
+export const SPR = { brume: 0, nuage: 1, nuage2: 2, lune: 3, soleil: 4, halo: 5, eclair: 6, fumee: 7, aurore: 8, nuage3: 10, etoiles: 11 };
 let _spr = null;
 export function texSprites() {
   if (_spr) return _spr;
-  const S = 256, [c, x] = toile(S * 4), rng = makeRng('sprites'), H = S / 2, b = bruits();
+  const S = 160, [c, x] = toile(S * 4), rng = makeRng('sprites'), H = 128, b = bruits();
   const org = (i) => [(i % 4) * S, Math.floor(i / 4) * S];
-  const cel = (i, f) => { const [ox, oy] = org(i); x.save(); x.beginPath(); x.rect(ox + 1, oy + 1, S - 2, S - 2); x.clip(); x.translate(ox + H, oy + H); f(); x.restore(); };
+  const cel = (i, f) => { const [ox, oy] = org(i); x.save(); x.beginPath(); x.rect(ox + 1, oy + 1, S - 2, S - 2); x.clip(); x.translate(ox + S / 2, oy + S / 2); x.scale(S / 256, S / 256); f(); x.restore(); };
   const pixels = (i, f) => { const im = x.createImageData(S, S); for (let q = 0; q < S * S; q++) { const r = f((q % S) / S * 2 - 1, Math.floor(q / S) / S * 2 - 1); im.data[q * 4] = r[0]; im.data[q * 4 + 1] = r[1]; im.data[q * 4 + 2] = r[2]; im.data[q * 4 + 3] = r[3]; } const [ox, oy] = org(i); x.putImageData(im, ox, oy); };
   pixels(0, (u, v) => { const n = ech(b.gros, u * 0.3 + 0.1, v * 0.3 + 0.2) * 0.7 + ech(b.moyen, u * 0.3, v * 0.3) * 0.3, d = Math.hypot(u, v), a = doux(1, 0.1, d) * doux(0.3, 0.68, n + (1 - d) * 0.22); return [255, 255, 255, a * 235]; });
   // cumulus : boules empilées éclairées par le haut
@@ -236,10 +224,6 @@ export function texSprites() {
   cel(6, () => { const g = (px, py, a, l, w) => { x.lineCap = 'round'; for (let i = 0; i < l; i++) { const nx = px + rng.range(-14, 14) + a * 6, ny = py + 17; for (const [ww, al] of [[w * 5, 0.13], [w * 2.4, 0.3], [w, 1]]) { x.strokeStyle = `rgba(255,255,255,${al})`; x.lineWidth = ww; x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); } px = nx; py = ny; if (w > 2 && rng() < 0.3) g(px, py, rng.range(-2, 2), 5, w * 0.5); } }; g(0, -H + 10, 0, 13, 4); });
   pixels(7, (u, v) => { const r = 0.24 + (1 - v) * 0.32, w = (ech(b.gros, 0.4, v * 0.35) - 0.5) * 0.7, n = ech(b.moyen, u * 0.35, v * 0.35) * 0.6 + ech(b.gros, u * 0.4 + 0.3, v * 0.4) * 0.4, d = Math.abs(u + w * (1 - v) * 0.5) / r, a = doux(1, 0.3, d + (0.5 - n) * 1.2) * doux(1, 0.85, v) * doux(-1, -0.5, v), l = borne(0.42 + n * 0.62 - d * 0.16); return [255 * l, 255 * l, 255 * l, a * 240]; });
   pixels(8, (u, v) => { const w = Math.sin(u * 3.4 + 0.6) * 0.2 + (ech(b.gros, u * 0.3, 0.3) - 0.5) * 0.5, h = v - w, r = ech(b.fin, u * 0.5, 0.2) * 0.6 + 0.4, a = h < 0.45 ? Math.exp(-(0.45 - h) * 2.4) * doux(0.45, 0.38, h) * r * doux(-1, -0.7, v) * doux(1, 0.6, Math.abs(u)) : 0, k = borne((0.45 - h) * 0.9); return [lerp(110, 150, k), lerp(255, 120, k), lerp(190, 255, k), a * 235]; });
-  pixels(9, (u, v) => { const r = 0.2 + (v + 1) * 0.24, d = Math.abs(u) / r; return [255, 255, 255, 190 * doux(1, 0.1, d) * doux(1, 0.2, v) * doux(-1, -0.85, v)]; });
   cel(11, () => { for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(255,255,255,${rng.range(0.4, 1)})`; x.beginPath(); x.arc(rng.range(-H, H), rng.range(-H, H), rng.range(0.8, 2.4), 0, 7); x.fill(); } });
-  cel(12, () => { x.strokeStyle = '#fff'; x.lineWidth = 15; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(-94, -26); x.quadraticCurveTo(-44, -56, 0, 6); x.quadraticCurveTo(44, -56, 94, -26); x.stroke(); });
   return (_spr = versTexture(c, true));
 }
-// Libère toutes les textures partagées (fin de partie complète, tests).
-export function libererTextures() { for (const t of cacheSol.values()) t.dispose(); cacheSol.clear(); for (const t of [_bruitTex, _couches, _dec, _spr]) if (t) t.dispose(); _bruitTex = _couches = _dec = _spr = null; }

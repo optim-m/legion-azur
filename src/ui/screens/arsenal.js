@@ -13,7 +13,7 @@ function tuile(ui, id) {
   const w = WEAPONS[id], s = ui.save, a = s.s.weapons[id], eq = s.s.equip.weapons.indexOf(id);
   if (!a) return html`<button class="tuile ferme" data-a="fiche" data-id="${id}" aria-label="${w.nom}, verrouillée">${ui.vig('arme', id)}<b>${w.nom}</b><span class="cond">${ic('cadenas')}${w.unlock} victoires</span></button>`;
   const c = s.weaponUpCost(id), neuf = w.unlock > 0 && !s.s.seen['arme:' + id], evo = s.canEvolve(id) && !a.evo;
-  return html`<button class="tuile el-b-${w.el} ${eq >= 0 ? 'equipee' : ''}" data-a="fiche" data-id="${id}">${eq >= 0 ? html`<span class="tag eq">${eq ? 'Réserve' : 'Principale'}</span>` : neuf ? html`<span class="tag neuf">Nouveau</span>` : ''}${ui.vig('arme', id)}<b>${w.nom}</b>
+  return html`<button class="tuile ${eq >= 0 ? 'equipee' : ''}" data-a="fiche" data-id="${id}">${eq >= 0 ? html`<span class="tag eq">${eq ? 'Réserve' : 'Principale'}</span>` : neuf ? html`<span class="tag neuf">Nouveau</span>` : ''}${ui.vig('arme', id)}<b>${w.nom}</b>
     <span class="tuile-pied">${ic('el:' + w.el)}${niveau(a.lvl)}${evo ? html`<span class="tuile-evo">Évoluer</span>` : c !== null && s.s.or >= c ? ic('monter') : ''}</span></button>`;
 }
 
@@ -23,8 +23,8 @@ export function ficheArme(ui, id) {
   ui.feuille({
     titre: w.nom, cls: 'fiche',
     rendre() {
-      const s = ui.save, a = s.s.weapons[id], l = a?.lvl || 1, c = s.weaponUpCost(id), max = l >= WEAPON_MAX, eq = s.s.equip.weapons;
-      return html`<div class="fiche-t el-b-${w.el}">${ui.vig('arme', id)}<div><div class="puces">${puceEl(w.el)}<span class="puce">${KIND_TXT[w.kind]}</span></div><p>${w.desc}</p></div></div>
+      const s = ui.save, a = s.s.weapons[id], l = a?.lvl || 1, max = l >= WEAPON_MAX, eq = s.s.equip.weapons;
+      return html`<div class="fiche-t">${ui.vig('arme', id)}<div><div class="puces">${puceEl(w.el)}<span class="puce">${KIND_TXT[w.kind]}</span></div><p>${w.desc}</p></div></div>
         <div class="stats3">${[['Dégâts', force(w, l), w.dps / MAXI.dps, !max && a ? force(w, l + 1) : null], ['Cadence', nb(w.rof), Math.sqrt(w.rof / MAXI.rof), null], ['Portée', nb(w.range), w.range / MAXI.range, null]].map(([n, v, p, apres]) => html`<div><small>${n}</small><b>${v}${apres ? html`<i>${ic('avant')}${apres}</i>` : ''}</b>${jauge(p * 100)}</div>`)}</div>
         ${titre('Dégâts selon la famille')}
         <div class="contre">${Object.keys(FAMILLES).map((f) => { const m = mult(w.el, f), cl = m >= 1.15 ? 'bon' : m > 0.85 ? 'moyen' : 'faible'; return html`<div class="${cl}">${ic('fam:' + f)}<span>${FAMILLES[f].nom}</span><b>${mul(m)}</b></div>`; })}</div>

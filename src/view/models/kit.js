@@ -15,7 +15,7 @@ export class Kit {
     _m.compose(_p.set(o.x || 0, o.y || 0, o.z || 0), _q.setFromEuler(_e.set(o.rx || 0, o.ry || 0, o.rz || 0)), _s.set(o.sx ?? s, o.sy ?? s, o.sz ?? s));
     const M = this.stack[this.stack.length - 1].clone().multiply(_m); _n.getNormalMatrix(M);
     const flip = M.determinant() < 0;
-    const P = g.attributes.position, N = g.attributes.normal, start = this.pos.length / 3;
+    const P = g.attributes.position, N = g.attributes.normal;
     g.computeBoundingBox(); const y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y || 1;
     _c.set(o.c || '#ffffff'); const sh = o.shade || [0.82, 1];
     const order = flip ? [0, 2, 1] : [0, 1, 2];
@@ -25,7 +25,7 @@ export class Kit {
       _v.fromBufferAttribute(N, i).applyMatrix3(_n).normalize(); this.nor.push(_v.x, _v.y, _v.z);
       this.col.push(_c.r * f, _c.g * f, _c.b * f); this.part.push(o.part ?? this._part); this.team.push(o.team || 0);
     }
-    void start; return this;
+    return this;
   }
   box(w, h, d, o) { return this.add(new THREE.BoxGeometry(w, h, d), { flat: true, ...o }); }
   cyl(rt, rb, h, n, o) { return this.add(new THREE.CylinderGeometry(rt, rb, h, n), o); }

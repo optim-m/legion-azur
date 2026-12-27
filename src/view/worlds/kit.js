@@ -106,7 +106,7 @@ function depuis(geo, plat) {
   const nb = g.attributes.position.count; return { p: new Float32Array(g.attributes.position.array), n: new Float32Array(g.attributes.normal.array), a: new Float32Array(nb).fill(-1), r: 1, nb };
 }
 
-const _r = new Float64Array(9), _a = new Float64Array(9), _k = new Float64Array(9), _P = new Float64Array(9), _L = new Float64Array(9);
+const _r = new Float64Array(9), _a = new Float64Array(9), _k = new Float64Array(9);
 function euler(out, rx, ry, rz) { // R = Ry · Rx · Rz (lacet en dernier)
   const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
   out[0] = cy * cz + sy * sx * sz; out[1] = -cy * sz + sy * sx * cz; out[2] = sy * cx;
@@ -230,23 +230,5 @@ export function terrain(k, x0, len, prof, o = {}) {
   for (let j = 0; j < ns; j++) for (let i = 0; i < nc - 1; i++) {
     const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1), mt = prof[i + 1].m ?? 0;
     k.tri(P[a], P[d], P[c], N[a], N[d], N[c], C[a], C[d], C[c], mt); k.tri(P[a], P[c], P[b], N[a], N[c], N[b], C[a], C[c], C[b], mt);
-  }
-}
-// Même profil en anneau, pour les arènes (polygone de rayon variable rayon(angle)).
-export function terrainAnneau(k, rayon, prof, o = {}) {
-  const n = o.n || 40, nc = prof.length, amp = o.amp ?? 0.5, P = [], C = [], N = [];
-  for (let j = 0; j <= n; j++) for (let i = 0; i < nc; i++) {
-    const p = prof[i], th = (j % n) / n * Math.PI * 2, r = rayon(th) + p.d + (i ? (Math.sin(th * 7 + p.d) * 0.6 + Math.sin(th * 13 - p.d) * 0.4) * amp * (p.a ?? 1) : 0), y = p.y + (i ? Math.sin(th * 9 + p.d * 0.9) * amp * 0.5 * (p.a ?? 1) : 0);
-    P.push([Math.sin(th) * r, y, Math.cos(th) * r, j / n * 6.283 * 18, p.d + Math.abs(p.y)]); C.push(rvb(p.c));
-  }
-  const at = (i, j) => j * nc + i;
-  for (let j = 0; j <= n; j++) for (let i = 0; i < nc; i++) {
-    const a = P[at(Math.max(0, i - 1), j)], b = P[at(Math.min(nc - 1, i + 1), j)], c = P[at(i, j === 0 ? n - 1 : j - 1)], d = P[at(i, j === n ? 1 : j + 1)];
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - c[0], vy = d[1] - c[1], vz = d[2] - c[2];
-    const nx = vz * uy - vy * uz, ny = vx * uz - vz * ux, nz = vy * ux - vx * uy, l = Math.hypot(nx, ny, nz) || 1; N.push([nx / l, ny / l, nz / l]);
-  }
-  for (let j = 0; j < n; j++) for (let i = 0; i < nc - 1; i++) {
-    const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1), mt = prof[i + 1].m ?? 0;
-    k.tri(P[a], P[c], P[d], N[a], N[c], N[d], C[a], C[c], C[d], mt); k.tri(P[a], P[b], P[c], N[a], N[b], N[c], C[a], C[b], C[c], mt);
   }
 }

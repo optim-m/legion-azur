@@ -52,7 +52,7 @@ function ficheRelique(ui, id) {
   ui.feuille({
     titre: r.nom, cls: 'fiche rar-' + r.r,
     rendre: () => html`<div class="fiche-t"><span class="vig rar-${r.r} ${l ? '' : 'ombre'}">${ic('relique:' + id)}</span><div><div class="puces"><span class="puce rar">${RUBAN[r.r]}</span></div><p>${relicDesc(r, l || 1)}</p>${pepites(l, RELIC_MAX)}</div></div>
-      ${l && l < RELIC_MAX ? html`<p class="note">Au niveau ${l + 1} : ${relicDesc(r, l + 1)} Un doublon trouvé dans un coffre la fait monter.</p>` : l ? html`<p class="note">Niveau maximum atteint.</p>` : html`<p class="note">Pas encore trouvée. Les coffres et les boss en donnent.</p>`}
+      ${l && l < RELIC_MAX ? html`<p class="note"><b>Niveau ${l + 1}.</b> ${relicDesc(r, l + 1)} Un doublon trouvé dans un coffre la fait monter.</p>` : l ? html`<p class="note">Niveau maximum atteint.</p>` : html`<p class="note">Pas encore trouvée. Les coffres et les boss en donnent.</p>`}
       ${l ? html`${titre('Placer dans')}<div class="trio">${[0, 1, 2].map((i) => { const e = ui.save.s.equip.relics[i]; return html`<button class="slot-p" data-a="placer" data-slot="${i}" data-s="ok"><span class="vig ${e ? 'rar-' + parId(e).r : 'creux'}">${ic(e ? 'relique:' + e : 'plus')}</span><small>${e === id ? 'Ici' : e ? 'Remplacer' : 'Libre'}</small></button>`; })}</div>` : ''}`,
     actions: { placer(d) { const e = ui.save.s.equip.relics; ui.save.equipRelic(+d.slot, e[+d.slot] === id ? null : id); ui.refresh(); } },
   });

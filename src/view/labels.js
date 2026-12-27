@@ -8,6 +8,7 @@ const EM_BIG = 118,
   EM_SMALL = 58; // corps de police : chiffres et signes en grand, lettres en petit
 const BIG = '0123456789+−×÷?%!kM.,>=';
 const SMALL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÀÂÇÉÈÊÎÔÛàâçéèêëîïôöùûœ’\'-:/()"';
+export const CHEVRONS = '\u0002'; // double chevron vers le haut, dessiné à la main dans l'atlas : lab.text(…, CHEVRONS, …)
 const STRIDE = 16;
 const MAX_GLYPHS = 1400,
   MAX_Q = 160,
@@ -19,7 +20,12 @@ const hex = (h) => parseInt(h.slice(1), 16);
 export const STYLES = {
   escouade: { fill: hex('#1c55ff'), line: hex('#ffffff'), halo: hex('#0a2a8a'), glow: 0.55 },
   rouge: { fill: hex('#e02531'), line: hex('#ffffff'), halo: hex('#4a0610'), glow: 0.5 },
-  gris: { fill: hex('#8b97a8'), line: hex('#ffffff'), halo: hex('#2a3240'), glow: 0.45 },
+  gris: { fill: hex('#8f9bac'), line: hex('#ffffff'), halo: hex('#2a3240'), glow: 0.5 },
+  touchee: { fill: hex('#1c55ff'), line: hex('#ffffff'), halo: hex('#ff1f2e'), glow: 1 }, // l'armée perd des hommes : toujours bleue, cernée de rouge
+  montee: { fill: hex('#1f6bff'), line: hex('#ffffff'), halo: hex('#1b7dff'), glow: 0.9 }, // l'effectif qui grimpe à une porte
+  ancien: { fill: hex('#39b4ff'), line: hex('#ffffff'), halo: hex('#0b4bb8'), glow: 0.55 }, // l'effectif d'avant, sous le chevron
+  chevron: { fill: hex('#8fdcff'), line: hex('#ffffff'), halo: hex('#1b7dff'), glow: 0.6 },
+  horde: { fill: hex('#d81e2b'), line: hex('#ffffff'), halo: hex('#5a0610'), glow: 0.8 },
   baril: { fill: hex('#fff4cf'), line: hex('#a4561a'), halo: hex('#5a2a08'), glow: 0.6 },
   bombe: { fill: hex('#ffffff'), line: hex('#8f0f1e'), halo: hex('#3a0208'), glow: 0.6 },
   porte: { fill: hex('#ffffff'), line: hex('#1246b8'), halo: hex('#0b2c86'), glow: 0.7 },
@@ -62,7 +68,7 @@ void main(){
   vec4 mv = viewMatrix * vec4(bendPos(iA.xyz), 1.0);
   // iA.w : rapprochement vers la caméra, pour passer devant l'objet étiqueté sans traverser ce qui est plus proche
   float d = max(0.5, -mv.z);
-  float px = min(iB.z * uFocal / d, iB.w);
+  float haut = floor(iB.w), px = min(max(iB.z * uFocal / d, (iB.w - haut) * 256.0), haut); // iB.w : corps maximal, et corps minimal dans la partie décimale
   vec4 clip = projectionMatrix * mv;
   vec4 near = projectionMatrix * vec4(mv.xy, mv.z + min(iA.w, d * 0.85), 1.0);
   float em = iC.y > uSplit ? uEmSmall : uEmBig;
@@ -175,9 +181,53 @@ export function createLabels(scene) {
       x = 0;
       y += H + 2;
     };
+    // Deux chevrons larges empilés, au même corps que les chiffres
+    const chevrons = () => {
+      const em = EM_SMALL,
+        pad = Math.round(em * 0.2),
+        W = Math.round(em * 1.5) + pad * 2,
+        H = Math.round(em * 1.32),
+        cx = x + W / 2,
+        cy = y + H / 2,
+        l = em * 0.75;
+      if (y + H > AT) return;
+      const trace = (g) => {
+        g.beginPath();
+        for (const o of [-0.17, 0.2]) {
+          g.moveTo(cx, cy + em * (o - 0.2));
+          g.lineTo(cx + l, cy + em * (o + 0.09));
+          g.lineTo(cx + l, cy + em * (o + 0.25));
+          g.lineTo(cx, cy + em * (o - 0.03));
+          g.lineTo(cx - l, cy + em * (o + 0.25));
+          g.lineTo(cx - l, cy + em * (o + 0.09));
+          g.closePath();
+        }
+      };
+      trace(a);
+      a.fill();
+      trace(b);
+      b.lineWidth = em * 0.13;
+      b.stroke();
+      b.fill();
+      trace(h);
+      for (let i = 4; i >= 1; i--) {
+        h.globalAlpha = 0.2;
+        h.lineWidth = em * (0.1 + i * 0.05);
+        h.stroke();
+      }
+      h.globalAlpha = 1;
+      const o = CHEVRONS.charCodeAt(0) * 5;
+      G[o] = (x + 0.5) / AT;
+      G[o + 1] = (y + 0.5) / AT;
+      G[o + 2] = (x + W - 0.5) / AT;
+      G[o + 3] = (y + H - 0.5) / AT;
+      G[o + 4] = 1.5;
+      y += H + 2;
+    };
     row(BIG, EM_BIG);
     split = (y - 1) / AT;
     row(SMALL, EM_SMALL);
+    chevrons();
     // tuile pleine (barres de vie) : code 1
     const sx = AT - 20,
       sy = AT - 20;
@@ -280,6 +330,8 @@ export function createLabels(scene) {
     a: new Float32Array(MAX_Q),
     pull: new Float32Array(MAX_Q),
     max: new Float32Array(MAX_Q),
+    dx: new Float32Array(MAX_Q),
+    dy: new Float32Array(MAX_Q),
     key: new Float32Array(MAX_Q),
     pre: new Uint16Array(MAX_Q),
     txt: new Array(MAX_Q).fill(null),
@@ -337,7 +389,7 @@ export function createLabels(scene) {
     }
     return k;
   }
-  function push(x, y, z, v, pre, txt, size, st, alpha, pull, maxPx) {
+  function push(x, y, z, v, pre, txt, size, st, alpha, pull, maxPx, minPx = 0, dx = 0, dy = 0) {
     if (q >= MAX_Q || alpha <= 0.01 || size <= 0) return;
     z = -z;
     Q.x[q] = x;
@@ -350,7 +402,9 @@ export function createLabels(scene) {
     Q.st[q] = st;
     Q.a[q] = alpha;
     Q.pull[q] = pull;
-    Q.max[q] = maxPx;
+    Q.max[q] = Math.round(maxPx) + Math.min(250, minPx) / 256;
+    Q.dx[q] = dx;
+    Q.dy[q] = dy;
     Q.key[q] = z * sign - (pull > 20 ? -200 : 0); // les étiquettes « toujours devant » passent en dernier
     order[q] = q;
     q++;
@@ -364,7 +418,8 @@ export function createLabels(scene) {
       z = Q.z[i],
       a = Q.a[i],
       pull = Q.pull[i],
-      mx = Q.max[i];
+      mx = Q.max[i],
+      dy = Q.dy[i];
     const track = -0.012;
     let w = 0,
       len;
@@ -376,11 +431,11 @@ export function createLabels(scene) {
       for (let k = 0; k < len; k++) w += G[digits[k] * 5 + 4] + track;
     }
     for (let mode = 0; mode < 2; mode++)
-      for (let k = 0, ox = -w / 2; k < len; k++) {
+      for (let k = 0, ox = Q.dx[i] - w / 2; k < len; k++) {
         const c = txt !== null ? txt.charCodeAt(k) : digits[k];
         if (c >= 9000) continue;
         const adv = G[c * 5 + 4];
-        if (G[c * 5 + 2] > 0) glyph(c, x, y, z, pull, ox + adv / 2, 0, size, mx, st, a, mode);
+        if (G[c * 5 + 2] > 0) glyph(c, x, y, z, pull, ox + adv / 2, dy, size, mx, st, a, mode);
         ox += adv + track;
       }
   }
@@ -402,6 +457,7 @@ export function createLabels(scene) {
     suit: false,
   }));
   let numbers = true,
+    grosse = false,
     fi = 0,
     ni = 0;
 
@@ -422,12 +478,13 @@ export function createLabels(scene) {
       refZ = zRef;
       sign = dirSign;
     },
-    // Toutes les positions sont en coordonnées sim (z vers l'avant). Nombre : prefix = code du signe (0 = aucun)
-    num(x, y, z, v, prefix, size, st, alpha = 1, pull = 0.8, maxPx = 200) {
-      push(x, y, z, v, prefix, null, size, st, alpha, pull, maxPx);
+    // Toutes les positions sont en coordonnées sim (z vers l'avant). Nombre : prefix = code du signe (0 = aucun).
+    // maxPx, minPx : corps extrêmes en px CSS ; dx, dy : décalage à l'écran en corps de l'étiquette (dy > 0 : vers le haut), pour empiler plusieurs étiquettes sur un même point.
+    num(x, y, z, v, prefix, size, st, alpha = 1, pull = 0.8, maxPx = 200, minPx = 0, dx = 0, dy = 0) {
+      push(x, y, z, v, prefix, null, size, st, alpha, pull, maxPx, minPx, dx, dy);
     },
-    text(x, y, z, txt, size, st, alpha = 1, pull = 0.8, maxPx = 200) {
-      push(x, y, z, 0, 0, txt, size, st, alpha, pull, maxPx);
+    text(x, y, z, txt, size, st, alpha = 1, pull = 0.8, maxPx = 200, minPx = 0, dx = 0, dy = 0) {
+      push(x, y, z, 0, 0, txt, size, st, alpha, pull, maxPx, minPx, dx, dy);
     },
     bar(x, y, z, w, k) {
       if (nb >= 48) return;
@@ -443,8 +500,12 @@ export function createLabels(scene) {
       numbers = !!b;
       if (!b) for (const f of F) f.on = false;
     },
+    // Les dégâts ne s'écrivent que sur ce qui porte un gros nombre à user (boss) : sur la foule, ce serait un fouillis. Réglé par foule.js à chaque impact.
+    viser(b) {
+      grosse = !!b;
+    },
     damage(x, y, z, v, crit) {
-      if (!numbers || !(v > 0)) return;
+      if (!numbers || !grosse || !(v > 0)) return;
       // dégâts groupés : si un nombre voisin vient d'apparaître, on l'additionne
       for (let i = 0; i < MAX_FLOAT; i++) {
         const f = F[i];
@@ -466,7 +527,7 @@ export function createLabels(scene) {
       f.v = v;
       f.crit = crit;
     },
-    // suit : la note reste accrochée à l'escouade (z relatif à refZ, fourni à begin)
+    // suit : la note reste accrochée à la troupe (z relatif à refZ, fourni à begin)
     note(x, y, z, v, prefix, txt, size, st, dur = 1.1, suit = false) {
       const f = N[ni];
       ni = (ni + 1) % MAX_NOTE;
@@ -506,11 +567,11 @@ export function createLabels(scene) {
           f.v,
           0,
           null,
-          (f.crit ? 1.0 : 0.62) * pop,
+          (f.crit ? 0.8 : 0.52) * pop,
           f.crit ? STYLES.crit : STYLES.degat,
           k > 0.65 ? (1 - k) / 0.35 : 1,
           40,
-          f.crit ? 38 : 24,
+          f.crit ? 28 : 18,
         );
         if (q) Q.key[q - 1] = -1e6; // toujours derrière les effectifs
       }

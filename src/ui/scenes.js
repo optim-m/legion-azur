@@ -31,10 +31,10 @@ const tombe = (x, y, s, f, g) => G(x, y, s, P('M-8 0V-15A8 8 0 0 1 8 -15V0Z', f)
 const arbreMort = (x, y, s, f) => G(x, y, s, L('M0 0C2 -14 -4 -24 0 -40M-1 -18C-8 -22 -12 -28 -13 -36M0 -26C8 -28 12 -34 14 -42M-9 -26L-17 -27M9 -31L18 -32', f, 4));
 const ile = (x, y, s, a, b, r) => G(x, y, s, P('M-34 0C-26 18 -10 24 -2 40C6 26 26 18 34 0Z', r), P('M6 4C14 12 20 8 34 0C26 18 6 26 -2 40C4 26 2 14 6 4Z', '#7d5a3c'), E(0, 0, 34, 8, a), P('M-34 0A34 8 0 0 0 34 0C30 8 20 6 12 9C4 6 -8 12 -16 7C-24 9 -30 5 -34 0Z', b));
 
-// Route centrale en perspective, commune à tous les mondes, avec la petite escouade bleue.
+// Route centrale en perspective, commune à tous les mondes, avec la petite troupe bleue.
 const route = (a, b, k, y = 122) => P(`M${168} ${y}H${192}L268 200H92Z`, a) + P(`M180 ${y}H192L268 200H196Z`, b, 0.45) + L(`M168 ${y}L92 200M192 ${y}L268 200`, k, 3) + L(`M163 ${y + 8}H197M154 ${y + 20}H206M140 ${y + 38}H220M120 ${y + 60}H240`, k, 1.2);
 const pion = (x, y, s, a = '#1f6bff', b = '#8fc0ff', d = '#0b3fbf') => G(x, y, s, E(0, 1, 8, 3, '#141a33', 0.35), P('M-6 0V-8C-6 -12 -3 -13 0 -13S6 -12 6 -8V0Z', a), P('M2 0V-13C5 -12.6 6 -11 6 -8V0Z', d), C(0, -17, 5.6, a), P('M-7 -17.4H7V-14.8H-7Z', b), C(-2, -20, 1.6, b));
-const escouade = [[180, 176, 1], [168, 182, 1.06], [192, 182, 1.06], [156, 189, 1.12], [180, 189, 1.12], [204, 189, 1.12]].map(([x, y, s]) => pion(x, y, s)).join('');
+const troupe = [[180, 176, 1], [168, 182, 1.06], [192, 182, 1.06], [156, 189, 1.12], [180, 189, 1.12], [204, 189, 1.12]].map(([x, y, s]) => pion(x, y, s)).join('');
 const horde = (y = 134) => [[174, y, 0.5], [180, y - 2, 0.5], [186, y, 0.5], [177, y + 4, 0.56], [184, y + 4, 0.56], [170, y + 4, 0.56], [190, y + 4, 0.56]].map(([x, yy, s]) => pion(x, yy, s, '#e3212f', '#ff8f8f', '#8f0f1e')).join('');
 
 const FONDS = {
@@ -63,7 +63,7 @@ const FONDS = {
 // Scène complète (360×200), recadrée pour remplir son cadre.
 export function scene(id, { armee = true } = {}) {
   const t = TEINTES[id] || TEINTES[1], f = FONDS[id] || FONDS[1];
-  return `<svg class="scene" viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${R(0, 0, 360, 200, t.ciel)}${P('M0 70Q90 56 180 70T360 66V130H0Z', t.ciel2)}${f(t)}${armee ? horde() + escouade : ''}</svg>`;
+  return `<svg class="scene" viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${R(0, 0, 360, 200, t.ciel)}${P('M0 70Q90 56 180 70T360 66V130H0Z', t.ciel2)}${f(t)}${armee ? horde() + troupe : ''}</svg>`;
 }
 
 // Petits éléments de décor semés autour du chemin des niveaux.

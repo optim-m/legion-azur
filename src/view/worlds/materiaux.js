@@ -54,54 +54,49 @@ export function matDecor(U, lointain = false) {
 }
 
 // ---------- sol ----------
+// Dessin des dalles dans la texture (textures.js) ; ici : teinte propre à chaque dalle, grandes nuances douces, herbe ou neige qui gagne depuis les bords, bordure, ombre au pied des parapets.
 export function matSol(U, tex, S) {
-  const m = new THREE.MeshLambertMaterial({ map: tex });
+  const m = new THREE.MeshLambertMaterial({ map: tex }), [px, pz] = S.per || [8, 8], d = S.motif && S.motif.type === 'dalle' ? S.motif : null;
   const u = {
+    uCase: { value: new THREE.Vector4(d ? d.s : 0, d ? d.sz || d.s : 1, d && d.dec ? d.dec : 1, S.ecart ?? 0.07) }, uMaille: { value: new THREE.Vector3(1 / px, 1 / pz, d ? d.s / 2 : 0) },
     uPlaque: { value: new THREE.Vector4(...(S.plaque || [0.6, 0.7, 0, 0])) }, uPlaqueC: { value: v3(S.plaqueC || '#ffffff') },
-    uBande: { value: new THREE.Vector4(...(S.bande || [0, 0, 0, 0])) }, uBandeC: { value: v3(S.bandeC || '#ffffff') }, uFiletC: { value: v3(S.filetC || '#f2b63c') },
-    uFlaque: { value: S.flaque || 0 }, uSouffle: { value: S.souffle || 0 }, uVeine: { value: v3(S.veineC || '#ff7a2a') }, uTeinte: { value: v3(S.teinte || '#ffffff').multiplyScalar(S.clair || 1) }, uDec: { value: new THREE.Vector2(S.dx || 0, S.dz || 0) },
+    uBande: { value: S.bande || 0 }, uBandeC: { value: v3(S.bandeC || '#ffffff') }, uFiletC: { value: v3(S.filetC || S.joint || '#8f8672') },
+    uTeinte: { value: new THREE.Vector3(...S.teinte) },
   };
   return applyBend(m, (sh) => {
     Object.assign(sh.uniforms, U, u);
-    sh.vertexShader = 'attribute float bord; varying float vBord; varying vec2 vSol; uniform vec2 uDec;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = 'attribute float bord; varying float vBord; varying vec2 vSol; uniform vec3 uMaille;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vBord = bord; vec4 ps = vec4(transformed, 1.0);
       #ifdef USE_INSTANCING
         ps = instanceMatrix * ps;
       #endif
-      ps = modelMatrix * ps; vSol = ps.xz; vMapUv = vec2(vSol.x + uDec.x, -vSol.y + uDec.y) * 0.125;`);
-    sh.fragmentShader = `varying float vBord; varying vec2 vSol; uniform sampler2D uBruit; uniform float uTemps, uFlaque, uSouffle, uEclair; uniform vec4 uPlaque, uBande; uniform vec3 uPlaqueC, uBandeC, uFiletC, uVeine, uTeinte, uCiel;\n` + sh.fragmentShader
+      ps = modelMatrix * ps; vSol = vec2(ps.x, -ps.z); vMapUv = vec2(vSol.x + uMaille.z, vSol.y) * uMaille.xy;`);
+    sh.fragmentShader = `varying float vBord; varying vec2 vSol; uniform sampler2D uBruit; uniform float uEclair, uBande; uniform vec3 uMaille, uPlaqueC, uBandeC, uFiletC, uTeinte; uniform vec4 uCase, uPlaque;\n` + sh.fragmentShader
       .replace('#include <map_fragment>', `
-        vec4 tx = texture2D(map, vMapUv); diffuseColor.rgb *= tx.rgb * uTeinte;
-        vec4 n1 = texture2D(uBruit, vSol * 0.017), n2 = texture2D(uBruit, vSol * 0.059 + 0.37), n3 = texture2D(uBruit, vSol * 0.27);
-        diffuseColor.rgb *= 0.87 + 0.26 * (n1.r * 0.55 + n2.g * 0.45);
-        float lum = dot(tx.rgb, vec3(0.4));
-        float pl = smoothstep(uPlaque.x, uPlaque.y, n2.r * 0.5 + n1.g * 0.27 + n3.a * 0.23 + uPlaque.w * (1.0 - smoothstep(0.0, 2.6, vBord))) * uPlaque.z;
-        diffuseColor.rgb = mix(diffuseColor.rgb, uPlaqueC * (0.72 + n3.a * 0.34 + lum * 0.3), pl);
-        if (uBande.z > 0.0) {
-          float dans = smoothstep(uBande.x - 0.02, uBande.x + 0.02, vBord) * (1.0 - smoothstep(uBande.y - 0.02, uBande.y + 0.02, vBord));
-          float ray = uBande.w > 0.5 ? smoothstep(0.46, 0.5, abs(fract((vSol.x + vSol.y) * 0.8) - 0.5) * 2.0) : 1.0;
-          diffuseColor.rgb = mix(diffuseColor.rgb, uBandeC * (0.55 + lum * 0.75), dans * uBande.z * ray);
-          float fi = (1.0 - smoothstep(0.045, 0.075, abs(vBord - uBande.x))) + (1.0 - smoothstep(0.045, 0.075, abs(vBord - uBande.y)));
-          diffuseColor.rgb = mix(diffuseColor.rgb, uFiletC * (0.6 + lum * 0.7), min(1.0, fi) * uBande.z);
+        vec3 tx = texture2D(map, vMapUv).rgb; vec4 n1 = texture2D(uBruit, vSol * 0.019), n2 = texture2D(uBruit, vSol * 0.083 + 0.37);
+        float dessin = 1.0;
+        if (uCase.x > 0.0) { float rang = floor(vSol.y / uCase.y); vec2 ca = vec2(floor((vSol.x + uMaille.z) / uCase.x - mod(rang, uCase.z) / uCase.z), rang); float h = fract(sin(dot(ca, vec2(12.9898, 78.233))) * 43758.5453); dessin += (h - 0.5) * uCase.w; }
+        diffuseColor.rgb *= tx * dessin * (1.0 + (n1.r - 0.5) * 0.11);
+        float pl = uPlaque.z > 0.0 ? smoothstep(uPlaque.x, uPlaque.y, n2.r * 0.6 + n2.a * 0.4 + uPlaque.w * (1.0 - smoothstep(0.0, 1.9, vBord))) * uPlaque.z * (1.0 - smoothstep(1.0, 2.2, vBord)) : 0.0;
+        diffuseColor.rgb = mix(diffuseColor.rgb, uPlaqueC * (0.86 + n2.a * 0.28), pl);
+        if (uBande > 0.0) {
+          diffuseColor.rgb = mix(diffuseColor.rgb, uBandeC * (0.35 + 0.65 * dessin) * (0.6 + dot(tx, vec3(0.2))), 1.0 - smoothstep(uBande - 0.02, uBande + 0.02, vBord));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uFiletC, 1.0 - smoothstep(0.025, 0.06, abs(vBord - uBande)));
         }
-        if (uSouffle > 0.0) { float so = texture2D(uBruit, vec2(vSol.x * 0.03 + uTemps * 0.11, vSol.y * 0.16 + sin(vSol.x * 0.2 + uTemps * 0.7) * 0.02)).r; diffuseColor.rgb = mix(diffuseColor.rgb, uPlaqueC, smoothstep(0.55, 0.85, so) * uSouffle); }
-        diffuseColor.rgb *= mix(0.58, 1.0, smoothstep(-0.05, 0.95, vBord));
-        totalEmissiveRadiance += uVeine * tx.a * (0.75 + 0.35 * sin(uTemps * 1.7 + n1.g * 18.0));
-        float fl = 0.0; if (uFlaque > 0.0) { float fv = n2.g * 0.6 + n1.r * 0.34 + (0.62 - lum) * 0.1; fl = smoothstep(0.60, 0.68, fv) * uFlaque; diffuseColor.rgb *= 1.0 - 0.2 * smoothstep(0.42, 0.62, fv) * uFlaque; }`)
+        diffuseColor.rgb *= uTeinte * mix(0.66, 1.0, smoothstep(-0.05, 0.6, vBord));`)
       .replace('#include <opaque_fragment>', `
-        if (fl > 0.0) { float go = texture2D(uBruit, vSol * 0.55 + vec2(uTemps * 0.31, -uTemps * 0.27)).b; float rid = 1.0 - smoothstep(0.02, 0.12, abs(go - 0.3)); outgoingLight = mix(outgoingLight * 0.72, uCiel * (1.05 + rid * 0.5 + uEclair), fl * (0.34 + 0.22 * smoothstep(12.0, 46.0, vViewPosition.z))); }
-        outgoingLight *= 1.0 + uEclair * 0.35;
+        outgoingLight *= 1.0 + uEclair * 0.3;
         #include <opaque_fragment>`);
   }, 'sol');
 }
 
-// ---------- décalques posés sur la piste ----------
+// ---------- décalques posés le long des bords ----------
 export function matDecalque(U) {
   const m = new THREE.MeshLambertMaterial({ map: texDecalques(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   return applyBend(m, (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'attribute vec3 cel; varying vec3 vCel;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCel = cel; vMapUv = (vec2(mod(cel.x, 4.0), 3.0 - floor(cel.x / 4.0)) + uv * 0.98 + 0.01) * 0.25;');
-    sh.fragmentShader = 'varying vec3 vCel;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vCel.y; totalEmissiveRadiance += vColor.rgb * vCel.z;');
+    sh.vertexShader = 'attribute vec2 cel; varying float vOpa;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOpa = cel.y; vMapUv = (vec2(mod(cel.x, 4.0), 1.0 - floor(cel.x / 4.0)) + uv * 0.98 + 0.01) * vec2(0.25, 0.5);');
+    sh.fragmentShader = 'varying float vOpa;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vOpa;');
   }, 'dec');
 }
 
